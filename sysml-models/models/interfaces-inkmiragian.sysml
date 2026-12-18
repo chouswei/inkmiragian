@@ -9,7 +9,7 @@ package InkmiragianInterfaces {
 
   enum def DeskId { enum sysmledge; enum endleaf; enum copperleaf; }
   enum def SyncState { enum inSync; enum drifted; enum noFile; enum localEdit; }
-  enum def VerificationMethod { enum test; enum inspection; enum analysis; enum demonstration; }
+  enum def VerificationMethod { enum test; enum inspection; enum analysisMethod; enum demonstration; }
   enum def RefusalCode {
     doc /* Compact machine code returned on refusal (INK-R27). */
     enum notLoggedIn; enum tokenExpired; enum entitlementDenied; enum dirtyTree;
@@ -40,7 +40,7 @@ package InkmiragianInterfaces {
   }
 
   attribute def StatusResult {
-    attribute state : SyncState;
+    attribute syncState : SyncState;
     attribute deskRev : String;
     attribute deskSha256 : String;
     attribute fileSha256 : String[0..1];
@@ -121,7 +121,7 @@ package InkmiragianInterfaces {
       Needed from each desk: accept the account access token as Bearer, validate per request,
       enforce per-desk entitlement scope. Status: OPEN, owner of inkmirage-account to confirm.
     */
-    attribute standard : String = "RFC 8628";
+    attribute standardName : String = "RFC 8628";
     attribute issuerHost : String = "account.inkmirage.xyz";
     attribute implementedHere : Boolean = false;
     out item deviceAuthorizationRequest : String;
