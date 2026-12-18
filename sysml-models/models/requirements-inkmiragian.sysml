@@ -24,7 +24,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-04"); :>> group = "shape";
   }
   requirement <'INK-R03'> LoopbackHttp : InkReq {
-    doc /* Optional HTTP MCP SHALL bind 127.0.0.1 only and SHALL require a random local token held in a 0600 file. stdio needs no token. */
+    doc /* LATER (not v1, owner 2026-12-18): a future HTTP MCP SHALL bind 127.0.0.1 only and SHALL require a random local token held in a 0600 file. v1 is stdio only and opens no listener. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12"); :>> group = "security";
   }
   requirement <'INK-R04'> ThinCli : InkReq {
@@ -58,7 +58,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-08", "VER-11"); :>> group = "tools";
   }
   requirement <'INK-R11'> ToolDeskCall : InkReq {
-    doc /* desk_call SHALL relay a call to a linked online desk, adding the stored credential itself, and SHALL pass only calls on the adapter's read-only allowlist (open question OQ-2: owner to confirm read-only). */
+    doc /* desk_call SHALL relay a call to a linked online desk, adding the stored credential itself, and SHALL pass only calls on the adapter's read-only allowlist (owner confirmed read-only, 2026-12-18). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-09"); :>> group = "tools";
   }
   requirement <'INK-R12'> NoPropose : InkReq {
@@ -124,7 +124,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
-    doc /* inkmiragian SHALL open no listener except the optional loopback HTTP of R03, and SHALL make no outbound call except to the account host and the linked desk hosts. */
+    doc /* inkmiragian SHALL open no listener in v1 (R03 HTTP is later), and SHALL make no outbound call except to the account host and the linked desk hosts. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
   }
 
@@ -162,7 +162,7 @@ package InkmiragianRequirements {
 
   /* ---------- Build and release ---------- */
   requirement <'INK-R34'> Packaging : InkReq {
-    doc /* inkmiragian SHALL be TypeScript on Node 22 or newer, published for npx, using the official MCP SDK for stdio and loopback HTTP, and reusing the SysMLEdge client core where licence allows (open question OQ-3). */
+    doc /* inkmiragian SHALL be TypeScript on Node 22 or newer, published for npx, using the official MCP SDK for stdio, and reusing the SysMLEdge client core where licence allows (open question OQ-3). */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "release";
   }
   requirement <'INK-R35'> ExamG : InkReq {

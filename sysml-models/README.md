@@ -22,7 +22,7 @@ Not validated by a SysML parser. The SysMLEdge research clone has no installed `
 ## Open items
 
 - OQ-1 Account interface: `inkmirage-account` needs device authorization, token, revoke and introspection endpoints, and each desk must accept the token (INK-R29). Not built here.
-- OQ-2 `desk_call` is modelled as an allowlisted read-only relay (INK-R11). Owner to confirm.
+- OQ-2 resolved 2026-12-18: `desk_call` is an allowlisted read-only relay (INK-R11), owner confirmed. Loopback HTTP (INK-R03) is later, not v1.
 - OQ-3 Reuse of the SysMLEdge `sysmledge-client` core (licence and packaging) is undecided.
 - OQ-4 Exam G needs a loopback SysMLEdge MCP face and an account device-auth stub in the sandbox; neither exists.
 - OQ-5 Endleaf has no source export tool; Copperleaf is define-only.

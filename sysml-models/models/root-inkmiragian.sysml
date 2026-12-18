@@ -13,7 +13,7 @@ package InkmiragianSystem {
   part def Component { doc /* One buildable part. satisfies lists the INK-R ids it must meet. */ attribute satisfies : String[1..*]; }
 
   part def Core :> Component { doc /* Sync logic behind injected DeskAdapter, ClientFs and Runner. */ }
-  part def McpServer :> Component { doc /* stdio main, optional loopback HTTP. */ perform action tools : McpToolSet; }
+  part def McpServer :> Component { doc /* stdio only in v1; loopback HTTP later (INK-R03). */ perform action tools : McpToolSet; }
   part def Cli :> Component { doc /* Thin layer over Core. */ }
   part def AdapterInterface :> Component { port adapterPort : DeskAdapterPort; }
   part def SysmledgeAdapter :> Component { doc /* Real (INK-R23). */ attribute stub : Boolean = false; }
@@ -27,7 +27,7 @@ package InkmiragianSystem {
 
   part inkmiragian {
     part core : Core { :>> satisfies = ("INK-R01","INK-R33"); }
-    part mcpServer : McpServer { :>> satisfies = ("INK-R02","INK-R03","INK-R05","INK-R06","INK-R07","INK-R08","INK-R11","INK-R12","INK-R17","INK-R28"); }
+    part mcpServer : McpServer { :>> satisfies = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R11","INK-R12","INK-R17","INK-R28"); }
     part cli : Cli { :>> satisfies = ("INK-R04","INK-R15","INK-R26"); }
     part adapterInterface : AdapterInterface { :>> satisfies = ("INK-R23","INK-R24"); }
     part sysmledge : SysmledgeAdapter { :>> satisfies = ("INK-R23"); }

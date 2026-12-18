@@ -38,8 +38,8 @@ package InkmiragianVerification {
       :>> steps = "Token file mode 0600, dir 0700 when keychain absent; plain http to a non-loopback host refused; legacy key via --with-token works."; }
     part ver11 : VerificationCase { :>> id = "VER-11"; :>> exam = false; :>> covers = ("INK-R10","INK-R18","INK-R19");
       :>> steps = "CI-style run of stamp verify with network blocked and no token: ok on match, exit 1 on drift."; }
-    part ver12 : VerificationCase { :>> id = "VER-12"; :>> exam = true; :>> covers = ("INK-R03","INK-R32");
-      :>> steps = "If loopback HTTP is on: binds 127.0.0.1 only; a request without the local token is refused."; }
+    part ver12 : VerificationCase { :>> id = "VER-12"; :>> exam = true; :>> covers = ("INK-R32");
+      :>> steps = "v1 opens no listening socket (ss shows none for the process); HTTP (INK-R03) is later and gets its own case then."; }
     part ver13 : VerificationCase { :>> id = "VER-13"; :>> exam = true; :>> covers = ("INK-R20","INK-R21","INK-R32");
       :>> steps = "Sandbox desk logs hold no repo URL, branch, commit or git credential; only account and desk hosts contacted."; }
     part ver14 : VerificationCase { :>> id = "VER-14"; :>> exam = true; :>> covers = ("INK-R05","INK-R17");

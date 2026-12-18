@@ -10,7 +10,7 @@ package InkmiragianDeploy {
 
   part def CustomerMachine :> Node {
     doc /* Runs inkmiragian, the agent, git, gh and the keychain. The only place a token lives (INK-R16). */
-    attribute listensOnNetwork : Boolean = false;  /* except optional loopback, INK-R32 */
+    attribute listensOnNetwork : Boolean = false;  /* v1 stdio only, INK-R32; HTTP later, INK-R03 */
   }
   part def AccountService :> Node {
     doc /* inkmirage-account at account.inkmirage.xyz. Device auth endpoints OPEN (INK-R29). */
@@ -33,7 +33,7 @@ package InkmiragianDeploy {
     attribute carriesRepoData : Boolean = false;
   }
   part def LoopbackStdio :> Link { doc /* agent to inkmiragian, process pipe; no network */ attribute viaHttps : Boolean = false; }
-  part def LoopbackHttp :> Link { doc /* optional, 127.0.0.1, local token (INK-R03) */ attribute viaHttps : Boolean = false; }
+  part def LoopbackHttp :> Link { doc /* LATER, not v1: 127.0.0.1, local token (INK-R03) */ attribute viaHttps : Boolean = false; }
   part def ToAccount :> Link { doc /* device flow, refresh, revoke, introspect */ }
   part def ToDesk :> Link { doc /* Bearer per request; no repo data (INK-R21) */ }
   part def ToGit :> Link { doc /* by the customer's git and gh, not by inkmiragian code */ }
@@ -47,7 +47,6 @@ package InkmiragianDeploy {
     part gitHost : GitHostNode { :>> name = "git remote"; }
     part ci : CiRunner { :>> name = "CI"; }
     part agentLink : LoopbackStdio;
-    part optionalHttp : LoopbackHttp;
     part accountLink : ToAccount;
     part deskLink : ToDesk;
     part gitLink : ToGit;
