@@ -1,0 +1,160 @@
+import { loginWithAccountToken, loginWithDeskKey, login, logout, refresh, status as authStatus, switchAccount } from "./account.js";
+import { defaultDeps, operations, type Deps } from "./app.js";
+import { DEFAULT_ACCOUNT_HOST } from "./config.js";
+import { errorBody, Refusal } from "./errors.js";
+import { serveStdio } from "./mcp.js";
+
+/**
+ * INK-R04, R26. The CLI is a thin layer over the same operations as the MCP tools. Results are compact JSON on
+ * stdout, human prompts go to stderr. Exit codes: 0 ok, 1 drifted or refused, 2 usage.
+ */
+export interface Io {
+  out(line: string): void;
+  err(line: string): void;
+  /** All of stdin (a token for --with-token). Never taken from argv. */
+  stdin(): Promise<string>;
+}
+
+interface Parsed {
+  pos: string[];
+  flags: Map<string, string | true>;
+}
+
+const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr"]);
+
+function parse(argv: string[]): Parsed {
+  const pos: string[] = [];
+  const flags = new Map<string, string | true>();
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a.startsWith("--")) {
+      const k = a.slice(2);
+      if (BOOL_FLAGS.has(k)) flags.set(k, true);
+      else {
+        const v = argv[++i];
+        if (v === undefined) throw new Refusal("usage", `--${k} needs a value`);
+        flags.set(k, v);
+      }
+    } else pos.push(a);
+  }
+  return { pos, flags };
+}
+
+const USAGE = `inkmiragian mcp
+inkmiragian auth login [--host H] | auth login --with-token [--host H | --desk N --face URL [--adapter A] [--project P]] (token on stdin)
+inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
+inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> <file> [--dry-run] [--no-pr] [--base B] | desk call <desk> <tool> [argsJson]
+inkmiragian stamp verify <file> [--stamp path]`;
+
+export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<number> {
+  let secrets: string[] = [];
+  const print = (v: unknown): void => io.out(JSON.stringify(v));
+  try {
+    const { pos, flags } = parse(argv);
+    const flag = (k: string): string | undefined => {
+      const v = flags.get(k);
+      return typeof v === "string" ? v : undefined;
+    };
+    const [a, b] = pos;
+    if (!a || a === "help") {
+      io.err(USAGE);
+      return 2;
+    }
+    if (a === "stamp" && b === "verify") {
+      const file = pos[2];
+      if (!file) throw new Refusal("usage", "stamp verify <file> [--stamp path]");
+      // Local only: no deps, no network, no token (INK-R10).
+      const { stampVerify } = await import("./core.js");
+      const { assertSafeFile } = await import("./core.js");
+      const { readFile } = await import("node:fs/promises");
+      assertSafeFile(file);
+      const stamp = flag("stamp") ?? "sysml-models/.desk-rev";
+      assertSafeFile(stamp);
+      const r = await stampVerify({ read: (p) => readFile(p).catch(() => null), write: async () => {} }, file, stamp);
+      print(r);
+      return r.ok ? 0 : 1;
+    }
+    const deps = depsIn ?? (await defaultDeps(process.cwd(), process.env, io.err));
+    const ops = operations(deps);
+    secrets = await ops.heldSecrets();
+    if (a === "mcp") {
+      await serveStdio(ops);
+      return 0; // the transport keeps the process alive until stdin closes
+    }
+    if (a === "auth") {
+      const ac = deps.account;
+      switch (b) {
+        case "login": {
+          if (flags.get("with-token") === true) {
+            const token = (await io.stdin()).trim();
+            if (!token) throw new Refusal("usage", "put the token on stdin");
+            const desk = flag("desk");
+            if (desk) {
+              const face = flag("face");
+              if (!face) throw new Refusal("usage", "legacy login needs --face <url>");
+              await loginWithDeskKey(ac, { desk, adapter: flag("adapter") ?? "sysmledge", faceUrl: face, ...(flag("project") ? { projectId: flag("project")! } : {}), key: token });
+              print({ ok: true, desk, stored: ac.store.kind });
+            } else {
+              const p = await loginWithAccountToken(ac, flag("host") ?? DEFAULT_ACCOUNT_HOST, token);
+              print({ ok: true, account: p.account, host: p.host, desks: p.desks.map((x) => x.desk), expiresAt: p.expiresAt, stored: ac.store.kind });
+            }
+            return 0;
+          }
+          const p = await login(ac, flag("host") ?? DEFAULT_ACCOUNT_HOST);
+          print({ ok: true, account: p.account, host: p.host, desks: p.desks.map((x) => x.desk), expiresAt: p.expiresAt, stored: ac.store.kind });
+          return 0;
+        }
+        case "logout": {
+          print({ ok: true, ...(await logout(ac, flag("desk"))) });
+          return 0;
+        }
+        case "status": {
+          const s = await authStatus(ac);
+          print({ ok: true, ...s });
+          return s.signedIn || s.legacyDesks.length > 0 ? 0 : 1;
+        }
+        case "switch":
+          print({ ok: true, ...(await switchAccount(ac, flag("host"))) });
+          return 0;
+        case "refresh": {
+          const p = await refresh(ac);
+          print({ ok: true, account: p.account, expiresAt: p.expiresAt });
+          return 0;
+        }
+        default:
+          throw new Refusal("usage", USAGE);
+      }
+    }
+    if (a === "desk") {
+      if (b === "list") {
+        print({ ok: true, desks: await ops.desksList() });
+        return 0;
+      }
+      const [, , desk, third, fourth] = pos;
+      if (!desk || !third) throw new Refusal("usage", USAGE);
+      if (b === "status") {
+        const r = await ops.deskStatus(desk, third);
+        print(r);
+        return r.state === "inSync" ? 0 : 1;
+      }
+      if (b === "diff") {
+        const r = await ops.deskDiff(desk, third);
+        print(r);
+        return r.state === "same" ? 0 : 1;
+      }
+      if (b === "pull") {
+        print(await ops.deskPull(desk, { file: third, dryRun: flags.get("dry-run") === true, openPr: flags.get("no-pr") !== true, ...(flag("base") ? { base: flag("base")! } : {}) }));
+        return 0;
+      }
+      if (b === "call") {
+        print(await ops.deskCall(desk, third, fourth ?? "{}"));
+        return 0;
+      }
+    }
+    throw new Refusal("usage", USAGE);
+  } catch (e) {
+    const body = errorBody(e, secrets);
+    io.out(JSON.stringify(body));
+    return body.code === "usage" ? 2 : 1;
+  }
+}

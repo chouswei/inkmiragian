@@ -1,0 +1,126 @@
+import { execFile } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { promisify } from "node:util";
+import { heldSecrets, knownDesks, resolveDesk, type AccountDeps, type ResolvedDesk } from "./account.js";
+import { connectByAdapter, type Connect } from "./adapters/index.js";
+import { configDir } from "./config.js";
+import { assertSafeFile, deskDiff, deskStatus, pull, stampVerify, type ClientFs, type DeskClient, type Runner } from "./core.js";
+import { Refusal, scrub } from "./errors.js";
+import { relayCall } from "./relay.js";
+import { STAMP_PATH } from "./stamp.js";
+import { openStore } from "./store.js";
+
+const exec = promisify(execFile);
+
+/** Everything the surfaces (MCP, CLI) need; tests inject fakes. Git steps use the customer's own git and gh (INK-R20). */
+export interface Deps {
+  env: NodeJS.ProcessEnv;
+  fs: ClientFs;
+  run: Runner;
+  connect: Connect;
+  account: AccountDeps;
+}
+
+export async function defaultDeps(cwd = process.cwd(), env: NodeJS.ProcessEnv = process.env, say: (l: string) => void = (l) => process.stderr.write(l + "\n")): Promise<Deps> {
+  const dir = configDir(env);
+  const root = resolve(cwd);
+  return {
+    env,
+    connect: connectByAdapter,
+    // The child keeps the customer's own environment, so git and gh use their own credentials. We never read them.
+    run: async (cmd, args) => (await exec(cmd, args, { cwd: root, env })).stdout.trim(),
+    fs: {
+      read: (p) => readFile(`${root}/${p}`).catch(() => null),
+      write: async (p, d) => {
+        await mkdir(dirname(`${root}/${p}`), { recursive: true });
+        await writeFile(`${root}/${p}`, d);
+      },
+    },
+    account: {
+      dir,
+      store: await openStore(dir, env),
+      fetch: async (url, init) => {
+        const r = await fetch(url, init);
+        return { status: r.status, json: () => r.json() as Promise<unknown> };
+      },
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      now: () => Date.now(),
+      say,
+    },
+  };
+}
+
+async function withDesk<T>(deps: Deps, name: string, fn: (desk: DeskClient, r: ResolvedDesk) => Promise<T>): Promise<T> {
+  const attempt = async (forceRefresh: boolean): Promise<T> => {
+    const r = await resolveDesk(deps.account, name, { forceRefresh });
+    let desk: Awaited<ReturnType<Connect>> | null = null;
+    try {
+      desk = await deps.connect(r);
+      return await fn(desk, r);
+    } catch (e) {
+      // INK-R17: no credential in error text.
+      if (e instanceof Refusal) throw new Refusal(e.code, scrub(e.message, [r.bearer]));
+      throw new Error(scrub(e instanceof Error ? e.message : "failed", [r.bearer]));
+    } finally {
+      await desk?.close();
+    }
+  };
+  try {
+    return await attempt(false);
+  } catch (e) {
+    if (e instanceof Refusal && e.code === "tokenExpired") {
+      const known = (await knownDesks(deps.account)).find((x) => x.link.desk === name);
+      if (known?.kind === "account") return attempt(true); // one refresh, then give up
+    }
+    throw e;
+  }
+}
+
+/** INK-R05: one row per linked desk, never a token or key. */
+export interface DeskRow {
+  desk: string;
+  adapter: string;
+  hostName: string;
+  projectId: string | null;
+  signedIn: boolean;
+  entitled: boolean;
+}
+
+/** The operations behind both the MCP tools and the CLI commands (INK-R04). */
+export function operations(deps: Deps) {
+  return {
+    async desksList(): Promise<DeskRow[]> {
+      return (await knownDesks(deps.account)).map((k) => ({
+        desk: k.link.desk,
+        adapter: k.link.adapter,
+        hostName: new URL(k.link.faceUrl).host,
+        projectId: k.link.projectId ?? null,
+        signedIn: k.signedIn,
+        entitled: k.entitled,
+      }));
+    },
+    deskStatus: (desk: string, file: string) => withDesk(deps, desk, (d) => deskStatus(d, deps.fs, file)),
+    deskDiff: (desk: string, file: string) => withDesk(deps, desk, (d) => deskDiff(d, deps.fs, file)),
+    deskPull: (desk: string, o: { file: string; dryRun?: boolean; openPr?: boolean; base?: string }) => withDesk(deps, desk, (d) => pull(d, deps.fs, deps.run, o)),
+    async deskCall(desk: string, tool: string, argsJson: string) {
+      let args: unknown;
+      try {
+        args = JSON.parse(argsJson || "{}");
+      } catch {
+        throw new Refusal("usage", "argsJson is not valid JSON");
+      }
+      if (!args || typeof args !== "object" || Array.isArray(args)) throw new Refusal("usage", "argsJson must be a JSON object");
+      return withDesk(deps, desk, (d, r) => relayCall(d, [r.bearer], tool, args as Record<string, unknown>));
+    },
+    /** Local only. `file` is the repo path of the applied file; the stamp is at `stamp`. */
+    stampVerify(file: string, stamp: string = STAMP_PATH) {
+      assertSafeFile(file);
+      assertSafeFile(stamp);
+      return stampVerify(deps.fs, file, stamp);
+    },
+    heldSecrets: () => heldSecrets(deps.account),
+  };
+}
+
+export type Operations = ReturnType<typeof operations>;
