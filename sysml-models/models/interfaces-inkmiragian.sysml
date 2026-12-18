@@ -1,0 +1,142 @@
+/*
+  inkmiragian -- interfaces, draft 2026-12-18 (model first).
+  Shared vocabulary, MCP tool signatures, CLI commands, adapter port,
+  stamp format and the cross-repo account interface (open dependency).
+  Load order: first.
+*/
+package InkmiragianInterfaces {
+  private import ScalarValues::*;
+
+  enum def DeskId { enum sysmledge; enum endleaf; enum copperleaf; }
+  enum def SyncState { enum inSync; enum drifted; enum noFile; enum localEdit; }
+  enum def VerificationMethod { enum test; enum inspection; enum analysis; enum demonstration; }
+  enum def RefusalCode {
+    doc /* Compact machine code returned on refusal (INK-R27). */
+    enum notLoggedIn; enum tokenExpired; enum entitlementDenied; enum dirtyTree;
+    enum localEditPresent; enum emptyExport; enum insecureUrl; enum noSuchDesk;
+    enum notReadOnly; enum usage; enum adapterStub; enum gitFailed; enum stampMismatch;
+  }
+
+  attribute def Stamp {
+    doc /*
+      File sysml-models/.desk-rev (INK-R18). Lines "key: value".
+      Required: projectId, rev, sha256 (64 hex of the applied file bytes).
+      Optional: desk (DeskId), stampVersion. Unknown lines are ignored.
+    */
+    attribute projectId : String;
+    attribute rev : String;
+    attribute sha256 : String;
+    attribute desk : DeskId[0..1];
+    attribute stampVersion : Integer[0..1];
+  }
+
+  attribute def DeskInfo {
+    doc /* Row of desks_list. Has no token field by design (INK-R17). */
+    attribute desk : DeskId;
+    attribute hostName : String;
+    attribute projectId : String;
+    attribute signedIn : Boolean;
+    attribute entitled : Boolean;
+  }
+
+  attribute def StatusResult {
+    attribute state : SyncState;
+    attribute deskRev : String;
+    attribute deskSha256 : String;
+    attribute fileSha256 : String[0..1];
+  }
+
+  attribute def PullResult {
+    attribute noop : Boolean;
+    attribute branch : String[0..1];
+    attribute prUrl : String[0..1];
+    attribute commitSha : String[0..1];
+    attribute dryRun : Boolean;
+  }
+
+  /* ---- MCP tools (stdio main surface). All return compact JSON; refusals carry a RefusalCode. ---- */
+  action def DesksList { doc /* read-only */ out desks : DeskInfo[0..*]; }
+  action def DeskStatus { doc /* read-only */ in desk : DeskId; in file : String; out result : StatusResult; }
+  action def DeskDiff { doc /* read-only */ in desk : DeskId; in file : String; out unifiedDiff : String; }
+  action def DeskPull {
+    doc /* mutating: writes applied file and stamp on a new branch only, opens a PR. */
+    in desk : DeskId; in file : String; in dryRun : Boolean = false; out result : PullResult;
+  }
+  action def StampVerify { doc /* read-only, local only, no network, no token */ in file : String; in stampPath : String[0..1]; out ok : Boolean; out rev : String; }
+  action def DeskCall {
+    doc /* relay to an online desk, adds the stored token; allowlisted read-only calls only (INK-R11). */
+    in desk : DeskId; in tool : String; in argsJson : String; out resultJson : String;
+  }
+
+  part def McpToolSet {
+    doc /*
+      Exactly six tools (INK-R05 to INK-R11). No tool for login, token, propose or
+      merge exists (INK-R12, INK-R17).
+    */
+    perform action desksList : DesksList;
+    perform action deskStatus : DeskStatus;
+    perform action deskDiff : DeskDiff;
+    perform action deskPull : DeskPull;
+    perform action stampVerify : StampVerify;
+    perform action deskCall : DeskCall;
+    attribute mutatingTools : String[1..*] = ("desk_pull");
+    attribute toolNames : String[6] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call");
+  }
+
+  /* ---- CLI (thin over the same core) ---- */
+  part def CliSurface {
+    doc /*
+      inkmiragian mcp [--http --port N]
+      inkmiragian auth login [--host H] | logout | status | switch | refresh | login --with-token (stdin)
+      inkmiragian desk list | status | diff | pull [--dry-run] | call
+      inkmiragian stamp verify <file> [--stamp path]
+      Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
+    */
+    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify");
+    attribute exitOk : Integer = 0;
+    attribute exitDriftedOrRefused : Integer = 1;
+    attribute exitUsage : Integer = 2;
+  }
+
+  /* ---- Adapter port (INK-R23, INK-R24) ---- */
+  port def DeskAdapterPort {
+    doc /*
+      id, stampPath(), appliedPath(file), status(file) -> {projectId, rev, fileSha256},
+      exportFile(file) -> bytes, optional diff(file), readOnlyCalls() -> allowlist for desk_call.
+      There is no propose operation in v1 (INK-R12).
+    */
+    attribute id : DeskId;
+    in item statusRequest : String;
+    out item statusReply : StatusResult;
+    out item exportBytes : String;
+  }
+
+  /* ---- Cross-repo interface to inkmirage-account and the desks: OPEN DEPENDENCY, not built here (INK-R29) ---- */
+  port def AccountDeviceAuthPort {
+    doc /*
+      OAuth 2.0 device authorization (RFC 8628) at account.inkmirage.xyz.
+      Needed from inkmirage-account (does not exist yet): device_authorization endpoint,
+      token endpoint (device_code and refresh_token grants), revocation endpoint,
+      introspection or entitlement endpoint listing reachable desks and scopes.
+      Needed from each desk: accept the account access token as Bearer, validate per request,
+      enforce per-desk entitlement scope. Status: OPEN, owner of inkmirage-account to confirm.
+    */
+    attribute standard : String = "RFC 8628";
+    attribute issuerHost : String = "account.inkmirage.xyz";
+    attribute implementedHere : Boolean = false;
+    out item deviceAuthorizationRequest : String;
+    in item userCodeAndVerificationUri : String;
+    out item tokenRequest : String;
+    in item accessAndRefreshToken : String;
+    out item revokeRequest : String;
+    out item introspectRequest : String;
+    in item entitlementList : String;
+  }
+
+  port def DeskTokenPort {
+    doc /* Desk accepts Bearer account token per request (open, desk side). Legacy per-desk key (e.g. SYSMLEDGE_KEY) via auth login --with-token stays accepted. */
+    attribute implementedHere : Boolean = false;
+    out item bearerCall : String;
+    in item deskReply : String;
+  }
+}

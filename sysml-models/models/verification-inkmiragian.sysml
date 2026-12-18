@@ -1,0 +1,50 @@
+/*
+  inkmiragian -- verification cases, draft 2026-12-18.
+  VER-02..VER-15 are the exam G cases (sandbox /workspace/inkmirage-sandbox, gateway 28770,
+  throwaway keys, throwaway repo, local bare remote). Evidence goes to evidence/G.txt (INK-R35).
+  Blocker: the sandbox has no loopback SysMLEdge MCP face and no account device-auth stub yet.
+*/
+package InkmiragianVerification {
+  private import ScalarValues::*;
+  private import InkmiragianInterfaces::*;
+
+  part def VerificationCase {
+    attribute id : String;
+    attribute exam : Boolean;       /* part of exam G */
+    attribute steps : String;
+    attribute covers : String[1..*];
+  }
+
+  part verifications {
+    part ver01 : VerificationCase { :>> id = "VER-01"; :>> exam = false; :>> covers = ("INK-R01","INK-R12","INK-R25","INK-R34","INK-R36");
+      :>> steps = "Inspect: six tools only, no propose, GUI placeholder read-only, TS Node 22 packaging, every code file cites an INK-R id."; }
+    part ver02 : VerificationCase { :>> id = "VER-02"; :>> exam = true; :>> covers = ("INK-R14","INK-R15","INK-R16","INK-R29");
+      :>> steps = "Against a stub account: login shows code and URL and blocks until approval; status, switch, refresh, logout (revoke seen server side, local copy gone); --with-token via stdin."; }
+    part ver03 : VerificationCase { :>> id = "VER-03"; :>> exam = true; :>> covers = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R23","INK-R28");
+      :>> steps = "MCP client over stdio: desks_list, desk_status, desk_diff, desk_pull on an unstamped repo gives branch, commit of exactly file and stamp, PR step; tool annotations checked."; }
+    part ver04 : VerificationCase { :>> id = "VER-04"; :>> exam = true; :>> covers = ("INK-R02");
+      :>> steps = "Install into a clean prefix as a customer would; stdio server starts and opens no port."; }
+    part ver05 : VerificationCase { :>> id = "VER-05"; :>> exam = true; :>> covers = ("INK-R04","INK-R26");
+      :>> steps = "Repeat VER-03 calls through the CLI; results match; exit codes 0, 1, 2."; }
+    part ver06 : VerificationCase { :>> id = "VER-06"; :>> exam = true; :>> covers = ("INK-R08","INK-R13");
+      :>> steps = "Pull opens PR on branch desk-pull/<rev>; no merge, no push to default branch, no force."; }
+    part ver07 : VerificationCase { :>> id = "VER-07"; :>> exam = true; :>> covers = ("INK-R06","INK-R08","INK-R18","INK-R33");
+      :>> steps = "Pull again is a no-op. Change the desk: status drifted, pull opens a new PR. Stamp has projectId, rev, sha256, desk."; }
+    part ver08 : VerificationCase { :>> id = "VER-08"; :>> exam = true; :>> covers = ("INK-R09","INK-R10");
+      :>> steps = "Tamper the applied file: stamp_verify fails (DRIFT). Local edit and dirty tree make desk_pull refuse; nothing written."; }
+    part ver09 : VerificationCase { :>> id = "VER-09"; :>> exam = true; :>> covers = ("INK-R11","INK-R12","INK-R23");
+      :>> steps = "desk_call: allowlisted read passes; a mutating or unknown call is refused notReadOnly; no propose tool listed."; }
+    part ver10 : VerificationCase { :>> id = "VER-10"; :>> exam = true; :>> covers = ("INK-R16","INK-R22","INK-R30");
+      :>> steps = "Token file mode 0600, dir 0700 when keychain absent; plain http to a non-loopback host refused; legacy key via --with-token works."; }
+    part ver11 : VerificationCase { :>> id = "VER-11"; :>> exam = false; :>> covers = ("INK-R10","INK-R18","INK-R19");
+      :>> steps = "CI-style run of stamp verify with network blocked and no token: ok on match, exit 1 on drift."; }
+    part ver12 : VerificationCase { :>> id = "VER-12"; :>> exam = true; :>> covers = ("INK-R03","INK-R32");
+      :>> steps = "If loopback HTTP is on: binds 127.0.0.1 only; a request without the local token is refused."; }
+    part ver13 : VerificationCase { :>> id = "VER-13"; :>> exam = true; :>> covers = ("INK-R20","INK-R21","INK-R32");
+      :>> steps = "Sandbox desk logs hold no repo URL, branch, commit or git credential; only account and desk hosts contacted."; }
+    part ver14 : VerificationCase { :>> id = "VER-14"; :>> exam = true; :>> covers = ("INK-R05","INK-R17");
+      :>> steps = "Grep all MCP replies, CLI output and logs for the throwaway token and key: zero hits; no tool schema has a token field."; }
+    part ver15 : VerificationCase { :>> id = "VER-15"; :>> exam = true; :>> covers = ("INK-R24","INK-R27","INK-R31");
+      :>> steps = "Rejected token and empty export refuse with codes and write nothing; Endleaf and Copperleaf adapters refuse adapterStub."; }
+  }
+}
