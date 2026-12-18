@@ -1,0 +1,25 @@
+{
+  "name": "inkmiragian",
+  "version": "0.1.0",
+  "description": "InkMirage local desk: agent-first MCP server and CLI linking the online InkMirage desks to the customer's own repo",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "bin": { "inkmiragian": "dist/bin.js" },
+  "files": ["dist", "scripts/check-desk-stamp.mjs", "stamp-verify", "NOTICE.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "tsc --noEmit",
+    "test": "d=$(mktemp -d) && TMPDIR=$d tsx --test test/*.test.ts; r=$?; rm -rf $d; exit $r"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.18.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
