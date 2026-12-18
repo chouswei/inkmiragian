@@ -17,15 +17,24 @@ package InkmiragianInterfaces {
     enum notReadOnly; enum usage; enum adapterStub; enum gitFailed; enum stampMismatch;
   }
 
+  attribute def StampFile {
+    doc /* One "file: <repo path> <sha256>" line of a version 2 stamp (INK-R18). */
+    attribute path : String;
+    attribute sha256 : String;
+  }
+
   attribute def Stamp {
     doc /*
       File sysml-models/.desk-rev (INK-R18). Lines "key: value".
-      Required: projectId, rev, sha256 (64 hex of the applied file bytes).
-      Optional: desk (DeskId), stampVersion. Unknown lines are ignored.
+      Version 2: required projectId, rev, desk (DeskId), stampVersion = 2,
+      and one line "file: <repo path> <sha256>" per applied file (StampFile).
+      Legacy single-file form: sha256 instead of file lines; still parsed.
+      Unknown lines are ignored.
     */
     attribute projectId : String;
     attribute rev : String;
-    attribute sha256 : String;
+    attribute sha256 : String[0..1];
+    attribute files : StampFile[0..*];
     attribute desk : DeskId[0..1];
     attribute stampVersion : Integer[0..1];
   }

@@ -46,7 +46,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03"); :>> group = "tools";
   }
   requirement <'INK-R08'> ToolDeskPull : InkReq {
-    doc /* desk_pull SHALL be a no-op when in sync; otherwise create branch desk-pull/<rev>, write exactly the applied file and the stamp, commit, push and open a PR with the customer's own git and gh. dryRun SHALL plan only. */
+    doc /* desk_pull SHALL take one or more desk files, or --all (every file the desk exports), and SHALL be a no-op when every named file is in sync or absent on the desk; otherwise it SHALL create branch desk-pull/<rev>, write exactly the changed applied files of that one desk rev and the stamp in one commit, push and open a PR with the customer's own git and gh. A re-run on the same rev SHALL be a no-op while its branch is checked out; from another branch, when desk-pull/<rev> already exists, it SHALL refuse and write nothing. dryRun SHALL plan only. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-06", "VER-07"); :>> group = "tools";
   }
   requirement <'INK-R09'> PullGuards : InkReq {
@@ -54,7 +54,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-08"); :>> group = "tools";
   }
   requirement <'INK-R10'> ToolStampVerify : InkReq {
-    doc /* stamp_verify SHALL compare the applied file's sha256 with the stamp, locally, with no network and no token. */
+    doc /* stamp_verify SHALL compare the sha256 of every named applied file, or of every file the stamp lists when no file is named, with the stamp, locally, with no network and no token. With a legacy single-file stamp and no file named it SHALL refuse with exit 2. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-08", "VER-11"); :>> group = "tools";
   }
   requirement <'INK-R11'> ToolDeskCall : InkReq {
@@ -98,11 +98,11 @@ package InkmiragianRequirements {
 
   /* ---------- Stamp and CI ---------- */
   requirement <'INK-R18'> StampFormat : InkReq {
-    doc /* The stamp sysml-models/.desk-rev SHALL hold projectId, rev and sha256 (64 hex of applied file bytes) and MAY hold desk: sysmledge|endleaf|copperleaf and stampVersion. Parsers SHALL ignore unknown lines. */
+    doc /* The stamp sysml-models/.desk-rev version 2 SHALL hold projectId, rev, desk: sysmledge|endleaf|copperleaf, stampVersion: 2, and one line file: <repo path> <sha256> (64 hex of that applied file's bytes) per applied file. A legacy single-file stamp (projectId, rev, sha256) SHALL still parse. Parsers SHALL ignore unknown lines. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-07", "VER-11"); :>> group = "stamp";
   }
   requirement <'INK-R19'> CiStampVerify : InkReq {
-    doc /* stamp verify SHALL run in CI with no token and no network and exit 1 on drift. It proves file equals stamp, not that the stamp is the latest rev. */
+    doc /* The stamp-verify CI action SHALL take an input files (space-separated repo paths; default empty means every file the stamp lists) and SHALL run in CI with no token and no network and exit 1 on drift. It proves the files equal the stamp, not that the stamp is the latest rev. */
     :>> method = VerificationMethod::demonstration; :>> verifiedBy = ("VER-11"); :>> group = "stamp";
   }
 
