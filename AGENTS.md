@@ -1,0 +1,10 @@
+# AGENTS.md — inkmiragian
+
+Model first. `sysml-models/models/*.sysml` is the source of truth.
+
+- Code must trace to an `INK-Rnn` requirement (`requirements-inkmiragian.sysml`). Cite the id in the code, tests and PR text.
+- A behaviour change starts as a model change in its own PR; code follows.
+- No feature outside the model: no `desk_propose`, no token or key in any MCP tool input or output, no repo data sent to a desk, no merge or push to the default branch by the tool.
+- Exam G (`VER-*` with `exam = true`) must pass before any release.
+- Never put keys, tokens or tickets in files, logs, commits or PRs. Owner merges every PR.
+- Update `sysml-models/CHANGELOG.md` with each model change.

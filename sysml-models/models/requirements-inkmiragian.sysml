@@ -1,0 +1,176 @@
+/*
+  inkmiragian -- requirements, draft 2026-12-18 (model first).
+  ID scheme: INK-Rnn (36 requirements). Every v1 scope item has one id.
+  Code and tests must cite an id (AGENTS.md). Release gate = INK-R35 (exam G).
+  Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app).
+*/
+package InkmiragianRequirements {
+  private import ScalarValues::*;
+  private import InkmiragianInterfaces::*;
+
+  requirement def InkReq {
+    attribute method : VerificationMethod;
+    attribute verifiedBy : String[0..*];   /* VER-xx ids in verification-inkmiragian.sysml */
+    attribute group : String;
+  }
+
+  /* ---------- Product shape ---------- */
+  requirement <'INK-R01'> LocalDesk : InkReq {
+    doc /* inkmiragian SHALL be a local desk on the customer's machine that links online InkMirage desks through one core and one adapter per desk. */
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "shape";
+  }
+  requirement <'INK-R02'> StdioMcp : InkReq {
+    doc /* The main surface SHALL be an MCP server over stdio, started by the agent. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-04"); :>> group = "shape";
+  }
+  requirement <'INK-R03'> LoopbackHttp : InkReq {
+    doc /* LATER (not v1, owner 2026-12-18): a future HTTP MCP SHALL bind 127.0.0.1 only and SHALL require a random local token held in a 0600 file. v1 is stdio only and opens no listener. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12"); :>> group = "security";
+  }
+  requirement <'INK-R04'> ThinCli : InkReq {
+    doc /* A CLI SHALL map one to one onto the core operations and give the same result as the MCP tool. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-05"); :>> group = "shape";
+  }
+
+  /* ---------- Tools ---------- */
+  requirement <'INK-R05'> ToolDesksList : InkReq {
+    doc /* desks_list SHALL return each linked desk with host, project, signedIn and entitled, and never a token or key. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-14"); :>> group = "tools";
+  }
+  requirement <'INK-R06'> ToolDeskStatus : InkReq {
+    doc /* desk_status SHALL report inSync, drifted, noFile or localEdit with the desk rev and both sha256 values. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-07"); :>> group = "tools";
+  }
+  requirement <'INK-R07'> ToolDeskDiff : InkReq {
+    doc /* desk_diff SHALL return a diff of the desk's current file against the repo's applied file and SHALL NOT write. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03"); :>> group = "tools";
+  }
+  requirement <'INK-R08'> ToolDeskPull : InkReq {
+    doc /* desk_pull SHALL be a no-op when in sync; otherwise create branch desk-pull/<rev>, write exactly the applied file and the stamp, commit, push and open a PR with the customer's own git and gh. dryRun SHALL plan only. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-06", "VER-07"); :>> group = "tools";
+  }
+  requirement <'INK-R09'> PullGuards : InkReq {
+    doc /* desk_pull SHALL refuse on a dirty tree and SHALL refuse when the local applied file differs from its stamp. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-08"); :>> group = "tools";
+  }
+  requirement <'INK-R10'> ToolStampVerify : InkReq {
+    doc /* stamp_verify SHALL compare the applied file's sha256 with the stamp, locally, with no network and no token. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-08", "VER-11"); :>> group = "tools";
+  }
+  requirement <'INK-R11'> ToolDeskCall : InkReq {
+    doc /* desk_call SHALL relay a call to a linked online desk, adding the stored credential itself, and SHALL pass only calls on the adapter's read-only allowlist (owner confirmed read-only, 2026-12-18). */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-09"); :>> group = "tools";
+  }
+  requirement <'INK-R12'> NoPropose : InkReq {
+    doc /* v1 SHALL NOT offer desk_propose or any tool that writes to an online desk. */
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01", "VER-09"); :>> group = "tools";
+  }
+  requirement <'INK-R13'> PrIsHumanGate : InkReq {
+    doc /* The pull request SHALL be the human gate. inkmiragian SHALL NOT merge, push to the default branch or force push. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-06"); :>> group = "tools";
+  }
+
+  /* ---------- Auth (owner 2026-12-18 11:07, supersedes per-desk auth login) ---------- */
+  requirement <'INK-R14'> DeviceLogin : InkReq {
+    doc /* auth login SHALL use OAuth 2.0 device authorization (RFC 8628): show a user code and URL, wait for browser approval at account.inkmirage.xyz, receive a scoped, expiring, revocable access token and a refresh token covering every desk the account is entitled to. Login SHALL always need a human browser approval. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02"); :>> group = "auth";
+  }
+  requirement <'INK-R15'> AuthLifecycle : InkReq {
+    doc /* auth logout SHALL revoke server side and delete locally. auth status SHALL show account, reachable desks and expiry. auth switch SHALL change account or host. auth refresh SHALL renew the token. auth login --with-token SHALL read a token from stdin for headless use. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02"); :>> group = "auth";
+  }
+  requirement <'INK-R16'> TokenStorage : InkReq {
+    doc /* Tokens SHALL be stored in the OS keychain, with a file fallback of mode 0600 in a 0700 directory. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02", "VER-10"); :>> group = "auth";
+  }
+  requirement <'INK-R17'> NoSecretInToolIO : InkReq {
+    doc /* No MCP tool SHALL take or return a token or key, and tokens SHALL NOT appear in MCP replies, logs or error text. Agents use desks through inkmiragian and never see credentials. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-14"); :>> group = "security";
+  }
+  requirement <'INK-R29'> AccountInterface : InkReq {
+    doc /* DEPENDENCY, not implemented here: inkmirage-account SHALL provide device authorization, token, revoke and introspection or entitlement endpoints, and each desk SHALL accept the Bearer token and enforce per-desk entitlement scope. Until then, only the legacy path (R30) works. */
+    :>> method = VerificationMethod::analysis; :>> verifiedBy = ("VER-02"); :>> group = "auth";
+  }
+  requirement <'INK-R30'> LegacyKey : InkReq {
+    doc /* An existing per-desk key (e.g. SYSMLEDGE_KEY) MAY be used through auth login --with-token, stored under R16 and never exposed under R17. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-10"); :>> group = "auth";
+  }
+
+  /* ---------- Stamp and CI ---------- */
+  requirement <'INK-R18'> StampFormat : InkReq {
+    doc /* The stamp sysml-models/.desk-rev SHALL hold projectId, rev and sha256 (64 hex of applied file bytes) and MAY hold desk: sysmledge|endleaf|copperleaf and stampVersion. Parsers SHALL ignore unknown lines. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-07", "VER-11"); :>> group = "stamp";
+  }
+  requirement <'INK-R19'> CiStampVerify : InkReq {
+    doc /* stamp verify SHALL run in CI with no token and no network and exit 1 on drift. It proves file equals stamp, not that the stamp is the latest rev. */
+    :>> method = VerificationMethod::demonstration; :>> verifiedBy = ("VER-11"); :>> group = "stamp";
+  }
+
+  /* ---------- Security ---------- */
+  requirement <'INK-R20'> OwnGit : InkReq {
+    doc /* Git and PR steps SHALL call the customer's own git and gh. inkmiragian SHALL NOT read, copy, store or send git or GitHub credentials. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-13"); :>> group = "security";
+  }
+  requirement <'INK-R21'> NoRepoDataToDesks : InkReq {
+    doc /* No repo URL, branch name, path outside the applied file, commit or git credential SHALL be sent to an online desk. Desks see only rev, hash and export reads. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-13"); :>> group = "security";
+  }
+  requirement <'INK-R22'> HttpsOnly : InkReq {
+    doc /* Calls to desks and the account host SHALL use https; plain http is allowed only to loopback. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-10"); :>> group = "security";
+  }
+  requirement <'INK-R31'> FailClosed : InkReq {
+    doc /* A rejected credential, an empty export or an adapter stub SHALL refuse with a code and write nothing to the repo. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
+  }
+  requirement <'INK-R32'> LocalOnlyBinding : InkReq {
+    doc /* inkmiragian SHALL open no listener in v1 (R03 HTTP is later), and SHALL make no outbound call except to the account host and the linked desk hosts. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
+  }
+
+  /* ---------- Adapters and later surfaces ---------- */
+  requirement <'INK-R23'> SysmledgeAdapter : InkReq {
+    doc /* The SysMLEdge adapter SHALL be real: status through rev_status, export through exportDesk, call allowlist for desk_call. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-09"); :>> group = "adapters";
+  }
+  requirement <'INK-R24'> StubAdapters : InkReq {
+    doc /* The Endleaf and Copperleaf adapters SHALL implement the port as stubs that refuse with adapterStub. Copperleaf is define-only; Endleaf has no export tool yet. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "adapters";
+  }
+  requirement <'INK-R25'> GuiPlaceholder : InkReq {
+    doc /* A GUI is out of v1. It is a placeholder part that may later read desks_list, desk_status and desk_diff and SHALL NOT write. */
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "adapters";
+  }
+
+  /* ---------- Behaviour contracts ---------- */
+  requirement <'INK-R26'> ExitCodes : InkReq {
+    doc /* CLI exit codes: 0 ok, 1 drifted or refused, 2 usage. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-05"); :>> group = "cli";
+  }
+  requirement <'INK-R27'> RefusalCodes : InkReq {
+    doc /* Every refusal SHALL be compact JSON with a RefusalCode value. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "tools";
+  }
+  requirement <'INK-R28'> MutatingAnnotation : InkReq {
+    doc /* desk_pull SHALL be annotated mutating in MCP tool annotations; all other tools read-only. */
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-03"); :>> group = "tools";
+  }
+  requirement <'INK-R33'> Idempotent : InkReq {
+    doc /* A second desk_pull on an unchanged desk SHALL be a no-op. A changed desk SHALL give a new branch and PR. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-07"); :>> group = "tools";
+  }
+
+  /* ---------- Build and release ---------- */
+  requirement <'INK-R34'> Packaging : InkReq {
+    doc /* inkmiragian SHALL be TypeScript on Node 22 or newer, published for npx, using the official MCP SDK for stdio, and reusing the SysMLEdge client core where licence allows (open question OQ-3). */
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "release";
+  }
+  requirement <'INK-R35'> ExamG : InkReq {
+    doc /* No release before sandbox exam G passes with evidence in evidence/G.txt, on a loopback sandbox with throwaway keys and a local bare remote. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02", "VER-03", "VER-04", "VER-05", "VER-06", "VER-07", "VER-08", "VER-09", "VER-10", "VER-12", "VER-13", "VER-14", "VER-15"); :>> group = "release";
+  }
+  requirement <'INK-R36'> ModelFirst : InkReq {
+    doc /* Product code SHALL trace to an INK-R id; a change to behaviour starts with a change to this model. */
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "release";
+  }
+}
