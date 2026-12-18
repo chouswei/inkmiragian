@@ -8,8 +8,10 @@ import { Refusal, scrub } from "./errors.js";
  */
 const BLOCKED_WORDS = new Set(["repo", "repository", "repos", "branch", "remote", "git", "github", "gitlab", "token", "secret", "password", "passwd", "credential", "credentials", "authorization", "auth", "apikey", "deskkey", "key", "ssh", "pat", "commit"]);
 /** Splits camelCase / snake / kebab names into lower-case words ("repoUrl" -> repo, url). */
+const BLOCKED_SUBSTRINGS = ["repo", "branch", "git", "token", "secret", "passw", "credential", "authoriz", "apikey", "deskkey", "bearer", "jwt", "cookie", "ssh", "commit"];
 const blockedName = (k: string): boolean =>
-  k.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).some((w) => BLOCKED_WORDS.has(w));
+  k.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).some((w) => BLOCKED_WORDS.has(w)) ||
+  BLOCKED_SUBSTRINGS.some((s) => k.toLowerCase().replace(/[^a-z0-9]/g, "").includes(s));
 const GIT_URL = /(github\.com|gitlab\.com|bitbucket\.org|git@[\w.-]+:|\.git\b|ssh:\/\/|git:\/\/)/i;
 const SECRET_VALUE = /\b(ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|atb_|se_live_|sk-)[A-Za-z0-9_-]{8,}/;
 

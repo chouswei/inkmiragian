@@ -22,7 +22,9 @@ async function callJson(client: Client, projectId: string | undefined, name: str
   let r: { content?: Array<{ type: string; text?: string }>; isError?: boolean };
   try {
     // projectId last: an agent cannot point a relayed call at a project other than the linked one.
-    r = (await client.callTool({ name, arguments: { ...args, ...(projectId ? { projectId } : {}) } })) as typeof r;
+    // A caller-supplied projectId is always dropped, so a link without a project cannot be steered either.
+    const { projectId: _ignored, ...rest } = args;
+    r = (await client.callTool({ name, arguments: { ...rest, ...(projectId ? { projectId } : {}) } })) as typeof r;
   } catch (e) {
     throw mapTransportError(e);
   }

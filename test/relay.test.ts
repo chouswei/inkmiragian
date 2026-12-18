@@ -24,6 +24,7 @@ test("INK-R21 relay: repo, branch, git and key material in the input is refused"
   const bad: Array<Record<string, unknown>> = [
     { repoUrl: "x" }, { branch: "main" }, { nested: { gitToken: "t" } }, { apiKey: "k" }, { authorization: "Bearer x" },
     { q: "see https://github.com/acme/secret-repo" }, { q: "git@example.com:a/b.git" }, { q: "ghp_abcdefghijklmnop" }, { list: [{ remote: "origin" }] },
+    { branchname: "feat/v1" }, { repourl: "x" }, { bearer: "opaque" }, { Cookie: "s=1" }, { gitRef: "x" },
   ];
   for (const a of bad) assert.throws(() => assertRelayInput(a), (e: Refusal) => e.code === "usage", JSON.stringify(a));
   assert.doesNotThrow(() => assertRelayInput({ question: "which parts are unallocated?", limit: 5 }));
