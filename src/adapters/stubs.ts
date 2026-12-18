@@ -18,6 +18,7 @@ function stub(id: "endleaf" | "copperleaf"): DeskClient & { close(): Promise<voi
     readOnlyCalls: [],
     status: async () => nope(),
     exportFile: async () => nope(),
+    listFiles: async () => nope(),
     callTool: async () => nope(),
     close: async () => {},
   };

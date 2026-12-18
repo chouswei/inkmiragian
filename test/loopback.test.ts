@@ -40,7 +40,7 @@ test("INK-R08 INK-R23 INK-R33 INK-R21 pull over HTTP: PR branch, then no-op, the
   const { face, repo, cli } = await rig();
   try {
     const st = await cli("desk", "status", "sysmledge", FILE);
-    assert.equal(st.json.state, "drifted");
+    assert.equal(st.json.syncState, "drifted");
     const p1 = await cli("desk", "pull", "sysmledge", FILE);
     assert.equal(p1.code, 0);
     assert.match(String(p1.json.prUrl), /pull\/7/);
@@ -48,7 +48,7 @@ test("INK-R08 INK-R23 INK-R33 INK-R21 pull over HTTP: PR branch, then no-op, the
     assert.equal((await cli("desk", "status", "sysmledge", FILE)).code, 0);
     assert.equal((await cli("desk", "pull", "sysmledge", FILE)).json.noop, true);
     face.setDesk(Buffer.from("package Root { part a; }\n"), "2222bbbb0002");
-    assert.equal((await cli("desk", "status", "sysmledge", FILE)).json.state, "drifted");
+    assert.equal((await cli("desk", "status", "sysmledge", FILE)).json.syncState, "drifted");
     const p2 = await cli("desk", "pull", "sysmledge", FILE);
     assert.equal(p2.json.branch, "desk-pull/2222bbbb0002", JSON.stringify(p2));
     assert.equal(p2.json.noop, false);

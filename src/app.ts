@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { heldSecrets, knownDesks, resolveDesk, type AccountDeps, type ResolvedDesk } from "./account.js";
 import { connectByAdapter, type Connect } from "./adapters/index.js";
 import { configDir } from "./config.js";
-import { assertSafeFile, deskDiff, deskStatus, pull, stampVerify, type ClientFs, type DeskClient, type Runner } from "./core.js";
+import { assertSafeFile, deskDiff, deskStatus, pull, stampVerify, type ClientFs, type DeskClient, type PullOpts, type Runner } from "./core.js";
 import { Refusal, scrub } from "./errors.js";
 import { relayCall } from "./relay.js";
 import { STAMP_PATH } from "./stamp.js";
@@ -102,7 +102,7 @@ export function operations(deps: Deps) {
     },
     deskStatus: (desk: string, file: string) => withDesk(deps, desk, (d) => deskStatus(d, deps.fs, file)),
     deskDiff: (desk: string, file: string) => withDesk(deps, desk, (d) => deskDiff(d, deps.fs, file)),
-    deskPull: (desk: string, o: { file: string; dryRun?: boolean; openPr?: boolean; base?: string }) => withDesk(deps, desk, (d) => pull(d, deps.fs, deps.run, o)),
+    deskPull: (desk: string, o: PullOpts) => withDesk(deps, desk, (d) => pull(d, deps.fs, deps.run, o)),
     async deskCall(desk: string, tool: string, argsJson: string) {
       let args: unknown;
       try {
@@ -113,9 +113,9 @@ export function operations(deps: Deps) {
       if (!args || typeof args !== "object" || Array.isArray(args)) throw new Refusal("usage", "argsJson must be a JSON object");
       return withDesk(deps, desk, (d, r) => relayCall(d, [r.bearer], tool, args as Record<string, unknown>));
     },
-    /** Local only. `file` is the repo path of the applied file; the stamp is at `stamp`. */
-    stampVerify(file: string, stamp: string = STAMP_PATH) {
-      assertSafeFile(file);
+    /** Local only. `file` is the repo path of one applied file, or several; none means every file the stamp lists. The stamp is at `stamp`. */
+    stampVerify(file?: string | string[], stamp: string = STAMP_PATH) {
+      for (const f of file === undefined ? [] : Array.isArray(file) ? file : [file]) assertSafeFile(f);
       assertSafeFile(stamp);
       return stampVerify(deps.fs, file, stamp);
     },

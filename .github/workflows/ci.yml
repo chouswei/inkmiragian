@@ -22,3 +22,5 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # INK-R19: every file listed in sysml-models/.desk-rev must still match its sha256 (no key, no network).
+      - uses: ./stamp-verify
