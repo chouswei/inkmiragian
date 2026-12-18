@@ -58,6 +58,17 @@ export async function connectSysmledge(r: ResolvedDesk): Promise<DeskClient & { 
     throw mapTransportError(e);
   }
   const projectId = r.link.projectId;
+  // One export per connection, so a multi-file pull downloads the desk once.
+  let cached: Promise<ReturnType<typeof unzipStore>> | null = null;
+  const exportEntries = () =>
+    (cached ??= (async () => {
+      const b = await callJson(client, projectId, "exportDesk", {});
+      const zip = Buffer.from(String(b.zipBase64 ?? ""), "base64");
+      if (zip.length === 0) throw new Refusal("emptyExport", "the desk returned an empty export; nothing was written");
+      const entries = unzipStore(zip);
+      if (entries.length === 0) throw new Refusal("emptyExport", "the export zip has no entry; nothing was written");
+      return entries;
+    })());
   return {
     id: "sysmledge",
     stampPath: "sysml-models/.desk-rev",
@@ -68,12 +79,11 @@ export async function connectSysmledge(r: ResolvedDesk): Promise<DeskClient & { 
       const f = b.file as { sha256?: string | null } | undefined;
       return { projectId: String(b.projectId), rev: String(b["rev.sha"]), fileSha256: f?.sha256 ?? null };
     },
+    async listFiles() {
+      return (await exportEntries()).map((e) => e.name).filter((n) => n.startsWith("sysml-models/") && !n.slice(13).startsWith(".")).map((n) => n.slice(13));
+    },
     async exportFile(file) {
-      const b = await callJson(client, projectId, "exportDesk", {});
-      const zip = Buffer.from(String(b.zipBase64 ?? ""), "base64");
-      if (zip.length === 0) throw new Refusal("emptyExport", "the desk returned an empty export; nothing was written");
-      const entries = unzipStore(zip);
-      if (entries.length === 0) throw new Refusal("emptyExport", "the export zip has no entry; nothing was written");
+      const entries = await exportEntries();
       const name = `sysml-models/${file}`;
       const hit = entries.find((e) => e.name === name);
       if (!hit) throw new Refusal("emptyExport", `the export has no ${name}; nothing was written`);

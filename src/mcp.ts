@@ -33,16 +33,20 @@ export function buildServer(ops: Operations): McpServer {
   server.registerTool(
     "desk_pull",
     {
-      description: "Pull the desk's file into the repo: no-op when in sync, else branch desk-pull/<rev>, write the applied file and stamp, commit, push and open a PR with your own git and gh. dryRun plans only. Never merges.",
-      inputSchema: { desk, file, dryRun: z.boolean().optional() },
+      description: "Pull desk files into the repo: give file, files, or all=true. No-op when all are in sync, else one branch desk-pull/<rev>, write the changed applied files and the stamp, one commit, push and open a PR with your own git and gh. dryRun plans only. Never merges.",
+      inputSchema: { desk, file: file.optional(), files: z.array(z.string()).optional(), all: z.boolean().optional(), dryRun: z.boolean().optional() },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
-    async (a: { desk: string; file: string; dryRun?: boolean }) => reply(() => ops.deskPull(a.desk, { file: a.file, ...(a.dryRun ? { dryRun: true } : {}) }))(),
+    async (a: { desk: string; file?: string; files?: string[]; all?: boolean; dryRun?: boolean }) =>
+      reply(() => ops.deskPull(a.desk, { ...(a.file ? { file: a.file } : {}), ...(a.files ? { files: a.files } : {}), ...(a.all ? { all: true } : {}), ...(a.dryRun ? { dryRun: true } : {}) }))(),
   );
   server.registerTool(
     "stamp_verify",
-    { description: "Check the applied file's sha256 against the stamp. Local only: no network, no token.", inputSchema: { file: z.string().describe("repo path of the applied file"), stampPath: z.string().optional() }, annotations: { ...RO, openWorldHint: false } },
-    async (a: { file: string; stampPath?: string }) => reply(async () => ops.stampVerify(a.file, a.stampPath))(),
+    { description: "Check the applied files' sha256 against the stamp (one file, several, or all it lists). Local only: no network, no token.", inputSchema: { file: z.string().optional().describe("repo path of one applied file; omit to check every file the stamp lists"), files: z.array(z.string()).optional(), stampPath: z.string().optional() }, annotations: { ...RO, openWorldHint: false } },
+    async (a: { file?: string; files?: string[]; stampPath?: string }) => {
+      const all = [...(a.file ? [a.file] : []), ...(a.files ?? [])];
+      return reply(async () => ops.stampVerify(all.length > 0 ? all : undefined, a.stampPath))();
+    },
   );
   server.registerTool(
     "desk_call",

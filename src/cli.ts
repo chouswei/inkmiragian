@@ -20,7 +20,7 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr"]);
+const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all"]);
 
 function parse(argv: string[]): Parsed {
   const pos: string[] = [];
@@ -43,8 +43,8 @@ function parse(argv: string[]): Parsed {
 const USAGE = `inkmiragian mcp
 inkmiragian auth login [--host H] | auth login --with-token [--host H | --desk N --face URL [--adapter A] [--project P]] (token on stdin)
 inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
-inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> <file> [--dry-run] [--no-pr] [--base B] | desk call <desk> <tool> [argsJson]
-inkmiragian stamp verify <file> [--stamp path]`;
+inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] | desk call <desk> <tool> [argsJson]
+inkmiragian stamp verify [files...] [--stamp path]`;
 
 export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<number> {
   let secrets: string[] = [];
@@ -61,16 +61,15 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
       return 2;
     }
     if (a === "stamp" && b === "verify") {
-      const file = pos[2];
-      if (!file) throw new Refusal("usage", "stamp verify <file> [--stamp path]");
+      const files = pos.slice(2);
       // Local only: no deps, no network, no token (INK-R10).
       const { stampVerify } = await import("./core.js");
       const { assertSafeFile } = await import("./core.js");
       const { readFile } = await import("node:fs/promises");
-      assertSafeFile(file);
+      for (const f of files) assertSafeFile(f);
       const stamp = flag("stamp") ?? "sysml-models/.desk-rev";
       assertSafeFile(stamp);
-      const r = await stampVerify({ read: (p) => readFile(p).catch(() => null), write: async () => {} }, file, stamp);
+      const r = await stampVerify({ read: (p) => readFile(p).catch(() => null), write: async () => {} }, files.length > 0 ? files : undefined, stamp);
       print(r);
       return r.ok ? 0 : 1;
     }
@@ -131,23 +130,23 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
         return 0;
       }
       const [, , desk, third, fourth] = pos;
-      if (!desk || !third) throw new Refusal("usage", USAGE);
+      if (!desk || (!third && !(b === "pull" && flags.get("all") === true))) throw new Refusal("usage", USAGE);
       if (b === "status") {
-        const r = await ops.deskStatus(desk, third);
+        const r = await ops.deskStatus(desk, third!);
         print(r);
-        return r.state === "inSync" ? 0 : 1;
+        return r.syncState === "inSync" ? 0 : 1;
       }
       if (b === "diff") {
-        const r = await ops.deskDiff(desk, third);
+        const r = await ops.deskDiff(desk, third!);
         print(r);
         return r.state === "same" ? 0 : 1;
       }
       if (b === "pull") {
-        print(await ops.deskPull(desk, { file: third, dryRun: flags.get("dry-run") === true, openPr: flags.get("no-pr") !== true, ...(flag("base") ? { base: flag("base")! } : {}) }));
+        print(await ops.deskPull(desk, { files: pos.slice(3), all: flags.get("all") === true, dryRun: flags.get("dry-run") === true, openPr: flags.get("no-pr") !== true, ...(flag("base") ? { base: flag("base")! } : {}) }));
         return 0;
       }
       if (b === "call") {
-        print(await ops.deskCall(desk, third, fourth ?? "{}"));
+        print(await ops.deskCall(desk, third!, fourth ?? "{}"));
         return 0;
       }
     }

@@ -1,5 +1,5 @@
 import { Refusal } from "./errors.js";
-import { formatStamp, parseStamp, sha256Hex, type DeskStamp } from "./stamp.js";
+import { formatStamp, parseStamp, sha256Hex, stampShaFor, type DeskStamp, type StampFile } from "./stamp.js";
 
 /**
  * INK-R01, INK-R23. What the core needs from one online desk (the adapter port). The CLI and MCP back it
@@ -18,6 +18,8 @@ export interface DeskClient {
   status(file: string): Promise<{ projectId: string; rev: string; fileSha256: string | null }>;
   /** The desk's bytes of one file. Throws Refusal emptyExport when the export is empty (INK-R31). */
   exportFile(file: string): Promise<Buffer>;
+  /** Desk paths of every file the desk exports for the project (INK-R08: pull --all). */
+  listFiles(): Promise<string[]>;
   /** Relay one tool call to the online desk's MCP. Returns the parsed reply. The adapter adds the credential. */
   callTool(name: string, args: Record<string, unknown>): Promise<unknown>;
 }
@@ -31,8 +33,12 @@ export interface ClientFs {
 export type Runner = (cmd: "git" | "gh", args: string[]) => Promise<string>;
 
 export interface PullOpts {
-  /** Desk path of the applied file, e.g. models/Root.sysml. */
-  file: string;
+  /** Desk path of one applied file, e.g. models/Root.sysml. Joined with `files`. */
+  file?: string;
+  /** More desk paths; all go onto one branch and one commit. */
+  files?: string[];
+  /** Every file the desk exports. */
+  all?: boolean;
   /** Push and open a PR after the commit (needs git remote and gh). Default true. */
   openPr?: boolean;
   base?: string;
@@ -49,7 +55,7 @@ export function assertSafeFile(file: string): void {
 
 /** INK-R06. noFile = the desk has no such file. */
 export interface StatusResult {
-  state: "inSync" | "drifted" | "noFile" | "localEdit";
+  syncState: "inSync" | "drifted" | "noFile" | "localEdit";
   deskRev: string | null;
   deskSha256: string | null;
   /** sha256 of the repo's applied file, null when absent. */
@@ -66,11 +72,12 @@ export async function deskStatus(desk: DeskClient, fs: ClientFs, file: string): 
   const stamp = raw ? parseStamp(raw.toString("utf8")) : null;
   const localBytes = await fs.read(desk.appliedPath(file));
   const fileSha256 = localBytes ? sha256Hex(localBytes) : null;
-  const base = { deskRev: d.rev, deskSha256: d.fileSha256, fileSha256, stampSha256: stamp?.sha256 ?? null, stampRev: stamp?.rev ?? null, projectId: d.projectId };
-  if (d.fileSha256 === null) return { ...base, state: "noFile" };
-  if (stamp && fileSha256 !== null && fileSha256 !== stamp.sha256) return { ...base, state: "localEdit" };
-  if (stamp && stamp.projectId === d.projectId && stamp.sha256 === d.fileSha256) return { ...base, state: "inSync" };
-  return { ...base, state: "drifted" };
+  const stampSha = stamp ? stampShaFor(stamp, desk.appliedPath(file)) : null;
+  const base = { deskRev: d.rev, deskSha256: d.fileSha256, fileSha256, stampSha256: stampSha, stampRev: stamp?.rev ?? null, projectId: d.projectId };
+  if (d.fileSha256 === null) return { ...base, syncState: "noFile" };
+  if (stampSha !== null && fileSha256 !== null && fileSha256 !== stampSha) return { ...base, syncState: "localEdit" };
+  if (stamp && stamp.projectId === d.projectId && stampSha === d.fileSha256) return { ...base, syncState: "inSync" };
+  return { ...base, syncState: "drifted" };
 }
 
 /** The desk's current bytes for one file, checked against the status hash. */
@@ -81,7 +88,15 @@ async function fetchDeskFile(desk: DeskClient, file: string, expectSha: string):
   return data;
 }
 
-/** INK-R08. noop true when in sync or when the desk has no file (reason says which). */
+/** One file of a pull. action: pulled = written on the branch; inSync and noFile = left alone. */
+export interface PullFile {
+  file: string;
+  applied: string;
+  action: "pulled" | "inSync" | "noFile";
+  sha256: string | null;
+}
+
+/** INK-R08. noop true when every file is in sync or absent on the desk (reason says which). `sha256` is the first pulled file's, kept for single-file callers; `files` has them all. */
 export interface PullResult {
   noop: boolean;
   dryRun: boolean;
@@ -91,6 +106,7 @@ export interface PullResult {
   commitSha: string | null;
   rev: string | null;
   sha256: string | null;
+  files: PullFile[];
 }
 
 async function git(run: Runner, cmd: "git" | "gh", args: string[]): Promise<string> {
@@ -102,63 +118,116 @@ async function git(run: Runner, cmd: "git" | "gh", args: string[]): Promise<stri
   }
 }
 
+/** The desk files a pull was asked for: `file` and `files`, plus every desk file with `all`. De-duplicated, in order. */
+async function wantedFiles(desk: DeskClient, opts: PullOpts): Promise<string[]> {
+  const asked = [...(opts.file ? [opts.file] : []), ...(opts.files ?? [])];
+  const names = opts.all ? [...asked, ...(await desk.listFiles())] : asked;
+  if (names.length === 0) throw new Refusal("usage", "name the desk files to pull, or pass --all");
+  const uniq = [...new Set(names)];
+  for (const f of uniq) {
+    assertSafeFile(f);
+    if (/\s/.test(f)) throw new Refusal("usage", `${f}: a desk path with whitespace cannot be stamped`);
+  }
+  return uniq;
+}
+
 /**
- * INK-R08, R09, R13, R20, R21, R31, R33. No-op when in sync; otherwise branch desk-pull/<rev>, write exactly the
- * applied file and the stamp, commit only those two paths, push the new branch and open a PR with the customer's
- * own gh. Never merges, never pushes the default branch, never forces.
+ * INK-R08, R09, R13, R20, R21, R31, R33. Several files of one desk rev go onto one branch desk-pull/<rev> and one commit.
+ * No-op when every file is in sync; otherwise write exactly the changed applied files and the stamp, commit only those
+ * paths, push the new branch and open a PR with the customer's own gh. Never merges, never pushes the default branch,
+ * never forces. A re-run on the same rev is a no-op while its branch is checked out; from another branch, with the
+ * desk-pull/<rev> branch already there, it refuses with a clear message and writes nothing.
  */
 export async function pull(desk: DeskClient, fs: ClientFs, run: Runner, opts: PullOpts): Promise<PullResult> {
-  assertSafeFile(opts.file);
+  const names = await wantedFiles(desk, opts);
   const dryRun = opts.dryRun === true;
   const empty = { noop: true, dryRun, branch: null, prUrl: null, commitSha: null, rev: null, sha256: null };
   if ((await git(run, "git", ["status", "--porcelain"])) !== "") {
     throw new Refusal("dirtyTree", "the working tree has uncommitted changes; commit or stash them first. Nothing was written");
   }
-  const st = await deskStatus(desk, fs, opts.file);
-  if (st.state === "noFile") return { ...empty, reason: "noFile" };
-  if (st.state === "inSync") return { ...empty, reason: "inSync", rev: st.stampRev, sha256: st.stampSha256 };
-  if (st.state === "localEdit") {
-    throw new Refusal("localEditPresent", `${desk.appliedPath(opts.file)} differs from its stamp; commit or revert your edit first. Nothing was written`);
+  const sts = [];
+  for (const f of names) sts.push({ f, st: await deskStatus(desk, fs, f) });
+  const edited = sts.filter((x) => x.st.syncState === "localEdit");
+  if (edited.length > 0) {
+    throw new Refusal("localEditPresent", `${edited.map((x) => desk.appliedPath(x.f)).join(", ")} differ${edited.length === 1 ? "s" : ""} from the stamp; commit or revert your edit first. Nothing was written`);
   }
-  const deskRev = st.deskRev!;
-  const data = await fetchDeskFile(desk, opts.file, st.deskSha256!);
-  const sha256 = sha256Hex(data);
+  const files: PullFile[] = sts.map(({ f, st }) => ({
+    file: f,
+    applied: desk.appliedPath(f),
+    action: st.syncState === "drifted" ? "pulled" : st.syncState === "noFile" ? "noFile" : "inSync",
+    sha256: st.syncState === "drifted" ? st.deskSha256 : st.syncState === "inSync" ? st.stampSha256 : null,
+  }));
+  const todo = sts.filter((x) => x.st.syncState === "drifted");
+  if (todo.length === 0) {
+    const inSync = sts.find((x) => x.st.syncState === "inSync");
+    return inSync ? { ...empty, reason: "inSync", rev: inSync.st.stampRev, sha256: inSync.st.stampSha256, files } : { ...empty, reason: "noFile", files };
+  }
+  const deskRev = todo[0]!.st.deskRev!;
+  if (sts.some((x) => x.st.deskRev !== deskRev)) throw new Refusal("stampMismatch", "the desk moved to another rev during the pull; retry");
+  const projectId = todo[0]!.st.projectId!;
+  const data = new Map<string, Buffer>();
+  for (const { f, st } of todo) data.set(f, await fetchDeskFile(desk, f, st.deskSha256!));
   const branch = `desk-pull/${deskRev.slice(0, 12)}`;
-  if (dryRun) return { noop: false, dryRun, branch, prUrl: null, commitSha: null, rev: deskRev, sha256 };
-  const applied = desk.appliedPath(opts.file);
-  const stamp: DeskStamp = { projectId: st.projectId!, rev: deskRev, sha256, desk: desk.id };
+  if ((await run("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).catch(() => "")) !== "") {
+    throw new Refusal("gitFailed", `branch ${branch} already exists (an earlier pull of this desk rev). Check it out, or delete it if you do not need it, then run the pull again. Nothing was written`);
+  }
+  const first = todo[0]!;
+  const sha256 = sha256Hex(data.get(first.f)!);
+  if (dryRun) return { noop: false, dryRun, branch, prUrl: null, commitSha: null, rev: deskRev, sha256, files };
+  // Stamp: every file this run covers (pulled or already in sync) plus entries already there for other files of the same project.
+  const old = await fs.read(desk.stampPath);
+  const oldStamp = old ? parseStamp(old.toString("utf8")) : null;
+  const covered = new Set(files.filter((x) => x.action !== "noFile").map((x) => x.applied));
+  const kept: StampFile[] = oldStamp && oldStamp.projectId === projectId ? oldStamp.files.filter((x) => !covered.has(x.path)) : [];
+  const stampFiles: StampFile[] = [...kept, ...files.filter((x) => x.sha256 && x.action !== "noFile").map((x) => ({ path: x.applied, sha256: x.sha256! }))];
+  const paths = todo.map((x) => desk.appliedPath(x.f));
   await git(run, "git", ["checkout", "-b", branch]);
-  await fs.write(applied, data);
+  for (const { f } of todo) await fs.write(desk.appliedPath(f), data.get(f)!);
+  const stamp: DeskStamp = { projectId, rev: deskRev, files: stampFiles, desk: desk.id, stampVersion: 2 };
   await fs.write(desk.stampPath, formatStamp(stamp));
-  await git(run, "git", ["add", applied, desk.stampPath]);
-  // Pathspec after `--`: commit only these two files, never anything else the user already staged.
-  await git(run, "git", ["commit", "-m", `${desk.id}: pull ${opts.file} from the desk at ${deskRev.slice(0, 12)}`, "--", applied, desk.stampPath]);
+  await git(run, "git", ["add", ...paths, desk.stampPath]);
+  // Pathspec after `--`: commit only these files and the stamp, never anything else the user already staged.
+  const label = todo.length === 1 ? first.f : `${todo.length} files`;
+  await git(run, "git", ["commit", "-m", `${desk.id}: pull ${label} from the desk at ${deskRev.slice(0, 12)}`, "--", ...paths, desk.stampPath]);
   const commitSha = (await git(run, "git", ["rev-parse", "HEAD"])) || null;
   let prUrl: string | null = null;
   if (opts.openPr !== false) {
     await git(run, "git", ["push", "-u", "origin", branch]);
-    const args = ["pr", "create", "--title", `Pull ${opts.file} from the desk at ${deskRev.slice(0, 12)}`, "--body", `Applied file synced from the desk. rev ${deskRev}, sha256 ${sha256}. Review and merge by hand.`, "--head", branch];
+    const list = files.filter((x) => x.action === "pulled").map((x) => `${x.file} ${x.sha256}`).join("; ");
+    const args = ["pr", "create", "--title", `Pull ${label} from the desk at ${deskRev.slice(0, 12)}`, "--body", `Applied files synced from the desk. rev ${deskRev}. ${list}. Review and merge by hand.`, "--head", branch];
     if (opts.base) args.push("--base", opts.base);
     prUrl = (await git(run, "gh", args)) || null;
   }
-  return { noop: false, dryRun, branch, prUrl, commitSha, rev: deskRev, sha256 };
+  return { noop: false, dryRun, branch, prUrl, commitSha, rev: deskRev, sha256, files };
 }
 
-/** INK-R10. */
-export type StampVerifyResult = { ok: true; rev: string; sha256: string } | { ok: false; code: "stampMismatch" | "usage"; reason: "noStamp" | "noFile" | "drift"; message: string };
+/** INK-R10. `sha256` is the checked file's (the first one when several were checked); `checked` lists every file checked. */
+export type StampVerifyResult =
+  | { ok: true; rev: string; sha256: string; checked: string[] }
+  | { ok: false; code: "stampMismatch" | "usage"; reason: "noStamp" | "noFile" | "drift"; message: string };
 
-/** Local only: the applied file's sha256 equals the stamp. Needs no key and no network. */
-export async function stampVerify(fs: ClientFs, applied: string, stampPath: string): Promise<StampVerifyResult> {
+/**
+ * Local only: each applied file's sha256 equals the stamp's entry for it. Needs no key and no network.
+ * With no `applied` it checks every file the stamp lists (a legacy single-file stamp then needs the file named: usage).
+ */
+export async function stampVerify(fs: ClientFs, applied: string | string[] | undefined, stampPath: string): Promise<StampVerifyResult> {
   const raw = await fs.read(stampPath);
   const stamp = raw ? parseStamp(raw.toString("utf8")) : null;
   if (!stamp) return { ok: false, code: "stampMismatch", reason: "noStamp", message: `no complete stamp at ${stampPath}` };
-  const data = await fs.read(applied);
-  if (!data) return { ok: false, code: "stampMismatch", reason: "noFile", message: `${applied} does not exist` };
-  const actual = sha256Hex(data);
-  if (actual !== stamp.sha256) {
-    return { ok: false, code: "stampMismatch", reason: "drift", message: `DRIFT: ${applied} sha256 ${actual} != stamp ${stamp.sha256} (rev ${stamp.rev})` };
+  const asked = applied === undefined ? [] : Array.isArray(applied) ? applied : [applied];
+  const paths = asked.length > 0 ? asked : stamp.files.map((f) => f.path);
+  if (paths.length === 0) return { ok: false, code: "usage", reason: "noStamp", message: `${stampPath} is a single-file stamp; name the applied file to check` };
+  let first = "";
+  for (const path of paths) {
+    const want = stampShaFor(stamp, path);
+    if (want === null) return { ok: false, code: "stampMismatch", reason: "drift", message: `DRIFT: ${path} is not listed in the stamp ${stampPath} (rev ${stamp.rev})` };
+    const data = await fs.read(path);
+    if (!data) return { ok: false, code: "stampMismatch", reason: "noFile", message: `${path} does not exist` };
+    const actual = sha256Hex(data);
+    if (actual !== want) return { ok: false, code: "stampMismatch", reason: "drift", message: `DRIFT: ${path} sha256 ${actual} != stamp ${want} (rev ${stamp.rev})` };
+    first ||= actual;
   }
-  return { ok: true, rev: stamp.rev, sha256: stamp.sha256 };
+  return { ok: true, rev: stamp.rev, sha256: first, checked: paths };
 }
 
 /** INK-R07. */
