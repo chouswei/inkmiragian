@@ -27,7 +27,7 @@ export function buildServer(ops: Operations): McpServer {
   const desk = z.string().describe("linked desk name from desks_list");
   const file = z.string().describe("desk path of the file, e.g. models/Root.sysml");
 
-  server.registerTool("desks_list", { description: "List linked desks: host, project, signedIn, entitled. Never returns a token or key.", inputSchema: {}, annotations: RO }, reply(() => ops.desksList()));
+  server.registerTool("desks_list", { description: "List linked desks: hostName, projectId, signedIn, entitled. Never returns a token or key.", inputSchema: {}, annotations: RO }, reply(() => ops.desksList()));
   server.registerTool("desk_status", { description: "Compare the repo's applied file with the desk: inSync, drifted, noFile or localEdit, with the desk rev and sha256 values.", inputSchema: { desk, file }, annotations: RO }, async (a: { desk: string; file: string }) => reply(() => ops.deskStatus(a.desk, a.file))());
   server.registerTool("desk_diff", { description: "Diff of the desk's current file against the repo's applied file. Writes nothing.", inputSchema: { desk, file }, annotations: RO }, async (a: { desk: string; file: string }) => reply(() => ops.deskDiff(a.desk, a.file))());
   server.registerTool(

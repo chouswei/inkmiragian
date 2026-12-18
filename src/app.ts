@@ -81,8 +81,8 @@ async function withDesk<T>(deps: Deps, name: string, fn: (desk: DeskClient, r: R
 export interface DeskRow {
   desk: string;
   adapter: string;
-  host: string;
-  project: string | null;
+  hostName: string;
+  projectId: string | null;
   signedIn: boolean;
   entitled: boolean;
 }
@@ -94,8 +94,8 @@ export function operations(deps: Deps) {
       return (await knownDesks(deps.account)).map((k) => ({
         desk: k.link.desk,
         adapter: k.link.adapter,
-        host: new URL(k.link.faceUrl).host,
-        project: k.link.projectId ?? null,
+        hostName: new URL(k.link.faceUrl).host,
+        projectId: k.link.projectId ?? null,
         signedIn: k.signedIn,
         entitled: k.entitled,
       }));

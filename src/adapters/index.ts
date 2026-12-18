@@ -7,6 +7,7 @@ import { connectCopperleaf, connectEndleaf } from "./stubs.js";
 export type ConnectedDesk = DeskClient & { close(): Promise<void> };
 export type Connect = (r: ResolvedDesk) => Promise<ConnectedDesk>;
 
+/** INK-R01, R23, R24: one core, one adapter per desk. SysMLEdge is real; the other two are stubs. */
 export const ADAPTERS = ["sysmledge", "endleaf", "copperleaf"] as const;
 
 /** Default connector: picks the adapter named by the desk link. */

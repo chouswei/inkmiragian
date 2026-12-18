@@ -1,0 +1,21 @@
+# INK-R19: drop-in CI check for a customer repo. No secret, no network.
+# Fails when the applied file no longer matches sysml-models/.desk-rev. It proves file == stamp, not that the
+# stamp is the desk's latest rev; check freshness with `inkmiragian desk status` on your own machine.
+name: desk-stamp
+on:
+  pull_request:
+    paths: ["sysml-models/**"]
+concurrency:
+  group: desk-stamp-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chouswei/inkmiragian/stamp-verify@v1
+        with:
+          file: sysml-models/models/Root.sysml

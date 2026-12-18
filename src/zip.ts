@@ -1,4 +1,5 @@
-// Store-method zip helpers, ported from SysMLEdge src/ssot/zip.ts (zipStore, isZipBuffer, unzipStore).
+// INK-R23, INK-R34. Store-method zip helpers, ported from SysMLEdge src/ssot/zip.ts (zipStore, isZipBuffer, unzipStore).
+// The SysMLEdge adapter reads the desk export (exportDesk) with these; no dependency is needed.
 function crc32(buf: Buffer): number {
   let c = ~0 >>> 0;
   for (let i = 0; i < buf.length; i++) {
