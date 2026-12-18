@@ -11,14 +11,19 @@ Not published: `package.json` is `private: true` until exam G passes and the own
 ```
 inkmiragian auth login                       # device sign-in: shows a code and URL, you approve in the browser
 inkmiragian auth login --with-token --desk sysmledge --face https://<face> [--project <id>]   # legacy desk key on stdin
-inkmiragian desk list | status|diff <desk> <file> | pull <desk> <file> [--dry-run] | call <desk> <tool> [argsJson]
-inkmiragian stamp verify sysml-models/models/Root.sysml   # local only, no key, no network
+inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] | call <desk> <tool> [argsJson]
+inkmiragian stamp verify [files...]          # local only, no key, no network; no file = every file the stamp lists
 inkmiragian mcp                              # MCP server over stdio; no listener
 ```
 
 MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Six tools: `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes, and only on a new `desk-pull/<rev>` branch plus a PR),
 `stamp_verify`, `desk_call` (allowlisted read-only relay). There is no propose, login, token or merge tool.
+
+`desk pull` takes several files (or `--all`) of one desk rev onto one branch `desk-pull/<rev>` and one commit. The stamp
+`sysml-models/.desk-rev` is `key: value` lines: `projectId`, `rev`, `desk`, `stampVersion: 2` and one
+`file: <repo path> <sha256>` line per applied file (old single-`sha256:` stamps still parse). Re-running on the same rev
+is a no-op on its branch; from another branch it refuses with a clear message and writes nothing.
 
 `desk_pull` uses your own `git` and `gh`. The PR is the human gate; inkmiragian never merges, never pushes the default
 branch and never forces. Nothing about your repo (URL, branch, git credentials) is sent to a desk.

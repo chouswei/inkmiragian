@@ -59,7 +59,7 @@ test("INK-R10 stamp verify: local only, exit 0 on match and 1 on drift, runs wit
   const { mkdir, writeFile } = await import("node:fs/promises");
   await mkdir(join(root, "sysml-models/models"), { recursive: true });
   await writeFile(join(root, `sysml-models/${FILE}`), BODY);
-  await writeFile(join(root, STAMP_PATH), formatStamp({ projectId: "p1", rev: "r1", sha256: SHA }));
+  await writeFile(join(root, STAMP_PATH), formatStamp({ projectId: "p1", rev: "r1", sha256: SHA, files: [] }));
   const cwd = process.cwd();
   process.chdir(root);
   try {
@@ -70,7 +70,7 @@ test("INK-R10 stamp verify: local only, exit 0 on match and 1 on drift, runs wit
     const bad = io();
     assert.equal(await main(["stamp", "verify", `sysml-models/${FILE}`], bad.i), 1);
     assert.match(JSON.parse(bad.out[0]!).message, /DRIFT/);
-    assert.equal(await main(["stamp", "verify"], io().i), 2);
+    assert.equal(await main(["stamp", "verify"], io().i), 2, "legacy single-file stamp: file must be named");
   } finally {
     process.chdir(cwd);
   }

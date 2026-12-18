@@ -1,4 +1,10 @@
 projectId: inkmiragian
 rev: 56c72c0c60d21294c91a270f4d61449c5b162a4b
-sha256: 214a13333dc65e21e008a7b1b9158fe2b1030504413a3ddb33437c98d2fe13ef
 desk: sysmledge
+stampVersion: 2
+file: sysml-models/models/behaviour-inkmiragian.sysml 2a78a1d040f5bf39260ff138c44e71a90393080c1fc19e439d9ad895432e6c28
+file: sysml-models/models/deploy-inkmiragian.sysml 645ab12618513af136ab9c48be1631e302ac23e48d2308472fa858ea9408e730
+file: sysml-models/models/interfaces-inkmiragian.sysml 214a13333dc65e21e008a7b1b9158fe2b1030504413a3ddb33437c98d2fe13ef
+file: sysml-models/models/requirements-inkmiragian.sysml 42f79ec2610a236b6e17adc5d669c47fbb88f53f43efeb06c175ff9d0ebc15d7
+file: sysml-models/models/root-inkmiragian.sysml 043ac6513440294407f62b2665f36bea6accf045506bcab7d05bbac6e77dde6a
+file: sysml-models/models/verification-inkmiragian.sysml fcea3aab6c6e4358e1088f101a03c80255771cdb65ae7782e91e1235f95a9a39

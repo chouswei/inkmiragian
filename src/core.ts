@@ -168,7 +168,7 @@ export async function pull(desk: DeskClient, fs: ClientFs, run: Runner, opts: Pu
   const data = new Map<string, Buffer>();
   for (const { f, st } of todo) data.set(f, await fetchDeskFile(desk, f, st.deskSha256!));
   const branch = `desk-pull/${deskRev.slice(0, 12)}`;
-  if ((await run("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).catch(() => "")) !== "") {
+  if ((await run("git", ["branch", "--list", branch]).catch(() => "")) !== "") {
     throw new Refusal("gitFailed", `branch ${branch} already exists (an earlier pull of this desk rev). Check it out, or delete it if you do not need it, then run the pull again. Nothing was written`);
   }
   const first = todo[0]!;

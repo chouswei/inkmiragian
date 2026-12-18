@@ -71,7 +71,7 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
       assertSafeFile(stamp);
       const r = await stampVerify({ read: (p) => readFile(p).catch(() => null), write: async () => {} }, files.length > 0 ? files : undefined, stamp);
       print(r);
-      return r.ok ? 0 : 1;
+      return r.ok ? 0 : r.code === "usage" ? 2 : 1;
     }
     const deps = depsIn ?? (await defaultDeps(process.cwd(), process.env, io.err));
     const ops = operations(deps);

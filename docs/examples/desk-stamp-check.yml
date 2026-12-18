@@ -16,6 +16,5 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # Checks every file the stamp lists. To check only some: with: { files: "sysml-models/models/Root.sysml" }
       - uses: chouswei/inkmiragian/stamp-verify@v1
-        with:
-          file: sysml-models/models/Root.sysml

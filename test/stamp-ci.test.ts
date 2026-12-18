@@ -17,7 +17,7 @@ async function repo(stampSha: string, body = "package Root {}\n") {
   const d = await tmp("ink-ci-");
   await mkdir(join(d, "sysml-models/models"), { recursive: true });
   await writeFile(join(d, "sysml-models/models/Root.sysml"), body);
-  await writeFile(join(d, "sysml-models/.desk-rev"), formatStamp({ projectId: "p", rev: "r9", sha256: stampSha, desk: "sysmledge" }));
+  await writeFile(join(d, "sysml-models/.desk-rev"), formatStamp({ projectId: "p", rev: "r9", files: [{ path: "sysml-models/models/Root.sysml", sha256: stampSha }], desk: "sysmledge", stampVersion: 2 }));
   return d;
 }
 // A bad proxy makes any network attempt fail fast; the script must not need one.
@@ -32,8 +32,48 @@ test("INK-R19 CI script: ok on match, exit 1 on drift, exit 2 on usage, no key a
   const b = spawnSync(process.execPath, [script, "sysml-models/models/Root.sysml"], { cwd: bad, env: NONET, encoding: "utf8" });
   assert.equal(b.status, 1);
   assert.match(b.stderr, /DRIFT/);
-  assert.equal(spawnSync(process.execPath, [script], { cwd: ok, env: NONET }).status, 2);
+  assert.equal(spawnSync(process.execPath, [script, "--stamp"], { cwd: ok, env: NONET }).status, 2);
+  assert.equal(spawnSync(process.execPath, [script], { cwd: ok, env: NONET }).status, 0, "no file named: checks every listed file");
+  assert.equal(spawnSync(process.execPath, [script], { cwd: bad, env: NONET }).status, 1);
+  assert.equal(spawnSync(process.execPath, [script, "sysml-models/other.sysml"], { cwd: ok, env: NONET }).status, 1, "unlisted file");
   assert.equal(spawnSync(process.execPath, [script, "missing.sysml"], { cwd: ok, env: NONET }).status, 1);
+});
+
+test("INK-R19 CI script: multi-file stamp checks every file; one drifted file fails; legacy stamp still parses", async () => {
+  const d = await tmp("ink-ci-");
+  await mkdir(join(d, "sysml-models/models"), { recursive: true });
+  const a = "package A {}\n";
+  const b = "package B {}\n";
+  await writeFile(join(d, "sysml-models/models/A.sysml"), a);
+  await writeFile(join(d, "sysml-models/models/B.sysml"), b);
+  const stamp = formatStamp({ projectId: "p", rev: "r9", desk: "sysmledge", stampVersion: 2, files: [
+    { path: "sysml-models/models/A.sysml", sha256: sha256Hex(a) },
+    { path: "sysml-models/models/B.sysml", sha256: sha256Hex(b) },
+  ] });
+  await writeFile(join(d, "sysml-models/.desk-rev"), stamp);
+  const run = (...x: string[]) => spawnSync(process.execPath, [script, ...x], { cwd: d, env: NONET, encoding: "utf8" });
+  const ok = run();
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /A\.sysml matches[\s\S]*B\.sysml matches/);
+  await writeFile(join(d, "sysml-models/models/B.sysml"), "edited\n");
+  const bad = run();
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /DRIFT: sysml-models\/models\/B\.sysml/);
+  assert.ok(!/DRIFT: sysml-models\/models\/A/.test(bad.stderr), "only the real mismatch is reported");
+  assert.equal(run("sysml-models/models/A.sysml").status, 0);
+  // legacy three-line stamp plus optional desk:
+  await writeFile(join(d, "sysml-models/.desk-rev"), `projectId: p\nrev: r1\nsha256: ${sha256Hex(a)}\ndesk: sysmledge\n`);
+  assert.equal(run("sysml-models/models/A.sysml").status, 0);
+  assert.equal(run().status, 2, "legacy stamp needs the file named");
+  assert.equal(run("sysml-models/models/B.sysml").status, 1);
+});
+
+test("INK-R19 this repo's own stamp covers every model file and matches it", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const r = spawnSync(process.execPath, [script], { cwd: ROOT, env: NONET, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const models = (await readdir(join(ROOT, "sysml-models/models"))).filter((f) => f.endsWith(".sysml"));
+  for (const m of models) assert.match(r.stdout, new RegExp(`ok: sysml-models/models/${m.replace(/\./g, "\\.")} matches`));
 });
 
 test("INK-R19 the stamp-verify Action runs that script and takes no secrets", async () => {

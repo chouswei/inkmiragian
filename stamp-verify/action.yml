@@ -1,11 +1,12 @@
 # INK-R19: reusable composite Action. Usage:  uses: chouswei/inkmiragian/stamp-verify@v1
 # Needs no token, no secret and no network; it runs one Node script that ships with the action.
 name: inkmiragian stamp verify
-description: Fail when the applied desk file no longer matches its sysml-models/.desk-rev stamp (no key, no network).
+description: Fail when an applied desk file no longer matches its sysml-models/.desk-rev stamp (no key, no network).
 inputs:
-  file:
-    description: Repo path of the applied file, e.g. sysml-models/models/Root.sysml
-    required: true
+  files:
+    description: Space-separated repo paths of applied files to check. Empty (default) checks every file the stamp lists.
+    required: false
+    default: ""
   stamp:
     description: Repo path of the stamp file
     required: false
@@ -15,6 +16,9 @@ runs:
   steps:
     - shell: bash
       env:
-        APPLIED_FILE: ${{ inputs.file }}
+        APPLIED_FILES: ${{ inputs.files }}
         STAMP_FILE: ${{ inputs.stamp }}
-      run: node "$GITHUB_ACTION_PATH/../scripts/check-desk-stamp.mjs" "$APPLIED_FILE" "$STAMP_FILE"
+      run: |
+        # word splitting of APPLIED_FILES is intended (repo paths have no whitespace)
+        # shellcheck disable=SC2086
+        node "$GITHUB_ACTION_PATH/../scripts/check-desk-stamp.mjs" --stamp "$STAMP_FILE" $APPLIED_FILES

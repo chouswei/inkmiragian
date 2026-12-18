@@ -53,7 +53,7 @@ test("INK-R05 INK-R17 desks_list shows hostName, projectId, signedIn, entitled a
 test("INK-R06 INK-R07 desk_status and desk_diff are read-only", async () => {
   const { call, files, rec } = await client();
   const s = await call("desk_status", { desk: "sysmledge", file: FILE });
-  assert.equal(s.json.state, "drifted");
+  assert.equal(s.json.syncState, "drifted");
   assert.equal(s.json.deskSha256, SHA);
   const d = await call("desk_diff", { desk: "sysmledge", file: FILE });
   assert.equal(d.json.state, "different");
@@ -76,7 +76,7 @@ test("INK-R08 INK-R33 desk_pull writes branch, file and stamp; again is a no-op;
 });
 
 test("INK-R10 stamp_verify needs no desk: ok, then DRIFT after tampering", async () => {
-  const files = { [STAMP_PATH]: formatStamp({ projectId: "p1", rev: "r", sha256: SHA }), [`sysml-models/${FILE}`]: String(BODY) };
+  const files = { [STAMP_PATH]: formatStamp({ projectId: "p1", rev: "r", sha256: SHA, files: [] }), [`sysml-models/${FILE}`]: String(BODY) };
   const { call } = await client({ files });
   assert.equal((await call("stamp_verify", { file: `sysml-models/${FILE}` })).json.ok, true);
   const bad = await client({ files: { ...files, [`sysml-models/${FILE}`]: "tampered" } });

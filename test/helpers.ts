@@ -38,12 +38,25 @@ export function fakeDesk(over: Partial<{ sha: string | null; data: Buffer; empty
       if (over.empty) throw new Refusal("emptyExport", "empty");
       return data;
     },
+    listFiles: async () => [FILE],
     callTool: async (n, a) => {
       over.calls?.push([n, a]);
       return { ok: true, tool: n };
     },
   };
   return desk;
+}
+
+/** A desk with several files at one rev. `files` maps desk path to bytes. */
+export function multiDesk(files: Record<string, string>, rev = "abcdef0123456789"): DeskClient {
+  const base = fakeDesk();
+  const bytes = (f: string) => (f in files ? Buffer.from(files[f]!) : null);
+  return {
+    ...base,
+    status: async (f) => ({ projectId: "p1", rev, fileSha256: bytes(f) ? sha256Hex(bytes(f)!) : null }),
+    exportFile: async (f) => bytes(f) ?? Promise.reject(new Refusal("emptyExport", "no such file")),
+    listFiles: async () => Object.keys(files),
+  };
 }
 
 export function recorder(over: Partial<Record<string, string>> = {}) {

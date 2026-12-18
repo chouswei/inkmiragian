@@ -45,7 +45,7 @@ test("INK-R24 relay: a stub adapter refuses adapterStub", async () => {
 
 test("INK-R18 stamp: unknown lines are ignored, desk and stampVersion are optional", () => {
   const sha = "a".repeat(64);
-  assert.deepEqual(parseStamp(`projectId: p\nrev: r\nsha256: ${sha}\nfuture: 1\n`), { projectId: "p", rev: "r", sha256: sha });
-  assert.deepEqual(parseStamp(`projectId: p\nrev: r\nsha256: ${sha}\ndesk: endleaf\nstampVersion: 1\n`), { projectId: "p", rev: "r", sha256: sha, desk: "endleaf", stampVersion: 1 });
+  assert.deepEqual(parseStamp(`projectId: p\nrev: r\nsha256: ${sha}\nfuture: 1\n`), { projectId: "p", rev: "r", sha256: sha, files: [] });
+  assert.deepEqual(parseStamp(`projectId: p\nrev: r\nsha256: ${sha}\ndesk: endleaf\nstampVersion: 1\n`), { projectId: "p", rev: "r", sha256: sha, files: [], desk: "endleaf", stampVersion: 1 });
   assert.equal(parseStamp(`projectId: p\nrev: r\nsha256: nothex\n`), null);
 });
