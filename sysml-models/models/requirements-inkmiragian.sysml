@@ -89,7 +89,7 @@ package InkmiragianRequirements {
   }
   requirement <'INK-R29'> AccountInterface : InkReq {
     doc /* DEPENDENCY, not implemented here: inkmirage-account SHALL provide device authorization, token, revoke and introspection or entitlement endpoints, and each desk SHALL accept the Bearer token and enforce per-desk entitlement scope. Until then, only the legacy path (R30) works. */
-    :>> method = VerificationMethod::analysis; :>> verifiedBy = ("VER-02"); :>> group = "auth";
+    :>> method = VerificationMethod::analysisMethod; :>> verifiedBy = ("VER-02"); :>> group = "auth";
   }
   requirement <'INK-R30'> LegacyKey : InkReq {
     doc /* An existing per-desk key (e.g. SYSMLEDGE_KEY) MAY be used through auth login --with-token, stored under R16 and never exposed under R17. */
