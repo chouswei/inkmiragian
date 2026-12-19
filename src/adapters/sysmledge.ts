@@ -17,37 +17,51 @@ function mapTransportError(e: unknown): Error {
   return e instanceof Error ? e : new Error("desk call failed");
 }
 
-/** The reply text of one tool call, parsed as JSON; throws on isError. */
-async function callJson(client: Client, projectId: string | undefined, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-  let r: { content?: Array<{ type: string; text?: string }>; isError?: boolean };
-  try {
-    // projectId last: an agent cannot point a relayed call at a project other than the linked one.
-    // A caller-supplied projectId is always dropped, so a link without a project cannot be steered either.
-    const { projectId: _ignored, ...rest } = args;
-    r = (await client.callTool({ name, arguments: { ...rest, ...(projectId ? { projectId } : {}) } })) as typeof r;
-  } catch (e) {
-    throw mapTransportError(e);
-  }
-  const text = r.content?.[0]?.text ?? "";
-  let body: Record<string, unknown>;
-  try {
-    body = JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    throw new Error(`${name}: unreadable reply`);
-  }
-  if (r.isError) {
+/** INK-R38: the desk's own "try again" code. Every call this adapter makes is a read, so a retry is safe. */
+export const RETRY_CODE = /^temporarily_unavailable$/i;
+export const RETRY_DELAYS_MS = [500, 1500, 4000] as const;
+export type Sleep = (ms: number) => Promise<void>;
+const realSleep: Sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The reply text of one tool call, parsed as JSON; throws on isError. Retries `temporarily_unavailable` with backoff (INK-R38). */
+export async function callJson(client: Client, projectId: string | undefined, name: string, args: Record<string, unknown>, sleep: Sleep = realSleep): Promise<Record<string, unknown>> {
+  for (let attempt = 0; ; attempt++) {
+    let r: { content?: Array<{ type: string; text?: string }>; isError?: boolean };
+    try {
+      // projectId last: an agent cannot point a relayed call at a project other than the linked one.
+      // A caller-supplied projectId is always dropped, so a link without a project cannot be steered either.
+      const { projectId: _ignored, ...rest } = args;
+      r = (await client.callTool({ name, arguments: { ...rest, ...(projectId ? { projectId } : {}) } })) as typeof r;
+    } catch (e) {
+      throw mapTransportError(e);
+    }
+    const text = r.content?.[0]?.text ?? "";
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      throw new Error(`${name}: unreadable reply`);
+    }
+    if (!r.isError) return body;
     const c = String(body.code ?? body.error ?? "error");
+    if (RETRY_CODE.test(c) && attempt < RETRY_DELAYS_MS.length) {
+      await sleep(RETRY_DELAYS_MS[attempt]!);
+      continue;
+    }
     if (/unauthor|forbidden|entitle/i.test(c)) throw new Refusal("entitlementDenied", `${name} refused: ${c}`);
     throw new Error(`${name} refused: ${c}`);
   }
-  return body;
 }
+
+/** Desk sharing ticket file inside the export zip (SysMLEdge 0.13.0, #377). */
+export const DESK_ACCESS_PATH = ".sysmledge/desk-access.json";
 
 /**
  * INK-R23. SysMLEdge adapter over the face's MCP HTTP endpoint with the Bearer credential (account token or
  * legacy desk key). Ported from SysMLEdge src/client/mcp-desk.ts: rev_status (with `file`) and exportDesk.
  */
-export async function connectSysmledge(r: ResolvedDesk): Promise<DeskClient & { close(): Promise<void> }> {
+export async function connectSysmledge(r: ResolvedDesk, o: { sleep?: Sleep } = {}): Promise<DeskClient & { close(): Promise<void> }> {
+  const sleep = o.sleep ?? realSleep;
   const base = assertSafeUrl(r.link.faceUrl).toString();
   const url = new URL(base.replace(/\/+$/, "") + (base.includes("/mcp") ? "" : "/mcp"));
   const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${r.bearer}` } } });
@@ -62,7 +76,7 @@ export async function connectSysmledge(r: ResolvedDesk): Promise<DeskClient & { 
   let cached: Promise<ReturnType<typeof unzipStore>> | null = null;
   const exportEntries = () =>
     (cached ??= (async () => {
-      const b = await callJson(client, projectId, "exportDesk", {});
+      const b = await callJson(client, projectId, "exportDesk", {}, sleep);
       const zip = Buffer.from(String(b.zipBase64 ?? ""), "base64");
       if (zip.length === 0) throw new Refusal("emptyExport", "the desk returned an empty export; nothing was written");
       const entries = unzipStore(zip);
@@ -75,12 +89,20 @@ export async function connectSysmledge(r: ResolvedDesk): Promise<DeskClient & { 
     appliedPath: (file) => `sysml-models/${file}`,
     readOnlyCalls: SYSMLEDGE_READ_ONLY,
     async status(file) {
-      const b = await callJson(client, projectId, "rev_status", { file });
+      const b = await callJson(client, projectId, "rev_status", { file }, sleep);
       const f = b.file as { sha256?: string | null } | undefined;
       return { projectId: String(b.projectId), rev: String(b["rev.sha"]), fileSha256: f?.sha256 ?? null };
     },
     async listFiles() {
-      return (await exportEntries()).map((e) => e.name).filter((n) => n.startsWith("sysml-models/") && !n.slice(13).startsWith(".")).map((n) => n.slice(13));
+      // INK-R08: not dotfiles (the stamp) and not proposals/ (the desk's staged work).
+      return (await exportEntries())
+        .map((e) => e.name)
+        .filter((n) => n.startsWith("sysml-models/") && !n.slice(13).startsWith(".") && !n.slice(13).startsWith("proposals/"))
+        .map((n) => n.slice(13));
+    },
+    async deskAccess() {
+      const hit = (await exportEntries()).find((e) => e.name === DESK_ACCESS_PATH);
+      return hit && hit.data.length > 0 ? { path: DESK_ACCESS_PATH, data: hit.data } : null;
     },
     async exportFile(file) {
       const entries = await exportEntries();
@@ -89,7 +111,7 @@ export async function connectSysmledge(r: ResolvedDesk): Promise<DeskClient & { 
       if (!hit) throw new Refusal("emptyExport", `the export has no ${name}; nothing was written`);
       return hit.data;
     },
-    callTool: (name, args) => callJson(client, projectId, name, args),
+    callTool: (name, args) => callJson(client, projectId, name, args, sleep),
     close: () => client.close(),
   };
 }

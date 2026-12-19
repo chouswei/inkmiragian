@@ -3,11 +3,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
 import { heldSecrets, knownDesks, resolveDesk, type AccountDeps, type ResolvedDesk } from "./account.js";
-import { connectByAdapter, type Connect } from "./adapters/index.js";
+import { connectByAdapter, READ_ONLY_BY_ADAPTER, type Connect } from "./adapters/index.js";
 import { configDir } from "./config.js";
 import { assertSafeFile, deskDiff, deskStatus, pull, stampVerify, type ClientFs, type DeskClient, type PullOpts, type Runner } from "./core.js";
 import { Refusal, scrub } from "./errors.js";
-import { relayCall } from "./relay.js";
+import { assertRelayAllowed, relayCall } from "./relay.js";
 import { STAMP_PATH } from "./stamp.js";
 import { openStore } from "./store.js";
 
@@ -51,11 +51,12 @@ export async function defaultDeps(cwd = process.cwd(), env: NodeJS.ProcessEnv = 
   };
 }
 
-async function withDesk<T>(deps: Deps, name: string, fn: (desk: DeskClient, r: ResolvedDesk) => Promise<T>): Promise<T> {
+async function withDesk<T>(deps: Deps, name: string, fn: (desk: DeskClient, r: ResolvedDesk) => Promise<T>, before?: (r: ResolvedDesk) => void): Promise<T> {
   const attempt = async (forceRefresh: boolean): Promise<T> => {
     const r = await resolveDesk(deps.account, name, { forceRefresh });
     let desk: Awaited<ReturnType<Connect>> | null = null;
     try {
+      before?.(r); // INK-R38: refuse before any connection is opened
       desk = await deps.connect(r);
       return await fn(desk, r);
     } catch (e) {
@@ -111,7 +112,13 @@ export function operations(deps: Deps) {
         throw new Refusal("usage", "argsJson is not valid JSON");
       }
       if (!args || typeof args !== "object" || Array.isArray(args)) throw new Refusal("usage", "argsJson must be a JSON object");
-      return withDesk(deps, desk, (d, r) => relayCall(d, [r.bearer], tool, args as Record<string, unknown>));
+      const a = args as Record<string, unknown>;
+      return withDesk(
+        deps,
+        desk,
+        (d, r) => relayCall(d, [r.bearer], tool, a),
+        (r) => assertRelayAllowed(r.link.adapter, READ_ONLY_BY_ADAPTER[r.link.adapter] ?? [], tool, a),
+      );
     },
     /** Local only. `file` is the repo path of one applied file, or several; none means every file the stamp lists. The stamp is at `stamp`. */
     stampVerify(file?: string | string[], stamp: string = STAMP_PATH) {

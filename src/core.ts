@@ -1,5 +1,5 @@
-import { Refusal } from "./errors.js";
-import { formatStamp, parseStamp, sha256Hex, stampShaFor, type DeskStamp, type StampFile } from "./stamp.js";
+import { Refusal, scrub } from "./errors.js";
+import { DESK_ID_RE, formatStamp, parseStamp, RELEASE_RE, sha256Hex, stampShaFor, type DeskStamp, type StampFile } from "./stamp.js";
 
 /**
  * INK-R01, INK-R23. What the core needs from one online desk (the adapter port). The CLI and MCP back it
@@ -22,6 +22,12 @@ export interface DeskClient {
   listFiles(): Promise<string[]>;
   /** Relay one tool call to the online desk's MCP. Returns the parsed reply. The adapter adds the credential. */
   callTool(name: string, args: Record<string, unknown>): Promise<unknown>;
+  /**
+   * The desk sharing ticket file the desk's export carries for the owner or ticket holder (SysMLEdge 0.13.0, #377), with its
+   * repo-relative path; null when the export has none. Optional: an adapter without sharing leaves it out. The bytes are
+   * written to the repo and never logged, returned or put in a git or gh argument (INK-R37).
+   */
+  deskAccess?(): Promise<{ path: string; data: Buffer } | null>;
 }
 
 export interface ClientFs {
@@ -42,8 +48,28 @@ export interface PullOpts {
   /** Push and open a PR after the commit (needs git remote and gh). Default true. */
   openPr?: boolean;
   base?: string;
+  /** PR title. Default: "Pull <files|release X> from the desk at <rev>". One line, at most 200 characters (INK-R08). */
+  title?: string;
+  /** Pull a release, written Name@Letter (INK-R37): the stamp then carries a `release:` line and the commit and PR name it. */
+  release?: string;
   /** Plan only: no branch, no write. */
   dryRun?: boolean;
+}
+
+const TITLE_MAX = 200;
+
+/** A PR title from the caller: one line, trimmed, at most TITLE_MAX characters, no credential-shaped text. */
+export function cleanTitle(raw: string): string {
+  const t = scrub(raw.replace(/[\r\n\0\t]+/g, " ").trim());
+  if (!t || t.length > TITLE_MAX) throw new Refusal("usage", `--title must be 1 to ${TITLE_MAX} characters on one line`);
+  return t;
+}
+
+/** The release ref, trimmed, or a usage refusal when it is not Name@Letter. */
+export function cleanRelease(raw: string): string {
+  const r = raw.trim();
+  if (!RELEASE_RE.test(r)) throw new Refusal("usage", "a release is written Name@Letter, for example Drone@C");
+  return r;
 }
 
 /** A desk file path is relative and stays inside the desk tree (INK-R21: no path outside the applied file). */
@@ -65,9 +91,11 @@ export interface StatusResult {
   projectId: string | null;
 }
 
-export async function deskStatus(desk: DeskClient, fs: ClientFs, file: string): Promise<StatusResult> {
+/** `release`: a release pull counts a file as in sync only when the stamp already names that release (INK-R37). */
+export async function deskStatus(desk: DeskClient, fs: ClientFs, file: string, release?: string): Promise<StatusResult> {
   assertSafeFile(file);
   const d = await desk.status(file);
+  if (!DESK_ID_RE.test(d.rev) || !DESK_ID_RE.test(d.projectId)) throw new Refusal("stampMismatch", "the desk reported a rev or project id with characters that cannot be stamped; nothing was written");
   const raw = await fs.read(desk.stampPath);
   const stamp = raw ? parseStamp(raw.toString("utf8")) : null;
   const localBytes = await fs.read(desk.appliedPath(file));
@@ -76,7 +104,7 @@ export async function deskStatus(desk: DeskClient, fs: ClientFs, file: string): 
   const base = { deskRev: d.rev, deskSha256: d.fileSha256, fileSha256, stampSha256: stampSha, stampRev: stamp?.rev ?? null, projectId: d.projectId };
   if (d.fileSha256 === null) return { ...base, syncState: "noFile" };
   if (stampSha !== null && fileSha256 !== null && fileSha256 !== stampSha) return { ...base, syncState: "localEdit" };
-  if (stamp && stamp.projectId === d.projectId && stampSha === d.fileSha256) return { ...base, syncState: "inSync" };
+  if (stamp && stamp.projectId === d.projectId && stampSha === d.fileSha256 && (release === undefined || stamp.release === release)) return { ...base, syncState: "inSync" };
   return { ...base, syncState: "drifted" };
 }
 
@@ -107,21 +135,32 @@ export interface PullResult {
   rev: string | null;
   sha256: string | null;
   files: PullFile[];
+  /** INK-R37: the release the stamp now names (a release pull only). */
+  release?: string;
+  /** INK-R37: the desk sharing ticket file was written to disk, never staged or committed (or would be, on a dry run). Never its text. */
+  ticketFile?: boolean;
 }
 
 async function git(run: Runner, cmd: "git" | "gh", args: string[]): Promise<string> {
   try {
     return await run(cmd, args);
   } catch (e) {
-    const first = (e instanceof Error ? e.message : "failed").split("\n")[0]!.slice(0, 300);
+    // INK-R17: git and gh echo remote URLs and headers on failure; no credential-shaped text leaves here.
+    const first = scrub((e instanceof Error ? e.message : "failed").split("\n")[0]!).slice(0, 300);
     throw new Refusal("gitFailed", `${cmd} ${args[0] ?? ""} failed: ${first}`);
   }
 }
 
-/** The desk files a pull was asked for: `file` and `files`, plus every desk file with `all`. De-duplicated, in order. */
+/** INK-R20: a repo path as a literal git pathspec, so a name such as `*.sysml` or `:(top)x` is never read as a glob or magic. */
+const literal = (p: string): string => `:(literal)${p}`;
+
+/** Desk paths a --all pull leaves out: proposals/ are the desk's staged work, not applied files (INK-R08). */
+export const isProposalPath = (f: string): boolean => f === "proposals" || f.startsWith("proposals/");
+
+/** The desk files a pull was asked for: `file` and `files`, plus every desk file with `all` (minus proposals/). De-duplicated, in order. */
 async function wantedFiles(desk: DeskClient, opts: PullOpts): Promise<string[]> {
   const asked = [...(opts.file ? [opts.file] : []), ...(opts.files ?? [])];
-  const names = opts.all ? [...asked, ...(await desk.listFiles())] : asked;
+  const names = opts.all ? [...asked, ...(await desk.listFiles()).filter((f) => !isProposalPath(f))] : asked;
   if (names.length === 0) throw new Refusal("usage", "name the desk files to pull, or pass --all");
   const uniq = [...new Set(names)];
   for (const f of uniq) {
@@ -139,6 +178,8 @@ async function wantedFiles(desk: DeskClient, opts: PullOpts): Promise<string[]> 
  * desk-pull/<rev> branch already there, it refuses with a clear message and writes nothing.
  */
 export async function pull(desk: DeskClient, fs: ClientFs, run: Runner, opts: PullOpts): Promise<PullResult> {
+  const release = opts.release === undefined ? undefined : cleanRelease(opts.release);
+  const title = opts.title === undefined ? undefined : cleanTitle(opts.title);
   const names = await wantedFiles(desk, opts);
   const dryRun = opts.dryRun === true;
   const empty = { noop: true, dryRun, branch: null, prUrl: null, commitSha: null, rev: null, sha256: null };
@@ -146,7 +187,7 @@ export async function pull(desk: DeskClient, fs: ClientFs, run: Runner, opts: Pu
     throw new Refusal("dirtyTree", "the working tree has uncommitted changes; commit or stash them first. Nothing was written");
   }
   const sts = [];
-  for (const f of names) sts.push({ f, st: await deskStatus(desk, fs, f) });
+  for (const f of names) sts.push({ f, st: await deskStatus(desk, fs, f, release) });
   const edited = sts.filter((x) => x.st.syncState === "localEdit");
   if (edited.length > 0) {
     throw new Refusal("localEditPresent", `${edited.map((x) => desk.appliedPath(x.f)).join(", ")} differ${edited.length === 1 ? "s" : ""} from the stamp; commit or revert your edit first. Nothing was written`);
@@ -173,7 +214,13 @@ export async function pull(desk: DeskClient, fs: ClientFs, run: Runner, opts: Pu
   }
   const first = todo[0]!;
   const sha256 = sha256Hex(data.get(first.f)!);
-  if (dryRun) return { noop: false, dryRun, branch, prUrl: null, commitSha: null, rev: deskRev, sha256, files };
+  // INK-R37: the desk sharing ticket file, when the export carries one and the repo's copy differs.
+  const access = desk.deskAccess ? await desk.deskAccess() : null;
+  if (access) assertSafeFile(access.path);
+  const accessLocal = access ? await fs.read(access.path) : null;
+  const ticket = access && !(accessLocal && accessLocal.equals(access.data)) ? access : null;
+  const extra = release ? { release } : {};
+  if (dryRun) return { noop: false, dryRun, branch, prUrl: null, commitSha: null, rev: deskRev, sha256, files, ...extra, ...(ticket ? { ticketFile: true } : {}) };
   // Stamp: every file this run covers (pulled or already in sync) plus entries already there for other files of the same project.
   const old = await fs.read(desk.stampPath);
   const oldStamp = old ? parseStamp(old.toString("utf8")) : null;
@@ -181,24 +228,65 @@ export async function pull(desk: DeskClient, fs: ClientFs, run: Runner, opts: Pu
   const kept: StampFile[] = oldStamp && oldStamp.projectId === projectId ? oldStamp.files.filter((x) => !covered.has(x.path)) : [];
   const stampFiles: StampFile[] = [...kept, ...files.filter((x) => x.sha256 && x.action !== "noFile").map((x) => ({ path: x.applied, sha256: x.sha256! }))];
   const paths = todo.map((x) => desk.appliedPath(x.f));
-  await git(run, "git", ["checkout", "-b", branch]);
-  for (const { f } of todo) await fs.write(desk.appliedPath(f), data.get(f)!);
-  const stamp: DeskStamp = { projectId, rev: deskRev, files: stampFiles, desk: desk.id, stampVersion: 2 };
-  await fs.write(desk.stampPath, formatStamp(stamp));
-  await git(run, "git", ["add", ...paths, desk.stampPath]);
-  // Pathspec after `--`: commit only these files and the stamp, never anything else the user already staged.
-  const label = todo.length === 1 ? first.f : `${todo.length} files`;
-  await git(run, "git", ["commit", "-m", `${desk.id}: pull ${label} from the desk at ${deskRev.slice(0, 12)}`, "--", ...paths, desk.stampPath]);
-  const commitSha = (await git(run, "git", ["rev-parse", "HEAD"])) || null;
-  let prUrl: string | null = null;
-  if (opts.openPr !== false) {
-    await git(run, "git", ["push", "-u", "origin", branch]);
-    const list = files.filter((x) => x.action === "pulled").map((x) => `${x.file} ${x.sha256}`).join("; ");
-    const args = ["pr", "create", "--title", `Pull ${label} from the desk at ${deskRev.slice(0, 12)}`, "--body", `Applied files synced from the desk. rev ${deskRev}. ${list}. Review and merge by hand.`, "--head", branch];
-    if (opts.base) args.push("--base", opts.base);
-    prUrl = (await git(run, "gh", args)) || null;
+  const label = release ? `release ${release}` : todo.length === 1 ? first.f : `${todo.length} files`;
+  const stamp: DeskStamp = { projectId, rev: deskRev, files: stampFiles, desk: desk.id, stampVersion: 2, ...extra };
+  const specs = [...paths, desk.stampPath].map(literal);
+  const original = await currentRef(run);
+  let pushed = false;
+  try {
+    await git(run, "git", ["checkout", "-b", branch]);
+    for (const { f } of todo) await fs.write(desk.appliedPath(f), data.get(f)!);
+    await fs.write(desk.stampPath, formatStamp(stamp));
+    // Literal pathspecs after `--` (INK-R20): a path is never read as a glob, and `-f` is only for the named ticket file
+    // (`.sysmledge/` is often gitignored).
+    await git(run, "git", ["add", "--", ...specs]);
+    // Pathspec after `--`: commit only these files and the stamp, never anything else the user already staged.
+    await git(run, "git", ["commit", "-m", `${desk.id}: pull ${label} from the desk at ${deskRev.slice(0, 12)}`, "--", ...specs]);
+    // INK-R37: the sharing ticket is a credential. It is written to disk only after the commit and never staged, so it
+    // never reaches git history or the PR; keep `.sysmledge/` in .gitignore.
+    if (ticket) await fs.write(ticket.path, ticket.data);
+    const commitSha = (await git(run, "git", ["rev-parse", "HEAD"])) || null;
+    let prUrl: string | null = null;
+    if (opts.openPr !== false) {
+      await git(run, "git", ["push", "-u", "origin", branch]);
+      pushed = true;
+      const list = files.filter((x) => x.action === "pulled").map((x) => `${x.file} ${x.sha256}`).join("; ");
+      const body = `Applied files synced from the desk. rev ${deskRev}. ${list}.${release ? ` Release ${release}.` : ""} Review and merge by hand.`;
+      const args = ["pr", "create", "--title", title ?? `Pull ${label} from the desk at ${deskRev.slice(0, 12)}`, "--body", body, "--head", branch];
+      if (opts.base) args.push("--base", opts.base);
+      prUrl = (await git(run, "gh", args)) || null;
+    }
+    return { noop: false, dryRun, branch, prUrl, commitSha, rev: deskRev, sha256, files, ...extra, ...(ticket ? { ticketFile: true } : {}) };
+  } catch (e) {
+    // INK-R31: a pull that fails leaves the user on their own branch with a clean tree and no desk-pull branch,
+    // unless the branch was already pushed (then it stays, and the message says so).
+    if (pushed) {
+      if (e instanceof Refusal) throw new Refusal(e.code, `${e.message}. Branch ${branch} was pushed; open the PR by hand. The local branch was kept`);
+      throw e;
+    }
+    await rollback(run, original, branch, [...paths, desk.stampPath, ...(ticket ? [ticket.path] : [])]);
+    throw e;
   }
-  return { noop: false, dryRun, branch, prUrl, commitSha, rev: deskRev, sha256, files };
+}
+
+/** The branch the user is on, or the commit when detached; null when git cannot say. */
+async function currentRef(run: Runner): Promise<string | null> {
+  try {
+    const b = await run("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
+    if (b && b !== "HEAD") return b;
+    return (await run("git", ["rev-parse", "HEAD"])) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Best effort, each step on its own: back to the user's ref, written files removed, the new local branch deleted. */
+async function rollback(run: Runner, original: string | null, branch: string, paths: string[]): Promise<void> {
+  const step = async (cmd: "git", args: string[]) => void (await run(cmd, args).catch(() => ""));
+  if (original) await step("git", ["checkout", "-f", original, "--"]);
+  // Files the pull created and never committed on the user's ref (tracked files were restored by the checkout).
+  await step("git", ["clean", "-f", "--", ...paths.map(literal)]);
+  await step("git", ["branch", "-D", branch]);
 }
 
 /** INK-R10. `sha256` is the checked file's (the first one when several were checked); `checked` lists every file checked. */

@@ -37,10 +37,18 @@ export function redact(v: unknown, secrets: Iterable<string | null | undefined>)
   return JSON.parse(scrub(JSON.stringify(v ?? null), secrets)) as unknown;
 }
 
-export async function relayCall(desk: DeskClient, secrets: string[], tool: string, args: Record<string, unknown>): Promise<unknown> {
-  if (desk.id !== "sysmledge" && desk.readOnlyCalls.length === 0) throw new Refusal("adapterStub", `the ${desk.id} adapter is an interface stub in v1`);
+/**
+ * INK-R11, R38. Everything desk_call checks without a desk: stub adapter, tool name, allowlist, and the arguments. Run
+ * before the connection is opened, so a refused call never reaches the desk or its credential.
+ */
+export function assertRelayAllowed(adapter: string, readOnlyCalls: readonly string[], tool: string, args: Record<string, unknown>): void {
+  if (adapter !== "sysmledge" && readOnlyCalls.length === 0) throw new Refusal("adapterStub", `the ${adapter} adapter is an interface stub in v1`);
   if (!/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(tool)) throw new Refusal("usage", "tool name is not valid");
-  if (!desk.readOnlyCalls.includes(tool)) throw new Refusal("notReadOnly", `"${tool}" is not on the ${desk.id} read-only allowlist (${desk.readOnlyCalls.join(", ")})`);
+  if (!readOnlyCalls.includes(tool)) throw new Refusal("notReadOnly", `"${tool}" is not on the ${adapter} read-only allowlist (${readOnlyCalls.join(", ")})`);
   assertRelayInput(args);
+}
+
+export async function relayCall(desk: DeskClient, secrets: string[], tool: string, args: Record<string, unknown>): Promise<unknown> {
+  assertRelayAllowed(desk.id, desk.readOnlyCalls, tool, args);
   return redact(await desk.callTool(tool, args), secrets);
 }

@@ -7,7 +7,7 @@
   "license": "Apache-2.0",
   "engines": { "node": ">=22" },
   "bin": { "inkmiragian": "dist/bin.js" },
-  "files": ["dist", "scripts/check-desk-stamp.mjs", "stamp-verify", "NOTICE.md"],
+  "files": ["dist", "scripts/check-desk-stamp.mjs", "scripts/check-desk-release.mjs","stamp-verify", "NOTICE.md"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "tsc --noEmit",

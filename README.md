@@ -25,6 +25,16 @@ MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Six tool
 `file: <repo path> <sha256>` line per applied file (old single-`sha256:` stamps still parse). Re-running on the same rev
 is a no-op on its branch; from another branch it refuses with a clear message and writes nothing.
 
+`--all` never pulls `proposals/` files (the desk's staged work). `--title T` sets the PR title (default: the files or release and
+the desk rev). `--release Name@Letter` (SysMLEdge 0.13.0) pulls a release: the stamp gets a `release: Name@Letter` line and the
+commit and PR name it; older stamps without the line still parse. When the desk export carries a sharing ticket file
+(`.sysmledge/desk-access.json`), the pull writes it to disk after the commit and never stages it, so the credential stays out
+of git and the PR (keep `.sysmledge/` in `.gitignore`); its text is never printed. CI can require a release with the `release:` input of `stamp-verify/` or `scripts/check-desk-release.mjs Name@Letter`.
+A failed pull returns you to your branch, removes the files it wrote and deletes its local branch (unless it already pushed).
+Other guards: desk URLs must be https (plain http only for localhost, 127.0.0.1, `[::1]`); `desk_call` checks the allowlist
+before it connects; a desk rev with odd characters is refused; the desk's `temporarily_unavailable` is retried with backoff
+(0.5 s, 1.5 s, 4 s); git and gh error text is scrubbed of tokens; paths go to git as literal pathspecs.
+
 `desk_pull` uses your own `git` and `gh`. The PR is the human gate; inkmiragian never merges, never pushes the default
 branch and never forces. Nothing about your repo (URL, branch, git credentials) is sent to a desk.
 

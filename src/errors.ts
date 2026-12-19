@@ -18,11 +18,16 @@ export class Refusal extends Error {
 
 const SECRET_SHAPE = /\b(ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|atb_|se_live_|sk-)[A-Za-z0-9_-]{8,}/g;
 
+/** `Bearer <token>`, `Authorization: <anything to line end>` and `user:password@` in a URL (git and gh echo these on failure). */
+const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi;
+const AUTH_HEADER = /\b(authorization|x-access-token|private-token)\s*[:=]\s*[^\r\n",}]+/gi;
+const URL_USERINFO = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi;
+
 /** Replaces every given secret in a text (INK-R17: no token in replies, logs or error text). */
 export function scrub(text: string, secrets: Iterable<string | null | undefined> = []): string {
   let s = text;
   for (const x of secrets) if (x && x.length >= 6) s = s.split(x).join("[redacted]");
-  return s.replace(SECRET_SHAPE, "[redacted]");
+  return s.replace(SECRET_SHAPE, "[redacted]").replace(AUTH_HEADER, "$1: [redacted]").replace(BEARER, "$1 [redacted]").replace(URL_USERINFO, "$1[redacted]@");
 }
 
 /** Compact JSON body for a refusal or failure. */
