@@ -10,7 +10,7 @@
 - A failed pull rolls back: your branch, written files removed, local branch deleted (INK-R31).
 - git add, commit and clean take literal pathspecs after `--` (INK-R20).
 - Tokens, bearer values, auth headers and URL credentials are scrubbed from git and gh error text (INK-R17).
-- URLs with a user name or password are refused; non-https stays refused except loopback (INK-R33).
+- URLs with a user name or password are refused; non-https stays refused except loopback (INK-R22).
 - Each MCP tool has its own strict input schema (INK-R02).
 - SysMLEdge 0.13.0: `desk pull --release Name@Letter` (stamp `release:` line, optional; v2 stamps still parse),
   `scripts/check-desk-release.mjs` and the `release` input of `stamp-verify/`, and the desk sharing ticket file

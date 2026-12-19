@@ -111,7 +111,7 @@ test("INK-R17 scrub removes bearer tokens, auth headers and URL credentials", ()
 });
 
 // ---- https only
-test("INK-R33 non-https desk URLs are refused; loopback http is allowed; credentials in the URL are refused", () => {
+test("INK-R22 non-https desk URLs are refused; loopback http is allowed; credentials in the URL are refused", () => {
   assert.throws(() => assertSafeUrl("http://desk.example.com/mcp"), (e: Refusal) => e.code === "insecureUrl");
   assert.throws(() => assertSafeUrl("https://u:p@desk.example.com/"), (e: Refusal) => e.code === "insecureUrl");
   assert.doesNotThrow(() => assertSafeUrl("https://desk.example.com/mcp"));
