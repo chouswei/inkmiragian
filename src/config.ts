@@ -20,6 +20,7 @@ export function assertSafeUrl(raw: string): URL {
   } catch {
     throw new Refusal("insecureUrl", "the URL is not a valid URL");
   }
+  if (u.username || u.password) throw new Refusal("insecureUrl", "the URL must not carry a user name or password");
   if (u.protocol === "https:") return u;
   if (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]")) return u;
   throw new Refusal("insecureUrl", "the URL must be https (plain http only for localhost or 127.0.0.1)");

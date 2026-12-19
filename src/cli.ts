@@ -43,7 +43,7 @@ function parse(argv: string[]): Parsed {
 const USAGE = `inkmiragian mcp
 inkmiragian auth login [--host H] | auth login --with-token [--host H | --desk N --face URL [--adapter A] [--project P]] (token on stdin)
 inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
-inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] | desk call <desk> <tool> [argsJson]
+inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]`;
 
 export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<number> {
@@ -87,6 +87,7 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
           if (flags.get("with-token") === true) {
             const token = (await io.stdin()).trim();
             if (!token) throw new Refusal("usage", "put the token on stdin");
+            secrets = [...secrets, token]; // INK-R17: a refusal below never echoes the token it was given
             const desk = flag("desk");
             if (desk) {
               const face = flag("face");
@@ -142,7 +143,17 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
         return r.state === "same" ? 0 : 1;
       }
       if (b === "pull") {
-        print(await ops.deskPull(desk, { files: pos.slice(3), all: flags.get("all") === true, dryRun: flags.get("dry-run") === true, openPr: flags.get("no-pr") !== true, ...(flag("base") ? { base: flag("base")! } : {}) }));
+        print(
+          await ops.deskPull(desk, {
+            files: pos.slice(3),
+            all: flags.get("all") === true,
+            dryRun: flags.get("dry-run") === true,
+            openPr: flags.get("no-pr") !== true,
+            ...(flag("base") ? { base: flag("base")! } : {}),
+            ...(flag("title") !== undefined ? { title: flag("title")! } : {}),
+            ...(flag("release") !== undefined ? { release: flag("release")! } : {}),
+          }),
+        );
         return 0;
       }
       if (b === "call") {
