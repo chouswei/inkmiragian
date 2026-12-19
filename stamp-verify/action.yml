@@ -11,6 +11,10 @@ inputs:
     description: Repo path of the stamp file
     required: false
     default: sysml-models/.desk-rev
+  release:
+    description: Release the stamp must name, written Name@Letter (INK-R37). Empty (default) skips the release check.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -18,7 +22,11 @@ runs:
       env:
         APPLIED_FILES: ${{ inputs.files }}
         STAMP_FILE: ${{ inputs.stamp }}
+        RELEASE: ${{ inputs.release }}
       run: |
         # word splitting of APPLIED_FILES is intended (repo paths have no whitespace)
         # shellcheck disable=SC2086
         node "$GITHUB_ACTION_PATH/../scripts/check-desk-stamp.mjs" --stamp "$STAMP_FILE" $APPLIED_FILES
+        if [ -n "$RELEASE" ]; then
+          node "$GITHUB_ACTION_PATH/../scripts/check-desk-release.mjs" --stamp "$STAMP_FILE" "$RELEASE"
+        fi

@@ -109,7 +109,7 @@ test("INK-R08 pull: the commit names only the applied file and the stamp", async
   const { fs } = memFs();
   const { calls, run } = recorder();
   await pull(fakeDesk(), fs, run, { file: FILE, openPr: false });
-  assert.ok(calls.find((x) => x.startsWith("git commit"))!.endsWith(` -- ${APPLIED} ${STAMP_PATH}`));
+  assert.ok(calls.find((x) => x.startsWith("git commit"))!.endsWith(` -- :(literal)${APPLIED} :(literal)${STAMP_PATH}`));
   assert.ok(!calls.some((c) => c.startsWith("git push") || c.startsWith("gh")));
 });
 
@@ -186,7 +186,7 @@ test("INK-R08 INK-R18 pull: several files, or --all, go onto one branch and one 
     assert.equal(calls.filter((c) => c.startsWith("git checkout -b")).length, 1);
     assert.equal(calls.filter((c) => c.startsWith("git commit")).length, 1);
     assert.equal(calls.filter((c) => c.startsWith("gh pr create")).length, 1);
-    assert.ok(calls.find((c) => c.startsWith("git commit"))!.endsWith(` -- ${apA} ${apB} ${apC} ${STAMP_PATH}`));
+    assert.ok(calls.find((c) => c.startsWith("git commit"))!.endsWith(` -- :(literal)${apA} :(literal)${apB} :(literal)${apC} :(literal)${STAMP_PATH}`));
     const st = parseStamp(String(files.get(STAMP_PATH)))!;
     assert.equal(st.rev, "abcdef0123456789");
     assert.deepEqual(st.files, [apA, apB, apC].map((p, i) => ({ path: p, sha256: sha256Hex(Object.values(MULTI)[i]!) })));

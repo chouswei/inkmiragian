@@ -24,7 +24,7 @@ export type Sleep = (ms: number) => Promise<void>;
 const realSleep: Sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The reply text of one tool call, parsed as JSON; throws on isError. Retries `temporarily_unavailable` with backoff (INK-R38). */
-async function callJson(client: Client, projectId: string | undefined, name: string, args: Record<string, unknown>, sleep: Sleep = realSleep): Promise<Record<string, unknown>> {
+export async function callJson(client: Client, projectId: string | undefined, name: string, args: Record<string, unknown>, sleep: Sleep = realSleep): Promise<Record<string, unknown>> {
   for (let attempt = 0; ; attempt++) {
     let r: { content?: Array<{ type: string; text?: string }>; isError?: boolean };
     try {
