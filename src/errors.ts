@@ -1,7 +1,7 @@
 /** Refusal codes (INK-R27, RefusalCode in interfaces-inkmiragian.sysml). */
 export const REFUSAL_CODES = [
   "notLoggedIn", "tokenExpired", "entitlementDenied", "dirtyTree", "localEditPresent", "emptyExport", "insecureUrl",
-  "noSuchDesk", "notReadOnly", "usage", "adapterStub", "gitFailed", "stampMismatch",
+  "noSuchDesk", "notReadOnly", "usage", "adapterStub", "gitFailed", "stampMismatch", "noKeychain",
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 

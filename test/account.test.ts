@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { knownDesks, login, loginWithAccountToken, loginWithDeskKey, logout, refresh, resolveDesk, status, switchAccount } from "../src/account.js";
 import { assertSafeUrl } from "../src/config.js";
 import { Refusal } from "../src/errors.js";
-import { FileSecretStore, openStore, SecretToolStore, type Exec } from "../src/store.js";
+import { FileSecretStore, MacKeychainStore, openStore, SecretToolStore, WindowsCredStore, type Exec } from "../src/store.js";
 import { accountDeps, stubAccount, tmp } from "./helpers.js";
 
 const mode = async (p: string) => (await stat(p)).mode & 0o777;
@@ -190,11 +190,53 @@ test("INK-R16 keychain backend: the secret goes through stdin, never argv; a mis
   await kc.delete("account:h");
   assert.equal(await kc.get("account:h"), null);
   const dir = await tmp();
-  if (process.platform === "linux") {
-    const ok = await openStore(dir, {}, exec);
-    assert.equal(ok.kind, "keychain");
-    const broken = await openStore(dir, {}, async () => Promise.reject(new Error("ENOENT")));
-    assert.equal(broken.kind, "file");
+  assert.equal((await openStore(dir, {}, exec, "linux")).kind, "keychain");
+  // INK-R16: no keychain is a refusal, never a silent file.
+  await assert.rejects(
+    openStore(dir, {}, async () => Promise.reject(new Error("ENOENT")), "linux"),
+    (e: unknown) => e instanceof Refusal && e.code === "noKeychain" && /INKMIRAGIAN_KEYCHAIN=file/.test(e.message),
+  );
+  await assert.rejects(openStore(dir, {}, exec, "freebsd"), (e: unknown) => e instanceof Refusal && e.code === "noKeychain");
+  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "file" }, exec, "linux")).kind, "file");
+  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "off" }, exec, "linux")).kind, "file");
+});
+
+test("INK-R16/R17 macOS and Windows keychain stores put the secret on stdin, never argv", async () => {
+  const secret = "tok_SECRETVALUE_123";
+  const hex = Buffer.from(secret).toString("hex");
+  const calls: { cmd: string; args: string[]; stdin?: string }[] = [];
+  const mem = new Map<string, string>();
+  const exec: Exec = async (cmd, args, stdin) => {
+    calls.push({ cmd, args, stdin });
+    if (cmd === "security" && args[0] === "-i") {
+      const m = /-a (\S+) -w (\S+)/.exec(stdin ?? "");
+      if (m) mem.set(m[1]!, m[2]!);
+      return { code: 0, stdout: "" };
+    }
+    if (cmd === "security" && args[0] === "find-generic-password") {
+      const v = mem.get(args[args.indexOf("-a") + 1]!);
+      return v ? { code: 0, stdout: v + "\n" } : { code: 44, stdout: "" };
+    }
+    if (cmd === "security") return { code: 0, stdout: "" };
+    const set = /\$h='([0-9a-f]+)'/.exec(stdin ?? "");
+    if (set) mem.set("win", set[1]!);
+    if ((stdin ?? "").includes("[InkCred]::Get")) return { code: 0, stdout: mem.get("win") ?? "" };
+    return { code: 0, stdout: "" };
+  };
+  const mac = new MacKeychainStore(exec);
+  await mac.set("account:h", secret);
+  assert.equal(await mac.get("account:h"), secret);
+  await mac.delete("account:h");
+  const win = new WindowsCredStore(exec);
+  await win.set("account:h", secret);
+  assert.equal(await win.get("account:h"), secret);
+  await win.delete("account:h");
+  assert.ok(calls.length >= 6);
+  for (const c of calls) {
+    assert.ok(!c.args.join(" ").includes(secret) && !c.args.join(" ").includes(hex), "secret in argv");
   }
-  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "off" }, exec)).kind, "file");
+  assert.ok(calls.some((c) => c.stdin?.includes(hex)));
+  await assert.rejects(mac.set("bad key;", "x"));
+  assert.equal((await openStore("/nonexistent", {}, exec, "darwin")).kind, "keychain");
+  assert.equal((await openStore("/nonexistent", {}, exec, "win32")).kind, "keychain");
 });
