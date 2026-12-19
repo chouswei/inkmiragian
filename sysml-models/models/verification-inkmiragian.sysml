@@ -20,22 +20,22 @@ package InkmiragianVerification {
       :>> steps = "Inspect: six tools only, no propose, GUI placeholder read-only, TS Node 22 packaging, every code file cites an INK-R id."; }
     part ver02 : VerificationCase { :>> id = "VER-02"; :>> exam = true; :>> covers = ("INK-R14","INK-R15","INK-R16","INK-R29");
       :>> steps = "Against a stub account: login shows code and URL and blocks until approval; status, switch, refresh, logout (revoke seen server side, local copy gone); --with-token via stdin."; }
-    part ver03 : VerificationCase { :>> id = "VER-03"; :>> exam = true; :>> covers = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R23","INK-R28");
-      :>> steps = "MCP client over stdio: desks_list, desk_status, desk_diff, desk_pull on an unstamped repo gives branch, commit of exactly file and stamp, PR step; tool annotations checked."; }
+    part ver03 : VerificationCase { :>> id = "VER-03"; :>> exam = true; :>> covers = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R23","INK-R28","INK-R38");
+      :>> steps = "MCP client over stdio: desks_list, desk_status, desk_diff, desk_pull of several files, and --all (which leaves out proposals/), on an unstamped repo gives branch, commit of exactly the changed applied files and the stamp, PR step; tool annotations checked. desk_call checks the allowlist before connecting and retries temporarily_unavailable with backoff."; }
     part ver04 : VerificationCase { :>> id = "VER-04"; :>> exam = true; :>> covers = ("INK-R02");
       :>> steps = "Install into a clean prefix as a customer would; stdio server starts and opens no port."; }
     part ver05 : VerificationCase { :>> id = "VER-05"; :>> exam = true; :>> covers = ("INK-R04","INK-R26");
       :>> steps = "Repeat VER-03 calls through the CLI; results match; exit codes 0, 1, 2."; }
     part ver06 : VerificationCase { :>> id = "VER-06"; :>> exam = true; :>> covers = ("INK-R08","INK-R13");
       :>> steps = "Pull opens PR on branch desk-pull/<rev>; no merge, no push to default branch, no force."; }
-    part ver07 : VerificationCase { :>> id = "VER-07"; :>> exam = true; :>> covers = ("INK-R06","INK-R08","INK-R18","INK-R33");
-      :>> steps = "Pull again is a no-op. Change the desk: status drifted, pull opens a new PR. Stamp has projectId, rev, sha256, desk."; }
+    part ver07 : VerificationCase { :>> id = "VER-07"; :>> exam = true; :>> covers = ("INK-R06","INK-R08","INK-R18","INK-R33","INK-R37");
+      :>> steps = "Pull again is a no-op. Change the desk: status drifted, pull opens a new PR. Stamp has projectId, rev, desk, stampVersion 2 and a file line per applied file (and release when pulled so). A release pull names the release in stamp, commit and PR; a sharing ticket file from the export is on disk but not in the commit."; }
     part ver08 : VerificationCase { :>> id = "VER-08"; :>> exam = true; :>> covers = ("INK-R09","INK-R10");
       :>> steps = "Tamper the applied file: stamp_verify fails (DRIFT). Local edit and dirty tree make desk_pull refuse; nothing written."; }
     part ver09 : VerificationCase { :>> id = "VER-09"; :>> exam = true; :>> covers = ("INK-R11","INK-R12","INK-R23");
       :>> steps = "desk_call: allowlisted read passes; a mutating or unknown call is refused notReadOnly; no propose tool listed."; }
     part ver10 : VerificationCase { :>> id = "VER-10"; :>> exam = true; :>> covers = ("INK-R16","INK-R22","INK-R30");
-      :>> steps = "Token file mode 0600, dir 0700 when keychain absent; plain http to a non-loopback host refused; legacy key via --with-token works."; }
+      :>> steps = "Secrets in the OS keychain; no keychain refuses noKeychain, and only INKMIRAGIAN_KEYCHAIN=file gives a token file mode 0600 in dir 0700; plain http to a non-loopback host refused; legacy key via --with-token works."; }
     part ver11 : VerificationCase { :>> id = "VER-11"; :>> exam = false; :>> covers = ("INK-R10","INK-R18","INK-R19");
       :>> steps = "CI-style run of stamp verify with network blocked and no token: ok on match, exit 1 on drift."; }
     part ver12 : VerificationCase { :>> id = "VER-12"; :>> exam = true; :>> covers = ("INK-R32");

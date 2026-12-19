@@ -7,12 +7,12 @@ package InkmiragianBehaviour {
   private import InkmiragianInterfaces::*;
 
   action def AuthLoginFlow {
-    doc /* INK-R14, R15, R16, R29. Needs inkmirage-account device endpoints (open dependency). */
+    doc /* INK-R14, R15, R16, R29. inkmirage-account device endpoints merged (#322), not deployed yet. One login, one shared token for all desks. */
     action requestDeviceCode;      /* CLI -> account: device_authorization */
     action showUserCodeAndUrl;     /* CLI prints code and URL; the token never printed */
     action humanApprovesInBrowser; /* human gate: account.inkmirage.xyz */
     action pollTokenEndpoint;      /* slow_down and expired_token handled per RFC 8628 */
-    action storeToken;             /* keychain, else 0600 file */
+    action storeToken;             /* one token per account in the OS keychain; else refuse noKeychain unless INKMIRAGIAN_KEYCHAIN=file (0600 file) */
     action listEntitledDesks;      /* introspection / entitlement */
     first requestDeviceCode then showUserCodeAndUrl;
     first showUserCodeAndUrl then humanApprovesInBrowser;
@@ -22,15 +22,15 @@ package InkmiragianBehaviour {
   }
 
   action def DeskPullFlow {
-    doc /* INK-R08, R09, R13, R20, R21, R31, R33. Local git and gh only. */
+    doc /* INK-R08, R09, R13, R20, R21, R31, R33, R37. --all leaves out proposals/. A release pull names the release in the stamp, commit and PR; a sharing ticket file from the export is written to disk after the commit, never staged. Local git and gh only. */
     action checkTree;            /* refuse dirtyTree */
-    action checkLocalFile;       /* refuse localEdit when file sha differs from stamp */
+    action checkLocalFile;       /* refuse localEdit when any named file's sha differs from the stamp */
     action readDeskStatus;       /* adapter.status: projectId, rev, sha */
     action decideNoop;           /* in sync -> end, noop true */
-    action exportFromDesk;       /* adapter.exportFile; refuse emptyExport */
+    action exportFromDesk;       /* adapter export of the desk; refuse emptyExport */
     action planIfDryRun;         /* dryRun stops here, writes nothing */
     action createBranch;         /* desk-pull/<rev> */
-    action writeFileAndStamp;    /* exactly two paths */
+    action writeFileAndStamp;    /* the changed applied files and the stamp */
     action commitAndPush;        /* customer's git */
     action openPullRequest;      /* customer's gh; never merge */
     first checkTree then checkLocalFile;
@@ -60,7 +60,7 @@ package InkmiragianBehaviour {
   action def StampVerifyCiFlow {
     doc /* INK-R10, R18, R19. No token, no network. */
     action checkoutRepo;
-    action runStampVerify;       /* npx inkmiragian stamp verify <file> */
+    action runStampVerify;       /* npx inkmiragian stamp verify [files...]; optional release check of the stamp's release line */
     action compareSha256;        /* mismatch -> DRIFT, exit 1 */
     first checkoutRepo then runStampVerify;
     first runStampVerify then compareSha256;

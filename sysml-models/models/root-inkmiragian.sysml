@@ -1,6 +1,6 @@
 /*
   inkmiragian -- system of interest and house root package (imports last in load order).
-  Draft 2026-12-18, model first. No code exists. Owner: chouswei.
+  Draft 2026-12-18, model first. Owner: chouswei.
 */
 package InkmiragianSystem {
   private import ScalarValues::*;
@@ -19,7 +19,7 @@ package InkmiragianSystem {
   part def SysmledgeAdapter :> Component { doc /* Real (INK-R23). */ attribute stub : Boolean = false; }
   part def EndleafAdapter :> Component { doc /* Interface stub (INK-R24). */ attribute stub : Boolean = true; }
   part def CopperleafAdapter :> Component { doc /* Interface stub, define-only desk (INK-R24). */ attribute stub : Boolean = true; }
-  part def KeyStore :> Component { doc /* Token store: keychain, 0600 fallback. Never read by a tool (INK-R16, R17). Name kept from the brief; holds account tokens. */ }
+  part def KeyStore :> Component { doc /* Token store: OS keychain; 0600 file only with INKMIRAGIAN_KEYCHAIN=file, else refuse noKeychain. Never read by a tool (INK-R16, R17). Name kept from the brief; holds account tokens. */ }
   part def GitBridge :> Component { doc /* Wraps customer's git and gh. */ }
   part def StampModule :> Component { doc /* Read, write, verify .desk-rev. */ }
   part def AuthClient :> Component { doc /* Device flow client for inkmirage-account (open dependency). */ port account : AccountDeviceAuthPort; port desk : DeskTokenPort; }
@@ -27,15 +27,15 @@ package InkmiragianSystem {
 
   part inkmiragian {
     part core : Core { :>> satisfies = ("INK-R01","INK-R33"); }
-    part mcpServer : McpServer { :>> satisfies = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R11","INK-R12","INK-R17","INK-R28"); }
+    part mcpServer : McpServer { :>> satisfies = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R11","INK-R12","INK-R17","INK-R28","INK-R38"); }
     part cli : Cli { :>> satisfies = ("INK-R04","INK-R15","INK-R26"); }
     part adapterInterface : AdapterInterface { :>> satisfies = ("INK-R23","INK-R24"); }
     part sysmledge : SysmledgeAdapter { :>> satisfies = ("INK-R23"); }
     part endleaf : EndleafAdapter { :>> satisfies = ("INK-R24"); }
     part copperleaf : CopperleafAdapter { :>> satisfies = ("INK-R24"); }
     part keyStore : KeyStore { :>> satisfies = ("INK-R16","INK-R17","INK-R30"); }
-    part gitBridge : GitBridge { :>> satisfies = ("INK-R08","INK-R09","INK-R13","INK-R20","INK-R21"); }
-    part stamp : StampModule { :>> satisfies = ("INK-R10","INK-R18","INK-R19"); }
+    part gitBridge : GitBridge { :>> satisfies = ("INK-R08","INK-R09","INK-R13","INK-R20","INK-R21","INK-R37"); }
+    part stamp : StampModule { :>> satisfies = ("INK-R10","INK-R18","INK-R19","INK-R37"); }
     part authClient : AuthClient { :>> satisfies = ("INK-R14","INK-R15","INK-R22","INK-R29"); }
     part gui : GuiPlaceholder { :>> satisfies = ("INK-R25"); }
   }
