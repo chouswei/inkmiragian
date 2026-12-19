@@ -153,7 +153,15 @@ test("INK-R37 release pull: the stamp, commit and PR name the release; status wa
   assert.equal((await deskStatus(fakeDesk(), fs, FILE, "Drone@D")).syncState, "drifted");
 });
 
-test("INK-R37 the desk sharing ticket file is written and force-added by the pull, never logged or returned", async () => {
+test("INK-R17 scrub keeps JSON parseable when a string holds an authorization header", () => {
+  const j = JSON.stringify({ a: "authorization: Bearer abcdefghijkl", b: "Basic principles", c: 1 });
+  const back = JSON.parse(scrub(j)) as Record<string, unknown>;
+  assert.equal(back.c, 1);
+  assert.equal(back.b, "Basic principles");
+  assert.ok(!String(back.a).includes("abcdefghijkl"));
+});
+
+test("INK-R37 the desk sharing ticket file is written to disk only (never staged), never logged or returned", async () => {
   const desk = fakeDesk();
   const secret = "TICKET-BYTES-0123456789";
   desk.deskAccess = async () => ({ path: ".sysmledge/desk-access.json", data: Buffer.from(secret) });
@@ -162,7 +170,7 @@ test("INK-R37 the desk sharing ticket file is written and force-added by the pul
   const r = await pull(desk, fs, run, { file: FILE });
   assert.equal(r.ticketFile, true);
   assert.equal(String(files.get(".sysmledge/desk-access.json")), secret);
-  assert.ok(calls.includes("git add -f -- :(literal).sysmledge/desk-access.json"));
+  assert.ok(!calls.some((c) => c.includes("desk-access")), "never staged, committed or named to git");
   assert.ok(!JSON.stringify([r, calls]).includes(secret));
 });
 

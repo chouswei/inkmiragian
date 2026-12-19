@@ -137,7 +137,7 @@ export interface PullResult {
   files: PullFile[];
   /** INK-R37: the release the stamp now names (a release pull only). */
   release?: string;
-  /** INK-R37: the desk sharing ticket file was written and committed (or would be, on a dry run). Never its text. */
+  /** INK-R37: the desk sharing ticket file was written to disk, never staged or committed (or would be, on a dry run). Never its text. */
   ticketFile?: boolean;
 }
 
@@ -240,12 +240,11 @@ export async function pull(desk: DeskClient, fs: ClientFs, run: Runner, opts: Pu
     // Literal pathspecs after `--` (INK-R20): a path is never read as a glob, and `-f` is only for the named ticket file
     // (`.sysmledge/` is often gitignored).
     await git(run, "git", ["add", "--", ...specs]);
-    if (ticket) {
-      await fs.write(ticket.path, ticket.data);
-      await git(run, "git", ["add", "-f", "--", literal(ticket.path)]);
-    }
     // Pathspec after `--`: commit only these files and the stamp, never anything else the user already staged.
-    await git(run, "git", ["commit", "-m", `${desk.id}: pull ${label} from the desk at ${deskRev.slice(0, 12)}`, "--", ...specs, ...(ticket ? [literal(ticket.path)] : [])]);
+    await git(run, "git", ["commit", "-m", `${desk.id}: pull ${label} from the desk at ${deskRev.slice(0, 12)}`, "--", ...specs]);
+    // INK-R37: the sharing ticket is a credential. It is written to disk only after the commit and never staged, so it
+    // never reaches git history or the PR; keep `.sysmledge/` in .gitignore.
+    if (ticket) await fs.write(ticket.path, ticket.data);
     const commitSha = (await git(run, "git", ["rev-parse", "HEAD"])) || null;
     let prUrl: string | null = null;
     if (opts.openPr !== false) {

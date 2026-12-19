@@ -14,4 +14,4 @@
 - Each MCP tool has its own strict input schema (INK-R02).
 - SysMLEdge 0.13.0: `desk pull --release Name@Letter` (stamp `release:` line, optional; v2 stamps still parse),
   `scripts/check-desk-release.mjs` and the `release` input of `stamp-verify/`, and the desk sharing ticket file
-  written by a pull (INK-R37).
+  written to disk by a pull, never staged (INK-R37).
