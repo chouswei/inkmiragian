@@ -15,6 +15,7 @@ package InkmiragianInterfaces {
     enum notLoggedIn; enum tokenExpired; enum entitlementDenied; enum dirtyTree;
     enum localEditPresent; enum emptyExport; enum insecureUrl; enum noSuchDesk;
     enum notReadOnly; enum usage; enum adapterStub; enum gitFailed; enum stampMismatch;
+    enum noKeychain;  /* no OS keychain is available; install libsecret or set INKMIRAGIAN_KEYCHAIN=file (INK-R16) */
   }
 
   attribute def StampFile {
@@ -29,6 +30,7 @@ package InkmiragianInterfaces {
       Version 2: required projectId, rev, desk (DeskId), stampVersion = 2,
       and one line "file: <repo path> <sha256>" per applied file (StampFile).
       Legacy single-file form: sha256 instead of file lines; still parsed.
+      Optional, release pull only (SysMLEdge 0.13.0): one line release: <Name@Letter> (INK-R18, INK-R37).
       Unknown lines are ignored.
     */
     attribute projectId : String;
@@ -37,6 +39,7 @@ package InkmiragianInterfaces {
     attribute files : StampFile[0..*];
     attribute desk : DeskId[0..1];
     attribute stampVersion : Integer[0..1];
+    attribute release : String[0..1];
   }
 
   attribute def DeskInfo {
@@ -68,10 +71,10 @@ package InkmiragianInterfaces {
   action def DeskStatus { doc /* read-only */ in desk : DeskId; in file : String; out result : StatusResult; }
   action def DeskDiff { doc /* read-only */ in desk : DeskId; in file : String; out unifiedDiff : String; }
   action def DeskPull {
-    doc /* mutating: writes applied file and stamp on a new branch only, opens a PR. */
-    in desk : DeskId; in file : String; in dryRun : Boolean = false; out result : PullResult;
+    doc /* mutating: writes the changed applied files and the stamp on a new branch only, opens a PR. Give file, files or all=true. */
+    in desk : DeskId; in file : String[0..1]; in files : String[0..*]; in 'all' : Boolean = false; in title : String[0..1]; in release : String[0..1]; in dryRun : Boolean = false; out result : PullResult;
   }
-  action def StampVerify { doc /* read-only, local only, no network, no token */ in file : String; in stampPath : String[0..1]; out ok : Boolean; out rev : String; }
+  action def StampVerify { doc /* read-only, local only, no network, no token */ in file : String[0..1]; in files : String[0..*]; in stampPath : String[0..1]; out ok : Boolean; out rev : String; }
   action def DeskCall {
     doc /* relay to an online desk, adds the stored token; allowlisted read-only calls only (INK-R11). */
     in desk : DeskId; in tool : String; in argsJson : String; out resultJson : String;
@@ -97,8 +100,8 @@ package InkmiragianInterfaces {
     doc /*
       inkmiragian mcp [--http --port N]
       inkmiragian auth login [--host H] | logout | status | switch | refresh | login --with-token (stdin)
-      inkmiragian desk list | status | diff | pull [--dry-run] | call
-      inkmiragian stamp verify <file> [--stamp path]
+      inkmiragian desk list | status | diff | pull [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call
+      inkmiragian stamp verify [files...] [--stamp path]
       Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
     */
     attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify");
@@ -124,7 +127,7 @@ package InkmiragianInterfaces {
   port def AccountDeviceAuthPort {
     doc /*
       OAuth 2.0 device authorization (RFC 8628) at account.inkmirage.xyz.
-      Needed from inkmirage-account (does not exist yet): device_authorization endpoint,
+      Needed from inkmirage-account (merged in inkmirage-account #322, not deployed yet): device_authorization endpoint,
       token endpoint (device_code and refresh_token grants), revocation endpoint,
       introspection or entitlement endpoint listing reachable desks and scopes.
       Needed from each desk: accept the account access token as Bearer, validate per request,

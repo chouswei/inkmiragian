@@ -1,8 +1,9 @@
 /*
   inkmiragian -- requirements, draft 2026-12-18 (model first).
-  ID scheme: INK-Rnn (36 requirements). Every v1 scope item has one id.
+  ID scheme: INK-Rnn (38 requirements). Every v1 scope item has one id.
   Code and tests must cite an id (AGENTS.md). Release gate = INK-R35 (exam G).
-  Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app).
+  Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app);
+  2026-12-19 t231u (cleanups, 0.13.0 alignment, sign-in), t238u/t239u (one login, one shared token for all desks).
 */
 package InkmiragianRequirements {
   private import ScalarValues::*;
@@ -46,7 +47,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03"); :>> group = "tools";
   }
   requirement <'INK-R08'> ToolDeskPull : InkReq {
-    doc /* desk_pull SHALL take one or more desk files, or --all (every file the desk exports), and SHALL be a no-op when every named file is in sync or absent on the desk; otherwise it SHALL create branch desk-pull/<rev>, write exactly the changed applied files of that one desk rev and the stamp in one commit, push and open a PR with the customer's own git and gh. A re-run on the same rev SHALL be a no-op while its branch is checked out; from another branch, when desk-pull/<rev> already exists, it SHALL refuse and write nothing. dryRun SHALL plan only. */
+    doc /* desk_pull SHALL take one or more desk files, or --all (every file the desk exports), and SHALL be a no-op when every named file is in sync or absent on the desk; otherwise it SHALL create branch desk-pull/<rev>, write exactly the changed applied files of that one desk rev and the stamp in one commit, push and open a PR with the customer's own git and gh. A re-run on the same rev SHALL be a no-op while its branch is checked out; from another branch, when desk-pull/<rev> already exists, it SHALL refuse and write nothing. dryRun SHALL plan only. --all SHALL leave out proposals/ files. A caller MAY set the PR title (default: the files or release and the desk rev; one line, at most 200 characters). A pull SHALL write only through literal git pathspecs. If a git step fails before the push, the pull SHALL return to the original ref, remove the files it wrote and delete its local branch. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-06", "VER-07"); :>> group = "tools";
   }
   requirement <'INK-R09'> PullGuards : InkReq {
@@ -54,7 +55,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-08"); :>> group = "tools";
   }
   requirement <'INK-R10'> ToolStampVerify : InkReq {
-    doc /* stamp_verify SHALL compare the sha256 of every named applied file, or of every file the stamp lists when no file is named, with the stamp, locally, with no network and no token. With a legacy single-file stamp and no file named it SHALL refuse with exit 2. */
+    doc /* stamp_verify SHALL compare the sha256 of every named applied file, or of every file the stamp lists when no file is named, with the stamp, locally, with no network and no token. With a legacy single-file stamp and no file named it SHALL refuse with exit 2. A CI release check SHALL compare the stamp's release line with a named release, locally. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-08", "VER-11"); :>> group = "tools";
   }
   requirement <'INK-R11'> ToolDeskCall : InkReq {
@@ -72,7 +73,7 @@ package InkmiragianRequirements {
 
   /* ---------- Auth (owner 2026-12-18 11:07, supersedes per-desk auth login) ---------- */
   requirement <'INK-R14'> DeviceLogin : InkReq {
-    doc /* auth login SHALL use OAuth 2.0 device authorization (RFC 8628): show a user code and URL, wait for browser approval at account.inkmirage.xyz, receive a scoped, expiring, revocable access token and a refresh token covering every desk the account is entitled to. Login SHALL always need a human browser approval. */
+    doc /* auth login SHALL use OAuth 2.0 device authorization (RFC 8628): show a user code and URL, wait for browser approval at account.inkmirage.xyz, receive a scoped, expiring, revocable access token and a refresh token covering every desk the account is entitled to. Login SHALL always need a human browser approval. One login SHALL yield one account token that the client sends to every desk the account entitles; the client SHALL store one token per account, not one per desk, and one refresh and one logout revoke apply to all desks. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02"); :>> group = "auth";
   }
   requirement <'INK-R15'> AuthLifecycle : InkReq {
@@ -80,11 +81,11 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02"); :>> group = "auth";
   }
   requirement <'INK-R16'> TokenStorage : InkReq {
-    doc /* Tokens SHALL be stored in the OS keychain, with a file fallback of mode 0600 in a 0700 directory. */
+    doc /* The client SHALL keep every account token, refresh token and legacy desk key in the operating system keychain (macOS Keychain, Windows Credential Manager, libsecret) and SHALL never write one to disk or to a log. When no keychain exists it SHALL refuse with RefusalCode noKeychain, unless the owner sets INKMIRAGIAN_KEYCHAIN=file, which selects a 0600 file in a 0700 directory. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02", "VER-10"); :>> group = "auth";
   }
   requirement <'INK-R17'> NoSecretInToolIO : InkReq {
-    doc /* No MCP tool SHALL take or return a token or key, and tokens SHALL NOT appear in MCP replies, logs or error text. Agents use desks through inkmiragian and never see credentials. */
+    doc /* No MCP tool SHALL take or return a token or key, and tokens SHALL NOT appear in MCP replies, logs or error text. Agents use desks through inkmiragian and never see credentials. Bearer values, Authorization headers and URL credentials SHALL be removed from git and gh error text. Secrets SHALL pass to keychain tools on stdin, never argv. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-14"); :>> group = "security";
   }
   requirement <'INK-R29'> AccountInterface : InkReq {
@@ -98,7 +99,7 @@ package InkmiragianRequirements {
 
   /* ---------- Stamp and CI ---------- */
   requirement <'INK-R18'> StampFormat : InkReq {
-    doc /* The stamp sysml-models/.desk-rev version 2 SHALL hold projectId, rev, desk: sysmledge|endleaf|copperleaf, stampVersion: 2, and one line file: <repo path> <sha256> (64 hex of that applied file's bytes) per applied file. A legacy single-file stamp (projectId, rev, sha256) SHALL still parse. Parsers SHALL ignore unknown lines. */
+    doc /* The stamp sysml-models/.desk-rev version 2 SHALL hold projectId, rev, desk: sysmledge|endleaf|copperleaf, stampVersion: 2, and one line file: <repo path> <sha256> (64 hex of that applied file's bytes) per applied file. A legacy single-file stamp (projectId, rev, sha256) SHALL still parse. Parsers SHALL ignore unknown lines. An optional line release: <Name@Letter> SHALL name the release a pull was of. Absent for a plain pull. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-07", "VER-11"); :>> group = "stamp";
   }
   requirement <'INK-R19'> CiStampVerify : InkReq {
@@ -116,11 +117,11 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-13"); :>> group = "security";
   }
   requirement <'INK-R22'> HttpsOnly : InkReq {
-    doc /* Calls to desks and the account host SHALL use https; plain http is allowed only to loopback. */
+    doc /* Calls to desks and the account host SHALL use https; plain http is allowed only to loopback. A URL with a user name or password SHALL be refused. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-10"); :>> group = "security";
   }
   requirement <'INK-R31'> FailClosed : InkReq {
-    doc /* A rejected credential, an empty export or an adapter stub SHALL refuse with a code and write nothing to the repo. */
+    doc /* A rejected credential, an empty export or an adapter stub SHALL refuse with a code and write nothing to the repo. A desk rev or project id that does not match [A-Za-z0-9][A-Za-z0-9._:-]{0,127} SHALL refuse before any write. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
@@ -158,6 +159,16 @@ package InkmiragianRequirements {
   requirement <'INK-R33'> Idempotent : InkReq {
     doc /* A second desk_pull on an unchanged desk SHALL be a no-op. A changed desk SHALL give a new branch and PR. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-07"); :>> group = "tools";
+  }
+
+  /* ---------- Cleanups and SysMLEdge 0.13.0 alignment (owner t231u, 2026-12-19); added after #7 and #8 merged ---------- */
+  requirement <'INK-R37'> ReleasePull : InkReq {
+    doc /* desk_pull MAY take a release written Name@Letter; the stamp SHALL then carry release: and the commit and PR SHALL name it. When the desk export holds a sharing ticket file (.sysmledge/desk-access.json), desk_pull SHALL write it to disk after the commit, never stage it, and SHALL never print, log, return or commit its text. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-07"); :>> group = "tools";
+  }
+  requirement <'INK-R38'> DeskCallGuard : InkReq {
+    doc /* desk_call SHALL check its allowlist before it connects to a desk. It SHALL retry the desk's temporarily_unavailable up to three times with backoff (0.5 s, 1.5 s, 4 s). */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03"); :>> group = "tools";
   }
 
   /* ---------- Build and release ---------- */
