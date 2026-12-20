@@ -1,4 +1,5 @@
 import { assertDeskName, assertSafeUrl, currentSlug, DEFAULT_ACCOUNT_HOST, hostSlug, listProfiles, loadLegacyLinks, loadProfile, saveLegacyLink, saveProfile, setCurrent, type AccountProfile, type DeskLink } from "./config.js";
+import { DATUMLEAF_FACE_URL } from "./adapters/datumleaf.js";
 import { Refusal } from "./errors.js";
 import type { SecretStore } from "./store.js";
 import { rm } from "node:fs/promises";
@@ -207,12 +208,12 @@ export async function switchAccount(d: AccountDeps, hostIn?: string): Promise<{ 
 export interface ResolvedDesk {
   link: DeskLink;
   bearer: string;
-  kind: "account" | "legacy";
+  kind: "account" | "legacy" | "builtin";
 }
 
 /** The desks the signed-in account may reach plus legacy links; safe to list (no secret). */
-export async function knownDesks(d: AccountDeps): Promise<Array<{ link: DeskLink; kind: "account" | "legacy"; signedIn: boolean; entitled: boolean }>> {
-  const out: Array<{ link: DeskLink; kind: "account" | "legacy"; signedIn: boolean; entitled: boolean }> = [];
+export async function knownDesks(d: AccountDeps): Promise<Array<{ link: DeskLink; kind: "account" | "legacy" | "builtin"; signedIn: boolean; entitled: boolean }>> {
+  const out: Array<{ link: DeskLink; kind: "account" | "legacy" | "builtin"; signedIn: boolean; entitled: boolean }> = [];
   const c = await current(d);
   const slug = await currentSlug(d.dir);
   const profile = slug ? await loadProfile(d.dir, slug) : null;
@@ -220,13 +221,19 @@ export async function knownDesks(d: AccountDeps): Promise<Array<{ link: DeskLink
   for (const l of await loadLegacyLinks(d.dir)) {
     if (!out.some((x) => x.link.desk === l.desk)) out.push({ link: l, kind: "legacy", signedIn: (await d.store.get(`desk:${l.desk}`)) !== null, entitled: true });
   }
+  // INK-R40 builtinLink: Datumleaf is public, so it is reachable by name without a login, unless a desk of that name is already known.
+  if (!out.some((x) => x.link.desk === "datumleaf")) out.push({ link: { desk: "datumleaf", adapter: "datumleaf", faceUrl: DATUMLEAF_FACE_URL }, kind: "builtin", signedIn: true, entitled: true });
   return out;
 }
 
 export async function resolveDesk(d: AccountDeps, name: string, opts: { forceRefresh?: boolean } = {}): Promise<ResolvedDesk> {
   const all = await knownDesks(d);
   const hit = all.find((x) => x.link.desk === name);
-  if (!hit) throw new Refusal(all.length === 0 ? "notLoggedIn" : "noSuchDesk", all.length === 0 ? "not signed in; run: inkmiragian auth login" : `no linked desk "${name}"`);
+  const linked = all.filter((x) => x.kind !== "builtin");
+  if (!hit) throw new Refusal(linked.length === 0 ? "notLoggedIn" : "noSuchDesk", linked.length === 0 ? "not signed in; run: inkmiragian auth login" : `no linked desk "${name}"`);
+  // INK-R40 noCredential: a Datumleaf desk gets no account token, desk key or credential, so none is read.
+  if (hit.link.adapter === "datumleaf") return { link: hit.link, bearer: "", kind: hit.kind };
+  if (hit.kind === "builtin") throw new Refusal("noSuchDesk", `no linked desk "${name}"`);
   if (hit.kind === "legacy") {
     const key = await d.store.get(`desk:${name}`);
     if (!key) throw new Refusal("notLoggedIn", `desk "${name}" has no stored key; run: inkmiragian auth login --with-token --desk ${name}`);

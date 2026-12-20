@@ -1,7 +1,7 @@
 # inkmiragian
 
 The InkMirage local desk: one agent-first MCP server (stdio) and a thin CLI on the customer's machine that link the
-online InkMirage desks (SysMLEdge now; Endleaf and Copperleaf later) to the customer's own repo.
+online InkMirage desks (SysMLEdge now, Datumleaf read-only; Endleaf and Copperleaf later) to the customer's own repo.
 
 Source of truth: `sysml-models/models/*.sysml` (INK-R01 to INK-R36, VER-01 to VER-15). Code and tests cite the ids.
 Not published: `package.json` is `private: true` until exam G passes and the owner asks for a release.
@@ -14,7 +14,15 @@ inkmiragian auth login --with-token --desk sysmledge --face https://<face> [--pr
 inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] | call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...]          # local only, no key, no network; no file = every file the stamp lists
 inkmiragian mcp                              # MCP server over stdio; no listener
+inkmiragian --help | -h | help [command]     # usage on stdout, exit 0; also after any command: inkmiragian desk pull --help
 ```
+
+Datumleaf (INK-R39, R40) is a part beside SysMLEdge: `inkmiragian desk call datumleaf cite '{...}'` works with no login and
+sends no credential. Read-only: only its 9 public read tools (resolve_part, get_specs, compare_parts, search_by_spec, cite,
+list_parameters, get_source, explain_discrepancy, get_history) are relayed; `prepare_write`, `submit_write` and unknown tools
+refuse `notReadOnly` before any connection. `desk status|diff|pull` on it refuse (`emptyExport`: it has no export or stamp) and write
+nothing. Face: https://datumleaf.inkmirage.xyz/mcp (a linked desk named `datumleaf` uses its own face URL; there is no env override).
+Endleaf and Copperleaf stay interface stubs.
 
 MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Six tools: `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes, and only on a new `desk-pull/<rev>` branch plus a PR),

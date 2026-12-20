@@ -44,19 +44,36 @@ const USAGE = `inkmiragian mcp
 inkmiragian auth login [--host H] | auth login --with-token [--host H | --desk N --face URL [--adapter A] [--project P]] (token on stdin)
 inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
 inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
-inkmiragian stamp verify [files...] [--stamp path]`;
+inkmiragian stamp verify [files...] [--stamp path]
+inkmiragian help [command] | inkmiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
+desks: sysmledge (read and sync), datumleaf (public, read only: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs)`;
+
+/** INK-R41: --help, -h or help anywhere a flag may be (not as the value of another flag). */
+function wantsHelp(argv: string[]): boolean {
+  if (argv[0] === "help") return true;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === "--help" || a === "-h") return true;
+    if (a.startsWith("--") && !BOOL_FLAGS.has(a.slice(2))) i++; // skip the flag's value
+  }
+  return false;
+}
 
 export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<number> {
   let secrets: string[] = [];
   const print = (v: unknown): void => io.out(JSON.stringify(v));
   try {
+    if (wantsHelp(argv)) {
+      io.out(USAGE); // INK-R41: stdout, exit 0, before flag parsing and before any dependency is opened
+      return 0;
+    }
     const { pos, flags } = parse(argv);
     const flag = (k: string): string | undefined => {
       const v = flags.get(k);
       return typeof v === "string" ? v : undefined;
     };
     const [a, b] = pos;
-    if (!a || a === "help") {
+    if (!a) {
       io.err(USAGE);
       return 2;
     }
