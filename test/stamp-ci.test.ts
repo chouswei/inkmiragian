@@ -96,7 +96,7 @@ test("INK-R02 INK-R32 INK-R04 the real stdio server lists six tools and opens no
   try {
     assert.deepEqual((await c.listTools()).tools.map((x) => x.name).sort(), [...TOOL_NAMES].sort());
     const r = (await c.callTool({ name: "desks_list", arguments: {} })) as { content: Array<{ text: string }> };
-    assert.equal(r.content[0]!.text, "[]");
+    assert.deepEqual((JSON.parse(r.content[0]!.text) as Array<{ desk: string }>).map((x) => x.desk), ["datumleaf"]); // INK-R40: only the built-in link with no login
     if (process.platform !== "linux" || !transport.pid) return t.skip("listener check needs /proc");
     const inodes = new Set<string>();
     for (const f of ["tcp", "tcp6"]) {

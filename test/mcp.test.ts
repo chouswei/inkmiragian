@@ -46,7 +46,7 @@ test("INK-R02 INK-R12 INK-R17 INK-R28 the server lists exactly six tools, no pro
 test("INK-R05 INK-R17 desks_list shows hostName, projectId, signedIn, entitled and never the key", async () => {
   const { call } = await client();
   const r = await call("desks_list");
-  assert.deepEqual(r.json, [{ desk: "sysmledge", adapter: "sysmledge", hostName: "face.example", projectId: "p1", signedIn: true, entitled: true }]);
+  assert.deepEqual(r.json, [{ desk: "sysmledge", adapter: "sysmledge", hostName: "face.example", projectId: "p1", signedIn: true, entitled: true }, { desk: "datumleaf", adapter: "datumleaf", hostName: "datumleaf.inkmirage.xyz", projectId: null, signedIn: true, entitled: true }]); // INK-R40 builtinLink: Datumleaf is always listed
   assert.ok(!r.text.includes(KEY));
 });
 

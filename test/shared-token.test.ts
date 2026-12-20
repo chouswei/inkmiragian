@@ -17,16 +17,18 @@ test("INK-R14 INK-R15 INK-R29 shared token: one login covers sysmledge, endleaf 
     assert.deepEqual(p.desks.map((x) => x.desk), ["sysmledge", "endleaf", "datumleaf"]);
     const names = ["sysmledge", "endleaf", "datumleaf"];
     const before = new Set<string>();
-    for (const n of names) before.add((await resolveDesk(d, n)).bearer);
+    for (const n of names.filter((n) => n !== "datumleaf")) before.add((await resolveDesk(d, n)).bearer);
     assert.deepEqual([...before], [acct.issued.access], "every desk gets the same account token");
+    assert.equal((await resolveDesk(d, "datumleaf")).bearer, "", "INK-R40 noCredential: Datumleaf gets no account token");
     await refresh(d);
     const after = new Set<string>();
-    for (const n of names) after.add((await resolveDesk(d, n)).bearer);
+    for (const n of names.filter((n) => n !== "datumleaf")) after.add((await resolveDesk(d, n)).bearer);
     assert.deepEqual([...after], [acct.issued.access]);
+    assert.equal((await resolveDesk(d, "datumleaf")).bearer, "");
     assert.equal(acct.state.refreshCount, 1, "one refresh renews the token for all desks");
     await logout(d);
     assert.ok(acct.state.revoked.length >= 1, "logout revokes server side once for all desks");
-    assert.deepEqual(await knownDesks(d), []);
+    assert.deepEqual((await knownDesks(d)).map((x) => x.link.desk), ["datumleaf"], "INK-R40: only the built-in Datumleaf link remains after logout");
   } finally {
     await acct.close();
   }

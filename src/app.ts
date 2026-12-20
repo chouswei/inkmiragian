@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
 import { heldSecrets, knownDesks, resolveDesk, type AccountDeps, type ResolvedDesk } from "./account.js";
 import { connectByAdapter, READ_ONLY_BY_ADAPTER, type Connect } from "./adapters/index.js";
+import { noSync } from "./adapters/datumleaf.js";
 import { configDir } from "./config.js";
 import { assertSafeFile, deskDiff, deskStatus, pull, stampVerify, type ClientFs, type DeskClient, type PullOpts, type Runner } from "./core.js";
 import { Refusal, scrub } from "./errors.js";
@@ -78,6 +79,11 @@ async function withDesk<T>(deps: Deps, name: string, fn: (desk: DeskClient, r: R
   }
 }
 
+/** INK-R40 noSync: refuse before any connection, git step or write. */
+function syncOnly(r: ResolvedDesk): void {
+  if (r.link.adapter === "datumleaf") throw noSync();
+}
+
 /** INK-R05: one row per linked desk, never a token or key. */
 export interface DeskRow {
   desk: string;
@@ -101,9 +107,9 @@ export function operations(deps: Deps) {
         entitled: k.entitled,
       }));
     },
-    deskStatus: (desk: string, file: string) => withDesk(deps, desk, (d) => deskStatus(d, deps.fs, file)),
-    deskDiff: (desk: string, file: string) => withDesk(deps, desk, (d) => deskDiff(d, deps.fs, file)),
-    deskPull: (desk: string, o: PullOpts) => withDesk(deps, desk, (d) => pull(d, deps.fs, deps.run, o)),
+    deskStatus: (desk: string, file: string) => withDesk(deps, desk, (d) => deskStatus(d, deps.fs, file), syncOnly),
+    deskDiff: (desk: string, file: string) => withDesk(deps, desk, (d) => deskDiff(d, deps.fs, file), syncOnly),
+    deskPull: (desk: string, o: PullOpts) => withDesk(deps, desk, (d) => pull(d, deps.fs, deps.run, o), syncOnly),
     async deskCall(desk: string, tool: string, argsJson: string) {
       let args: unknown;
       try {

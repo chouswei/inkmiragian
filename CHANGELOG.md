@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Datumleaf is a product part beside SysMLEdge: `desk call datumleaf <tool>` relays only its 9 public read tools (resolve_part,
+  get_specs, compare_parts, search_by_spec, cite, list_parameters, get_source, explain_discrepancy, get_history) to
+  https://datumleaf.inkmirage.xyz/mcp. No login and no credential is sent; `prepare_write`, `submit_write` and unknown tools
+  refuse `notReadOnly` before any connection; `desk status|diff|pull` on it refuse (`emptyExport`) and write nothing.
+  `desk list` includes it (INK-R39, INK-R40).
+- `--help`, `-h` and `help` print usage on stdout and exit 0, at the top level and after any command or subcommand
+  (`inkmiragian help desk`). No command or an unknown one still prints usage on stderr and exits 2 (INK-R41).
 - `desk pull --all` leaves out `proposals/` files; `desk list` of files does too (INK-R08).
 - `desk pull --title T` and MCP `title`: the PR title; the default is kept (INK-R08).
 - Retry with backoff on the desk's `temporarily_unavailable` (INK-R38).

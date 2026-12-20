@@ -7,7 +7,7 @@ import { DESK_ID_RE, formatStamp, parseStamp, RELEASE_RE, sha256Hex, stampShaFor
  * the adapter id, file layout, the read-only allowlist and a relay call. There is no propose (INK-R12).
  */
 export interface DeskClient {
-  id: "sysmledge" | "endleaf" | "copperleaf";
+  id: "sysmledge" | "endleaf" | "copperleaf" | "datumleaf";
   /** Repo-relative path of the stamp file. */
   stampPath: string;
   /** Repo-relative path of the applied file for a desk file path. */

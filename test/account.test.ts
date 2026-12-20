@@ -147,9 +147,10 @@ test("INK-R30 login --with-token --desk: a legacy key is stored under R16 and re
   assert.ok(!meta.includes("legacykey"));
   assert.equal(await mode(join(dir, "desks", "sysmledge.json")), 0o600);
   const rows = await knownDesks(d);
-  assert.deepEqual(rows.map((x) => [x.link.desk, x.kind, x.signedIn]), [["sysmledge", "legacy", true]]);
+  // INK-R40 builtinLink: the public Datumleaf link is always listed beside the linked desks.
+  assert.deepEqual(rows.map((x) => [x.link.desk, x.kind, x.signedIn]), [["sysmledge", "legacy", true], ["datumleaf", "builtin", true]]);
   await logout(d, "sysmledge");
-  assert.deepEqual(await knownDesks(d), []);
+  assert.deepEqual((await knownDesks(d)).map((x) => [x.link.desk, x.kind]), [["datumleaf", "builtin"]]);
 });
 
 test("INK-R29 resolveDesk: expired token is refreshed once; no refresh token gives tokenExpired; unknown desk gives noSuchDesk", async () => {
