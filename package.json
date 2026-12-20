@@ -2,7 +2,7 @@
   "name": "inkmiragian",
   "version": "0.1.0",
   "description": "InkMirage local desk: agent-first MCP server and CLI linking the online InkMirage desks to the customer's own repo",
-  "private": true,
+  "private": false,
   "type": "module",
   "license": "Apache-2.0",
   "engines": { "node": ">=22" },

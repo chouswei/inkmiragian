@@ -5,7 +5,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
- * Account sign-in (INK-R14 to R17, R29, R30). The account service (inkmirage-account) is an UNBUILT dependency:
+ * Account sign-in (INK-R14 to R17, R29, R30). The account service (inkmirage-account) is live at account.inkmirage.xyz:
  * the endpoint paths below are the contract this client expects (docs/ACCOUNT-API.md) and are exercised against
  * a local stub in tests. The legacy per-desk key path (R30) works without the account service.
  */
