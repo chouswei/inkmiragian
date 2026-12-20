@@ -42,7 +42,7 @@ Tokens live in the OS keychain (Linux Secret Service via `secret-tool`) or a 060
 (`~/.config/inkmiragian/secrets`); macOS and Windows use the file in v1. No tool or CLI output prints a token.
 
 CI: `docs/examples/desk-stamp-check.yml` and the composite Action `stamp-verify/` (needs no secret). The account
-service it signs in to is a separate, unbuilt dependency: `docs/ACCOUNT-API.md`.
+service it signs in to is live at account.inkmirage.xyz: `docs/ACCOUNT-API.md`.
 
 `npm run lint` (tsc) and `npm test` (node:test, fake desk, stub account, loopback fake face, real git with a local bare
 remote). Credit for the ported core: `NOTICE.md`.

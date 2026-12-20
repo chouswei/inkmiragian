@@ -1,6 +1,7 @@
 # Account service contract (INK-R14, R29)
 
-inkmirage-account does not exist yet. This is what the v1 client expects from it, and what the test stub
+inkmirage-account is live at https://account.inkmirage.xyz and serves the device authorization grant for
+`client_id=inkmiragian`. This page is what the v1 client expects from it, and what the test stub
 (`test/helpers.ts`, `stubAccount`) implements. Change this page and the model together if the real service differs.
 All calls are https (plain http only to loopback, INK-R22).
 
