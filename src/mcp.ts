@@ -108,7 +108,7 @@ export function buildServer(ops: Operations): McpServer {
   );
   server.registerTool(
     "desk_call",
-    { description: "Relay one read-only call to a linked desk's own MCP tool (allowlist per desk, checked before any connection). inkmiragian adds the credential; never put repo, git or key details in the arguments.", inputSchema: INPUT_SCHEMAS.desk_call, annotations: RO },
+    { description: "Relay one read-only call to a linked desk's own MCP tool (allowlist per desk, checked before any connection). inkmiragian adds the desk credential, except for Datumleaf, which is public and gets none; never put repo, git or key details in the arguments.", inputSchema: INPUT_SCHEMAS.desk_call, annotations: RO },
     async (a: { desk: string; tool: string; argsJson?: string }) => reply(() => ops.deskCall(a.desk, a.tool, a.argsJson ?? "{}"))(),
   );
   return server;

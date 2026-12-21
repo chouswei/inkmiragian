@@ -3,16 +3,17 @@
 The InkMirage local desk: one agent-first MCP server (stdio) and a thin CLI on the customer's machine that link the
 online InkMirage desks (SysMLEdge now, Datumleaf read-only; Endleaf and Copperleaf later) to the customer's own repo.
 
-Source of truth: `sysml-models/models/*.sysml` (INK-R01 to INK-R36, VER-01 to VER-15). Code and tests cite the ids.
-Not published: `package.json` is `private: true` until exam G passes and the owner asks for a release.
+Model: the live SysMLEdge desk `inkmiragian` is the model source; `sysml-models/models/*.sysml` is its synced copy (stamp `sysml-models/.desk-rev`). Code and tests cite the INK-R and VER ids.
+Published on npm: `npx inkmiragian@latest` (MCP config below).
 
 ## Use
 
 ```
 inkmiragian auth login                       # device sign-in: shows a code and URL, you approve in the browser
 inkmiragian auth login --with-token --desk sysmledge --face https://<face> [--project <id>]   # legacy desk key on stdin
-inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] | call <desk> <tool> [argsJson]
-inkmiragian stamp verify [files...]          # local only, no key, no network; no file = every file the stamp lists
+inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
+inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call <desk> <tool> [argsJson]
+inkmiragian stamp verify [files...] [--stamp path]   # local only, no key, no network; no file = every file the stamp lists
 inkmiragian mcp                              # MCP server over stdio; no listener
 inkmiragian --help | -h | help [command]     # usage on stdout, exit 0; also after any command: inkmiragian desk pull --help
 ```
@@ -46,8 +47,11 @@ before it connects; a desk rev with odd characters is refused; the desk's `tempo
 `desk_pull` uses your own `git` and `gh`. The PR is the human gate; inkmiragian never merges, never pushes the default
 branch and never forces. Nothing about your repo (URL, branch, git credentials) is sent to a desk.
 
-Tokens live in the OS keychain (Linux Secret Service via `secret-tool`) or a 0600 file in a 0700 directory
-(`~/.config/inkmiragian/secrets`); macOS and Windows use the file in v1. No tool or CLI output prints a token.
+Tokens live in the OS keychain: macOS Keychain, Windows Credential Manager, or Linux Secret Service via `secret-tool`. When no
+usable keychain exists (for example a headless Linux box) inkmiragian falls back to a 0600 file in a 0700 directory
+(`~/.config/inkmiragian/secrets`) and prints one stderr notice saying so. `INKMIRAGIAN_KEYCHAIN` overrides: unset or `auto` =
+keychain, else the file; `keychain` = keychain only, refuse `noKeychain` if none; `file` (old name `off`) = always the file, no
+notice. Datumleaf needs no token, so `desk call datumleaf ...` works with no keychain and no login. No tool or CLI output prints a token.
 
 CI: `docs/examples/desk-stamp-check.yml` and the composite Action `stamp-verify/` (needs no secret). The account
 service it signs in to is live at account.inkmirage.xyz: `docs/ACCOUNT-API.md`.

@@ -40,7 +40,7 @@ export async function defaultDeps(cwd = process.cwd(), env: NodeJS.ProcessEnv = 
     },
     account: {
       dir,
-      store: await openStore(dir, env),
+      store: await openStore(dir, env, undefined, undefined, say),
       fetch: async (url, init) => {
         const r = await fetch(url, init);
         return { status: r.status, json: () => r.json() as Promise<unknown> };

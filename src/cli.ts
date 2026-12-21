@@ -46,6 +46,7 @@ inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth
 inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]
 inkmiragian help [command] | inkmiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
+tokens: OS keychain, else a 0600 file; INKMIRAGIAN_KEYCHAIN=auto|keychain|file overrides (default auto)
 desks: sysmledge (read and sync), datumleaf (public, read only: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs)`;
 
 /** INK-R41: --help, -h or help anywhere a flag may be (not as the value of another flag). */

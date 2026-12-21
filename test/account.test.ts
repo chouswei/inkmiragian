@@ -192,14 +192,35 @@ test("INK-R16 keychain backend: the secret goes through stdin, never argv; a mis
   assert.equal(await kc.get("account:h"), null);
   const dir = await tmp();
   assert.equal((await openStore(dir, {}, exec, "linux")).kind, "keychain");
-  // INK-R16: no keychain is a refusal, never a silent file.
+  const noKc: Exec = async () => Promise.reject(new Error("ENOENT"));
+  // INK-R16: no keychain falls back to the 0600 file with exactly one notice; `keychain` still refuses.
+  const said: string[] = [];
+  const fb = await openStore(dir, {}, noKc, "linux", (l) => said.push(l));
+  assert.equal(fb.kind, "file");
+  assert.equal(said.length, 1);
+  assert.match(said[0]!, /0600/);
+  assert.ok(said[0]!.includes(join(dir, "secrets")));
+  assert.match(said[0]!, /INKMIRAGIAN_KEYCHAIN/);
+  await fb.set("account:h", "TOKEN-VALUE-XYZ");
+  assert.ok(!said[0]!.includes("TOKEN-VALUE-XYZ"));
+  assert.equal(await fb.get("account:h"), "TOKEN-VALUE-XYZ");
+  assert.equal((await stat(join(dir, "secrets", "account_h.secret"))).mode & 0o777, 0o600);
+  assert.equal((await stat(join(dir, "secrets"))).mode & 0o777, 0o700);
+  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "auto" }, noKc, "linux", () => {})).kind, "file");
+  assert.equal((await openStore(dir, {}, exec, "freebsd", () => {})).kind, "file");
+  const none: string[] = [];
+  assert.equal((await openStore(dir, {}, exec, "linux", (l) => none.push(l))).kind, "keychain");
+  assert.equal(none.length, 0);
   await assert.rejects(
-    openStore(dir, {}, async () => Promise.reject(new Error("ENOENT")), "linux"),
-    (e: unknown) => e instanceof Refusal && e.code === "noKeychain" && /INKMIRAGIAN_KEYCHAIN=file/.test(e.message),
+    openStore(dir, { INKMIRAGIAN_KEYCHAIN: "keychain" }, noKc, "linux", () => {}),
+    (e: unknown) => e instanceof Refusal && e.code === "noKeychain" && /INKMIRAGIAN_KEYCHAIN/.test(e.message),
   );
-  await assert.rejects(openStore(dir, {}, exec, "freebsd"), (e: unknown) => e instanceof Refusal && e.code === "noKeychain");
-  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "file" }, exec, "linux")).kind, "file");
-  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "off" }, exec, "linux")).kind, "file");
+  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "keychain" }, exec, "linux")).kind, "keychain");
+  const quiet: string[] = [];
+  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "file" }, exec, "linux", (l) => quiet.push(l))).kind, "file");
+  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "off" }, exec, "linux", (l) => quiet.push(l))).kind, "file");
+  assert.equal(quiet.length, 0);
+  await assert.rejects(openStore(dir, { INKMIRAGIAN_KEYCHAIN: "bogus" }, exec, "linux"), (e: unknown) => e instanceof Refusal && e.code === "usage");
 });
 
 test("INK-R16/R17 macOS and Windows keychain stores put the secret on stdin, never argv", async () => {
