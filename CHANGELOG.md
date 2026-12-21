@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
+
+- Model backup: `sysml-models/` pulled from the inkmiragian desk at rev 21393c28 (Datumleaf part INK-R39, INK-R40; help INK-R41; VER-16, VER-17), stamp updated.
+- The MCP handshake version (stdio server, SysMLEdge and Datumleaf adapters) is read from package.json at runtime,
+  so it reports 0.1.1 and cannot drift again; a test checks it against package.json.
 
 - Datumleaf is a product part beside SysMLEdge: `desk call datumleaf <tool>` relays only its 9 public read tools (resolve_part,
   get_specs, compare_parts, search_by_spec, cite, list_parameters, get_source, explain_discrepancy, get_history) to

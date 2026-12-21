@@ -1,6 +1,6 @@
 /*
   inkmiragian -- requirements, draft 2026-12-18 (model first).
-  ID scheme: INK-Rnn (38 requirements). Every v1 scope item has one id.
+  ID scheme: INK-Rnn (41 requirements). Every v1 scope item has one id.
   Code and tests must cite an id (AGENTS.md). Release gate = INK-R35 (exam G).
   Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app);
   2026-12-19 t231u (cleanups, 0.13.0 alignment, sign-in), t238u/t239u (one login, one shared token for all desks).
@@ -169,6 +169,43 @@ package InkmiragianRequirements {
   requirement <'INK-R38'> DeskCallGuard : InkReq {
     doc /* desk_call SHALL check its allowlist before it connects to a desk. It SHALL retry the desk's temporarily_unavailable up to three times with backoff (0.5 s, 1.5 s, 4 s). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03"); :>> group = "tools";
+  }
+
+  /* ---------- Datumleaf part and help (owner 2026-12-21 t331u, t332u, t334u) ---------- */
+  requirement <'INK-R39'> DatumleafPart : InkReq {
+    doc /* inkmiragian SHALL include a Datumleaf adapter as a product part beside the SysMLEdge adapter, reaching the public Datumleaf MCP at https://datumleaf.inkmirage.xyz/mcp. */
+    doc /* Reason: owner 2026-12-21 t334u, Datumleaf is a part in inkmiragian. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-16"); :>> group = "adapters";
+  }
+  requirement <'INK-R40'> DatumleafReadOnly : InkReq {
+    doc /* desk_call to Datumleaf SHALL relay only resolve_part, get_specs, compare_parts, search_by_spec, cite, list_parameters, get_source, explain_discrepancy and get_history, checked before any connection. */
+    doc /* Reason: the hosted Datumleaf also offers prepare_write and submit_write, which write to the dictionary. */
+    requirement noWriteTools : InkReq {
+      doc /* desk_call to Datumleaf SHALL refuse prepare_write, submit_write and any tool outside that list with notReadOnly. */
+    }
+    requirement noCredential : InkReq {
+      doc /* inkmiragian SHALL send no account token, desk key or other credential to Datumleaf. */
+      doc /* Reason: Datumleaf reads are public; contributor writes are signed with the contributor's own key, which inkmiragian never holds. */
+    }
+    requirement noSync : InkReq {
+      doc /* desk_status, desk_diff and desk_pull on Datumleaf SHALL refuse with a code and write nothing. */
+      doc /* Reason: Datumleaf has no export and no stamp in the customer repo. */
+    }
+    requirement builtinLink : InkReq {
+      doc /* Datumleaf SHALL be reachable by the desk name datumleaf without login, unless a linked desk named datumleaf is already known. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-16"); :>> group = "adapters";
+  }
+  requirement <'INK-R41'> HelpFlag : InkReq {
+    doc /* inkmiragian --help, -h and help, at the top level and after any command or subcommand, SHALL print the usage text and exit 0. */
+    doc /* Reason: owner 2026-12-21 t332u, write help; 0.1.0 answered --help with "--help needs a value" and exit 2. */
+    requirement helpStdout : InkReq {
+      doc /* Help text SHALL go to stdout. */
+    }
+    requirement usageUnchanged : InkReq {
+      doc /* A missing or unknown command without a help flag SHALL keep exit 2 (INK-R26). */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-17"); :>> group = "cli";
   }
 
   /* ---------- Build and release ---------- */

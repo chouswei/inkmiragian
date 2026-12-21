@@ -20,6 +20,11 @@ package InkmiragianDeploy {
     attribute desk : DeskId;
     attribute acceptsAccountToken : Boolean = false;  /* open, desk side */
   }
+  part def PartsDictionary :> Node {
+    doc /* Datumleaf at datumleaf.inkmirage.xyz. Public reads, no credential (INK-R39, R40). */
+    attribute acceptsAccountToken : Boolean = false;
+  }
+  part def ToDictionary :> Link { doc /* read-only MCP calls, no credential, no repo data */ }
   part def GitHostNode :> Node {
     doc /* Customer's own git remote. inkmiragian never holds its credentials (INK-R20). */
   }
@@ -44,6 +49,8 @@ package InkmiragianDeploy {
     part sysmledgeDesk : OnlineDesk { :>> name = "SysMLEdge desk"; :>> desk = DeskId::sysmledge; }
     part endleafDesk : OnlineDesk { :>> name = "Endleaf (stub)"; :>> desk = DeskId::endleaf; }
     part copperleafDesk : OnlineDesk { :>> name = "Copperleaf (define-only)"; :>> desk = DeskId::copperleaf; }
+    part datumleaf : PartsDictionary { :>> name = "Datumleaf parts dictionary"; }
+    part dictionaryLink : ToDictionary;
     part gitHost : GitHostNode { :>> name = "git remote"; }
     part ci : CiRunner { :>> name = "CI"; }
     part agentLink : LoopbackStdio;

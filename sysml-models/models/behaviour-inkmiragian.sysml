@@ -45,7 +45,7 @@ package InkmiragianBehaviour {
   }
 
   action def DeskCallRelayFlow {
-    doc /* INK-R11, R12, R17, R21, R22. The agent supplies tool and args; the server supplies the credential. */
+    doc /* INK-R11, R12, R17, R21, R22, R38, R40. The agent supplies tool and args; the server supplies the credential. For datumleaf, attachCredential is skipped and the allowlist is the 9 public read tools. */
     action resolveDesk;          /* refuse noSuchDesk, adapterStub */
     action checkAllowlist;       /* refuse notReadOnly */
     action attachCredential;     /* internal, never in the reply */

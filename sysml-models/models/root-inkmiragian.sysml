@@ -19,6 +19,11 @@ package InkmiragianSystem {
   part def SysmledgeAdapter :> Component { doc /* Real (INK-R23). */ attribute stub : Boolean = false; }
   part def EndleafAdapter :> Component { doc /* Interface stub (INK-R24). */ attribute stub : Boolean = true; }
   part def CopperleafAdapter :> Component { doc /* Interface stub, define-only desk (INK-R24). */ attribute stub : Boolean = true; }
+  part def DatumleafAdapter :> Component {
+    doc /* Real, read-only (INK-R39, R40). Relays the 9 public read tools of https://datumleaf.inkmirage.xyz/mcp through desk_call; refuses prepare_write, submit_write and unknown tools notReadOnly; sends no credential. status, diff and pull refuse: Datumleaf has no export and no stamp. */
+    attribute stub : Boolean = false;
+    attribute readOnlyTools : String[9] = ("resolve_part", "get_specs", "compare_parts", "search_by_spec", "cite", "list_parameters", "get_source", "explain_discrepancy", "get_history");
+  }
   part def KeyStore :> Component { doc /* Token store: OS keychain; 0600 file only with INKMIRAGIAN_KEYCHAIN=file, else refuse noKeychain. Never read by a tool (INK-R16, R17). Name kept from the brief; holds account tokens. */ }
   part def GitBridge :> Component { doc /* Wraps customer's git and gh. */ }
   part def StampModule :> Component { doc /* Read, write, verify .desk-rev. */ }
@@ -28,11 +33,12 @@ package InkmiragianSystem {
   part inkmiragian {
     part core : Core { :>> satisfies = ("INK-R01","INK-R33"); }
     part mcpServer : McpServer { :>> satisfies = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R11","INK-R12","INK-R17","INK-R28","INK-R38"); }
-    part cli : Cli { :>> satisfies = ("INK-R04","INK-R15","INK-R26"); }
+    part cli : Cli { :>> satisfies = ("INK-R04","INK-R15","INK-R26","INK-R41"); }
     part adapterInterface : AdapterInterface { :>> satisfies = ("INK-R23","INK-R24"); }
     part sysmledge : SysmledgeAdapter { :>> satisfies = ("INK-R23"); }
     part endleaf : EndleafAdapter { :>> satisfies = ("INK-R24"); }
     part copperleaf : CopperleafAdapter { :>> satisfies = ("INK-R24"); }
+    part datumleaf : DatumleafAdapter { :>> satisfies = ("INK-R39", "INK-R40"); }
     part keyStore : KeyStore { :>> satisfies = ("INK-R16","INK-R17","INK-R30"); }
     part gitBridge : GitBridge { :>> satisfies = ("INK-R08","INK-R09","INK-R13","INK-R20","INK-R21","INK-R37"); }
     part stamp : StampModule { :>> satisfies = ("INK-R10","INK-R18","INK-R19","INK-R37"); }

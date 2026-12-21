@@ -5,6 +5,7 @@ import type { DeskClient } from "../core.js";
 import { Refusal } from "../errors.js";
 import { unzipStore } from "../zip.js";
 import type { ResolvedDesk } from "../account.js";
+import { VERSION } from "../version.js";
 
 /** INK-R23: the desk reads desk_call may relay. Everything else, including every writing tool, is refused. */
 export const SYSMLEDGE_READ_ONLY = ["rev_status", "ask", "gql", "pin_map", "guide"] as const;
@@ -65,7 +66,7 @@ export async function connectSysmledge(r: ResolvedDesk, o: { sleep?: Sleep } = {
   const base = assertSafeUrl(r.link.faceUrl).toString();
   const url = new URL(base.replace(/\/+$/, "") + (base.includes("/mcp") ? "" : "/mcp"));
   const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${r.bearer}` } } });
-  const client = new Client({ name: "inkmiragian", version: "0.1.0" });
+  const client = new Client({ name: "inkmiragian", version: VERSION });
   try {
     await client.connect(transport);
   } catch (e) {
