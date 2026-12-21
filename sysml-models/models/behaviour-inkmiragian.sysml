@@ -12,7 +12,7 @@ package InkmiragianBehaviour {
     action showUserCodeAndUrl;     /* CLI prints code and URL; the token never printed */
     action humanApprovesInBrowser; /* human gate: account.inkmirage.xyz */
     action pollTokenEndpoint;      /* slow_down and expired_token handled per RFC 8628 */
-    action storeToken;             /* one token per account in the OS keychain; else refuse noKeychain unless INKMIRAGIAN_KEYCHAIN=file (0600 file) */
+    action storeToken;             /* one token per account in the OS keychain; else a 0600 file with one stderr notice; INKMIRAGIAN_KEYCHAIN=keychain refuses noKeychain, =file uses the file with no notice */
     action listEntitledDesks;      /* introspection / entitlement */
     first requestDeviceCode then showUserCodeAndUrl;
     first showUserCodeAndUrl then humanApprovesInBrowser;

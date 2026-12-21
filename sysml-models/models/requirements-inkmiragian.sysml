@@ -81,7 +81,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02"); :>> group = "auth";
   }
   requirement <'INK-R16'> TokenStorage : InkReq {
-    doc /* The client SHALL keep every account token, refresh token and legacy desk key in the operating system keychain (macOS Keychain, Windows Credential Manager, libsecret) and SHALL never write one to disk or to a log. When no keychain exists it SHALL refuse with RefusalCode noKeychain, unless the owner sets INKMIRAGIAN_KEYCHAIN=file, which selects a 0600 file in a 0700 directory. */
+    doc /* The client SHALL keep every account token, refresh token and legacy desk key in the operating system keychain (macOS Keychain, Windows Credential Manager, libsecret) and SHALL never write one to a log. When no usable keychain exists it SHALL fall back to a 0600 file in a 0700 directory and print one stderr notice saying where tokens are stored and how to force a mode. INKMIRAGIAN_KEYCHAIN overrides this: unset or auto means the keychain, else the file; keychain means the keychain only and refuses with RefusalCode noKeychain when none is usable; file (old name off) means always the file, with no notice. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02", "VER-10"); :>> group = "auth";
   }
   requirement <'INK-R17'> NoSecretInToolIO : InkReq {
