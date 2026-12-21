@@ -46,5 +46,9 @@ package InkmiragianVerification {
       :>> steps = "Grep all MCP replies, CLI output and logs for the throwaway token and key: zero hits; no tool schema has a token field."; }
     part ver15 : VerificationCase { :>> id = "VER-15"; :>> exam = true; :>> covers = ("INK-R24","INK-R27","INK-R31");
       :>> steps = "Rejected token and empty export refuse with codes and write nothing; Endleaf and Copperleaf adapters refuse adapterStub."; }
+    part ver16 : VerificationCase { :>> id = "VER-16"; :>> exam = false; :>> covers = ("INK-R39","INK-R40");
+      :>> steps = "Against a loopback Datumleaf stub: desk call datumleaf with each of the 9 read tools passes with no Authorization header; prepare_write, submit_write and an unknown tool refuse notReadOnly before connecting; desk status, diff and pull on datumleaf refuse and write nothing. Not yet in exam G."; }
+    part ver17 : VerificationCase { :>> id = "VER-17"; :>> exam = false; :>> covers = ("INK-R41");
+      :>> steps = "Run --help, -h and help at the top level and after mcp, auth, each auth subcommand, desk, each desk subcommand, stamp and stamp verify: usage on stdout, exit 0. No command still exits 2. Not yet in exam G."; }
   }
 }

@@ -7,7 +7,7 @@
 package InkmiragianInterfaces {
   private import ScalarValues::*;
 
-  enum def DeskId { enum sysmledge; enum endleaf; enum copperleaf; }
+  enum def DeskId { enum sysmledge; enum endleaf; enum copperleaf; enum datumleaf; }  /* datumleaf: read-only parts dictionary, no export, no stamp (INK-R40) */
   enum def SyncState { enum inSync; enum drifted; enum noFile; enum localEdit; }
   enum def VerificationMethod { enum test; enum inspection; enum analysisMethod; enum demonstration; }
   enum def RefusalCode {
@@ -76,7 +76,7 @@ package InkmiragianInterfaces {
   }
   action def StampVerify { doc /* read-only, local only, no network, no token */ in file : String[0..1]; in files : String[0..*]; in stampPath : String[0..1]; out ok : Boolean; out rev : String; }
   action def DeskCall {
-    doc /* relay to an online desk, adds the stored token; allowlisted read-only calls only (INK-R11). */
+    doc /* relay to an online desk, adds the stored token; allowlisted read-only calls only (INK-R11). For datumleaf it sends no credential and relays only the 9 public read tools (INK-R40). */
     in desk : DeskId; in tool : String; in argsJson : String; out resultJson : String;
   }
 
@@ -102,9 +102,10 @@ package InkmiragianInterfaces {
       inkmiragian auth login [--host H] | logout | status | switch | refresh | login --with-token (stdin)
       inkmiragian desk list | status | diff | pull [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call
       inkmiragian stamp verify [files...] [--stamp path]
+      inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
       Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
     */
-    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify");
+    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "--help", "-h", "help");
     attribute exitOk : Integer = 0;
     attribute exitDriftedOrRefused : Integer = 1;
     attribute exitUsage : Integer = 2;

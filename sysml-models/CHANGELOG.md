@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 Datumleaf part and help (desk rev 21393c28, owner cards t337s1505 and t338u)
+
+- Backup export of the inkmiragian desk at rev 21393c28 into `models/` (six files), stamp `sysml-models/.desk-rev` updated.
+- root: new part def `DatumleafAdapter` and part `inkmiragian.datumleaf`.
+- interfaces: `DeskId` gains `datumleaf`; `CliSurface` lists `--help`, `-h`, `help`.
+- requirements: INK-R39 DatumleafPart, INK-R40 DatumleafReadOnly (with noWriteTools, noCredential, noSync, builtinLink), INK-R41 HelpFlag (with helpStdout, usageUnchanged).
+- verification: VER-16 (Datumleaf) and VER-17 (help).
+- deploy: Datumleaf and the parts dictionary link.
+
 ## 2026-12-18 First model (model first, no product code)
 
 - Added six model files under `models/`: interfaces, requirements (INK-R01 to INK-R36), behaviour, deploy, verification (VER-01 to VER-15, exam G), root.
