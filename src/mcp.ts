@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Operations } from "./app.js";
 import { errorBody, scrub } from "./errors.js";
 import { RELEASE_RE } from "./stamp.js";
+import { VERSION } from "./version.js";
 
 /**
  * INK-R02, R05 to R11, R17, R28, R38. The stdio MCP server: exactly six tools and no listener. No tool takes or
@@ -54,7 +55,7 @@ export const INPUT_SCHEMAS = {
 } as const;
 
 export function buildServer(ops: Operations): McpServer {
-  const server = new McpServer({ name: "inkmiragian", version: "0.1.0" });
+  const server = new McpServer({ name: "inkmiragian", version: VERSION });
   const reply = (run: () => Promise<unknown>) => async () => {
     let secrets: string[] = [];
     try {

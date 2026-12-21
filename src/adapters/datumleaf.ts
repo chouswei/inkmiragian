@@ -5,6 +5,7 @@ import { assertSafeUrl } from "../config.js";
 import type { DeskClient } from "../core.js";
 import { Refusal } from "../errors.js";
 import { callJson, type Sleep } from "./sysmledge.js";
+import { VERSION } from "../version.js";
 
 /** INK-R39: where the public Datumleaf face lives. */
 export const DATUMLEAF_FACE_URL = "https://datumleaf.inkmirage.xyz/mcp";
@@ -23,7 +24,7 @@ export function noSync(): Refusal {
  */
 export async function connectDatumleaf(r: ResolvedDesk, o: { sleep?: Sleep } = {}): Promise<DeskClient & { close(): Promise<void> }> {
   const url = new URL(assertSafeUrl(r.link.faceUrl).toString());
-  const client = new Client({ name: "inkmiragian", version: "0.1.0" });
+  const client = new Client({ name: "inkmiragian", version: VERSION });
   await client.connect(new StreamableHTTPClientTransport(url));
   return {
     id: "datumleaf",
