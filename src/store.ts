@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { Refusal } from "./errors.js";
 
 /**
- * INK-R16. Secrets (account tokens, legacy desk keys) live in the OS keychain; a 0600 file inside a
- * 0700 directory is an explicit opt-in (INKMIRAGIAN_KEYCHAIN=file). Only the CLI writes them (INK-R17); no MCP tool reads or returns a secret.
+ * INK-R16. Secrets (account tokens, legacy desk keys) live in the OS keychain; with none usable they fall back to a 0600 file inside a
+ * 0700 directory (INKMIRAGIAN_KEYCHAIN: auto, keychain or file). Only the CLI writes them (INK-R17); no MCP tool reads or returns a secret.
  */
 export interface SecretStore {
   kind: "keychain" | "file";
@@ -156,18 +156,24 @@ export class WindowsCredStore implements SecretStore {
 }
 
 /**
- * INK-R16. Picks the OS keychain for the platform (macOS Keychain, Windows Credential Manager, libsecret) after a
- * real round trip. With none usable it REFUSES (noKeychain): a token is never written to disk unless the user opts
- * in with INKMIRAGIAN_KEYCHAIN=file (0600 file in a 0700 directory, for headless machines). `off` is the old name.
+ * INK-R16. Picks the secret store. INKMIRAGIAN_KEYCHAIN: unset or `auto` = the OS keychain (macOS Keychain, Windows
+ * Credential Manager, libsecret) after a real round trip, else the 0600 token file in a 0700 directory with ONE stderr
+ * notice; `file` (or the old name `off`) = that file without a keychain probe or notice; `keychain` = keychain only,
+ * refusing noKeychain when none is usable. Token values are never logged.
  */
 export async function openStore(
   dir: string,
   env: NodeJS.ProcessEnv = process.env,
   exec: Exec = execStdin,
   platform: NodeJS.Platform = process.platform,
+  say: (line: string) => void = (l) => process.stderr.write(l + "\n"),
 ): Promise<SecretStore> {
   const mode = env.INKMIRAGIAN_KEYCHAIN;
-  if (mode === "file" || mode === "off") return new FileSecretStore(join(dir, "secrets"));
+  const fileDir = join(dir, "secrets");
+  if (mode === "file" || mode === "off") return new FileSecretStore(fileDir);
+  if (mode !== undefined && mode !== "" && mode !== "auto" && mode !== "keychain") {
+    throw new Refusal("usage", "INKMIRAGIAN_KEYCHAIN must be auto, keychain or file.");
+  }
   const kc: SecretStore | null =
     platform === "linux" ? new SecretToolStore(exec) : platform === "darwin" ? new MacKeychainStore(exec) : platform === "win32" ? new WindowsCredStore(exec) : null;
   if (kc) {
@@ -180,13 +186,20 @@ export async function openStore(
       /* the keychain program is missing */
     }
   }
-  const how =
-    platform === "linux"
-      ? "install libsecret (secret-tool) and unlock a Secret Service such as GNOME Keyring or KWallet"
-      : platform === "darwin"
-        ? "unlock the login keychain"
-        : platform === "win32"
-          ? "make PowerShell available"
-          : "use macOS, Windows or Linux with libsecret";
-  throw new Refusal("noKeychain", "no OS keychain is available, so no token is stored; " + how + ". On a headless machine set INKMIRAGIAN_KEYCHAIN=file to keep tokens in a 0600 file.");
+  if (mode === "keychain") {
+    const how =
+      platform === "linux"
+        ? "install libsecret (secret-tool) and unlock a Secret Service such as GNOME Keyring or KWallet"
+        : platform === "darwin"
+          ? "unlock the login keychain"
+          : platform === "win32"
+            ? "make PowerShell available"
+            : "use macOS, Windows or Linux with libsecret";
+    throw new Refusal("noKeychain", "no OS keychain is available and INKMIRAGIAN_KEYCHAIN is set to keychain, which forbids the token file; " + how + ", or set it to file.");
+  }
+  say(
+    "inkmiragian: no usable OS keychain; tokens are stored in 0600 files under " + fileDir +
+      ". Set INKMIRAGIAN_KEYCHAIN to keychain to require the keychain, or to file to use files without this notice.",
+  );
+  return new FileSecretStore(fileDir);
 }

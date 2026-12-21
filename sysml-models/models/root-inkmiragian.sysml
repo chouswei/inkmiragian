@@ -24,7 +24,7 @@ package InkmiragianSystem {
     attribute stub : Boolean = false;
     attribute readOnlyTools : String[9] = ("resolve_part", "get_specs", "compare_parts", "search_by_spec", "cite", "list_parameters", "get_source", "explain_discrepancy", "get_history");
   }
-  part def KeyStore :> Component { doc /* Token store: OS keychain; 0600 file only with INKMIRAGIAN_KEYCHAIN=file, else refuse noKeychain. Never read by a tool (INK-R16, R17). Name kept from the brief; holds account tokens. */ }
+  part def KeyStore :> Component { doc /* Token store: OS keychain; with none usable, a 0600 file with one stderr notice; INKMIRAGIAN_KEYCHAIN=keychain refuses noKeychain, =file uses the file with no notice. Never read by a tool (INK-R16, R17). Name kept from the brief; holds account tokens. */ }
   part def GitBridge :> Component { doc /* Wraps customer's git and gh. */ }
   part def StampModule :> Component { doc /* Read, write, verify .desk-rev. */ }
   part def AuthClient :> Component { doc /* Device flow client for inkmirage-account (open dependency). */ port account : AccountDeviceAuthPort; port desk : DeskTokenPort; }

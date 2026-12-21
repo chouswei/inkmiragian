@@ -15,7 +15,7 @@ package InkmiragianInterfaces {
     enum notLoggedIn; enum tokenExpired; enum entitlementDenied; enum dirtyTree;
     enum localEditPresent; enum emptyExport; enum insecureUrl; enum noSuchDesk;
     enum notReadOnly; enum usage; enum adapterStub; enum gitFailed; enum stampMismatch;
-    enum noKeychain;  /* no OS keychain is available; install libsecret or set INKMIRAGIAN_KEYCHAIN=file (INK-R16) */
+    enum noKeychain;  /* no usable OS keychain is available and INKMIRAGIAN_KEYCHAIN=keychain forbids the file; install libsecret or use auto or file (INK-R16) */
   }
 
   attribute def StampFile {

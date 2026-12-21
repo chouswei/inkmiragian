@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2
+
+- With no usable OS keychain (for example headless Linux) tokens now fall back to a 0600 file in a 0700 directory
+  automatically, with one stderr notice; before, inkmiragian refused `noKeychain`. `INKMIRAGIAN_KEYCHAIN` stays as the override:
+  `auto` (default), `keychain` (refuse if none) and `file` (old name `off`). `desk call datumleaf ...` needs no keychain.
+- README and guide fixes: published on npm, token storage, the full command list, the live desk as model source, the
+  `desk_call` description (no credential for Datumleaf).
+- Model change (INK-R16 and the KeyStore, storeToken, VER and noKeychain texts) is staged on the desk, pending the owner's Save;
+  `sysml-models/` must be pulled after that Save.
+
 ## 0.1.1
 
 - Model backup: `sysml-models/` pulled from the inkmiragian desk at rev 21393c28 (Datumleaf part INK-R39, INK-R40; help INK-R41; VER-16, VER-17), stamp updated.

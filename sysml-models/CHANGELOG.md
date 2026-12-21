@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-21 Token storage fallback (desk rev 737dd701, owner card t347s1564)
+
+- Backup export of the inkmiragian desk at rev 737dd701 into `models/` (five files changed), stamp `sysml-models/.desk-rev` updated.
+- requirements: INK-R16 now falls back to a 0600 file with one stderr notice when no usable keychain exists; `INKMIRAGIAN_KEYCHAIN` = auto | keychain | file.
+- behaviour: `storeToken` comment matches. interfaces: `noKeychain` comment matches (only with `INKMIRAGIAN_KEYCHAIN=keychain`).
+- root: `KeyStore` doc matches. verification: VER-10 steps match.
+
 ## 2026-12-21 Datumleaf part and help (desk rev 21393c28, owner cards t337s1505 and t338u)
 
 - Backup export of the inkmiragian desk at rev 21393c28 into `models/` (six files), stamp `sysml-models/.desk-rev` updated.

@@ -1,6 +1,6 @@
 # AGENTS.md — inkmiragian
 
-Model first. `sysml-models/models/*.sysml` is the source of truth.
+Model first. The live SysMLEdge desk `inkmiragian` is the model source; `sysml-models/models/*.sysml` is its synced copy.
 
 - Code must trace to an `INK-Rnn` requirement (`requirements-inkmiragian.sysml`). Cite the id in the code, tests and PR text.
 - A behaviour change starts as a model change in its own PR; code follows.

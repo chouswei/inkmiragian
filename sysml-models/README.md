@@ -1,8 +1,8 @@
 # inkmiragian SysML v2 model
 
-Source of truth for `chouswei/inkmiragian` (draft 2026-12-18, model first, no code yet).
+Synced copy of the live SysMLEdge desk `inkmiragian` (the model source) for `chouswei/inkmiragian`; the stamp `.desk-rev` names the desk rev. Do not hand-edit; change the desk and pull.
 
-inkmiragian is a local desk on the customer's machine that links the online InkMirage desks (SysMLEdge real; Endleaf and Copperleaf as interface stubs). Agents are the main users: stdio MCP server first, thin CLI over the same core, GUI later and display-only.
+inkmiragian is a local desk on the customer's machine that links the online InkMirage desks (SysMLEdge real; Datumleaf as a read-only part, no credential sent; Endleaf and Copperleaf as interface stubs). Agents are the main users: stdio MCP server first, thin CLI over the same core, GUI later and display-only.
 
 ## Files (`models/`, load order)
 

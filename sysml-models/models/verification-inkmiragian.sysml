@@ -35,7 +35,7 @@ package InkmiragianVerification {
     part ver09 : VerificationCase { :>> id = "VER-09"; :>> exam = true; :>> covers = ("INK-R11","INK-R12","INK-R23");
       :>> steps = "desk_call: allowlisted read passes; a mutating or unknown call is refused notReadOnly; no propose tool listed."; }
     part ver10 : VerificationCase { :>> id = "VER-10"; :>> exam = true; :>> covers = ("INK-R16","INK-R22","INK-R30");
-      :>> steps = "Secrets in the OS keychain; no keychain refuses noKeychain, and only INKMIRAGIAN_KEYCHAIN=file gives a token file mode 0600 in dir 0700; plain http to a non-loopback host refused; legacy key via --with-token works."; }
+      :>> steps = "Secrets in the OS keychain; no usable keychain falls back to a token file mode 0600 in dir 0700 with one stderr notice; INKMIRAGIAN_KEYCHAIN=keychain refuses noKeychain, and =file uses the file with no notice; plain http to a non-loopback host refused; legacy key via --with-token works."; }
     part ver11 : VerificationCase { :>> id = "VER-11"; :>> exam = false; :>> covers = ("INK-R10","INK-R18","INK-R19");
       :>> steps = "CI-style run of stamp verify with network blocked and no token: ok on match, exit 1 on drift."; }
     part ver12 : VerificationCase { :>> id = "VER-12"; :>> exam = true; :>> covers = ("INK-R32");
