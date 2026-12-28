@@ -1,8 +1,11 @@
+import { spawn } from "node:child_process";
 import { loginWithAccountToken, loginWithDeskKey, login, logout, refresh, status as authStatus, switchAccount } from "./account.js";
 import { defaultDeps, operations, type Deps } from "./app.js";
 import { DEFAULT_ACCOUNT_HOST } from "./config.js";
 import { errorBody, Refusal } from "./errors.js";
 import { serveStdio } from "./mcp.js";
+import { connectAtelier } from "./adapters/atelier.js";
+import { buildAtelierGraphSnapshot, startAtelierViewServer } from "./atelier-view.js";
 
 /**
  * INK-R04, R26. The CLI is a thin layer over the same operations as the MCP tools. Results are compact JSON on
@@ -13,6 +16,10 @@ export interface Io {
   err(line: string): void;
   /** All of stdin (a token for --with-token). Never taken from argv. */
   stdin(): Promise<string>;
+  /** atelier view: resolves when the user stops it (default: SIGINT or SIGTERM). Tests supply their own. */
+  waitForStop?(): Promise<void>;
+  /** atelier view: opens the page in a browser (default: the platform opener). Tests supply their own. */
+  openUrl?(url: string): void;
 }
 
 interface Parsed {
@@ -20,7 +27,7 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all"]);
+const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open"]);
 
 function parse(argv: string[]): Parsed {
   const pos: string[] = [];
@@ -45,9 +52,10 @@ inkmiragian auth login [--host H] | auth login --with-token [--host H | --desk N
 inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
 inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]
+inkmiragian atelier view [--session S] [--port N] [--no-open]   (local 127.0.0.1-only, read-only graph page of one Atelier session; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp)
 inkmiragian help [command] | inkmiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
 tokens: OS keychain, else a 0600 file; INKMIRAGIAN_KEYCHAIN=auto|keychain|file overrides (default auto)
-desks: sysmledge (read and sync), datumleaf (public, read only: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs)`;
+desks: sysmledge (read and sync), datumleaf (public, read only, 13 read tools incl. neighbors, traverse, path, guide: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs)`;
 
 /** INK-R41: --help, -h or help anywhere a flag may be (not as the value of another flag). */
 function wantsHelp(argv: string[]): boolean {
@@ -58,6 +66,23 @@ function wantsHelp(argv: string[]): boolean {
     if (a.startsWith("--") && !BOOL_FLAGS.has(a.slice(2))) i++; // skip the flag's value
   }
   return false;
+}
+
+function waitForSignal(): Promise<void> {
+  return new Promise((r) => {
+    process.once("SIGINT", () => r());
+    process.once("SIGTERM", () => r());
+  });
+}
+
+/** INK-R43: best effort, the URL is loopback and carries no credential. */
+function openUrl(url: string): void {
+  const [cmd, args]: [string, string[]] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+  try {
+    spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+  } catch {
+    /* no opener: the URL was printed */
+  }
 }
 
 export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<number> {
@@ -178,6 +203,36 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
         print(await ops.deskCall(desk, third!, fourth ?? "{}"));
         return 0;
       }
+    }
+    if (a === "atelier" && b === "view") {
+      const sessionName = flag("session") ?? deps.env.INKMIRAGIAN_ATELIER_SESSION;
+      if (!sessionName) throw new Refusal("usage", "atelier view needs --session <name> (or INKMIRAGIAN_ATELIER_SESSION)");
+      const port = flag("port") === undefined ? 0 : Number(flag("port"));
+      if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Refusal("usage", "--port must be 0 to 65535");
+      // INK-R46: the key comes from the KeyStore only; it is never an argument.
+      const atelier = await connectAtelier(deps.account.store);
+      const key = await deps.account.store.get("desk:atelier");
+      secrets = [...secrets, ...(key ? [key] : [])];
+      const viewDeps = {
+        atelier,
+        async deskRev(projectId: string) {
+          const row = (await ops.desksList()).find((d) => d.adapter === "sysmledge" && d.projectId === projectId);
+          if (!row) return null;
+          const r = (await ops.deskCall(row.desk, "rev_status", "{}")) as Record<string, unknown>;
+          return typeof r["rev.sha"] === "string" ? r["rev.sha"] : null;
+        },
+        datumleaf: (tool: string, args: Record<string, unknown>) => ops.deskCall("datumleaf", tool, JSON.stringify(args)) as Promise<Record<string, unknown>>,
+      };
+      const server = await startAtelierViewServer({ sessionName, bindHost: "127.0.0.1", bindPort: port, openBrowser: flags.get("no-open") !== true }, () => buildAtelierGraphSnapshot(viewDeps, sessionName, secrets), secrets);
+      try {
+        print({ ok: true, url: server.url, port: server.port, session: sessionName, readOnly: true });
+        if (flags.get("no-open") !== true) (io.openUrl ?? openUrl)(server.url);
+        await (io.waitForStop ?? waitForSignal)();
+      } finally {
+        await server.close();
+        await atelier.close();
+      }
+      return 0;
     }
     throw new Refusal("usage", USAGE);
   } catch (e) {

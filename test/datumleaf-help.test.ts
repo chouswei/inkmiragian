@@ -14,7 +14,7 @@ import { accountDeps, depsFor, memFs, recorder, tmp } from "./helpers.js";
 const WRITE_TOOLS = ["prepare_write", "submit_write"];
 const KEY = "se_live_neverSentToDatumleaf0000";
 
-/** A Datumleaf face on 127.0.0.1: the 9 read tools and the 2 write tools, no auth. Logs every request it sees. */
+/** A Datumleaf face on 127.0.0.1: the 13 read tools and the 2 write tools, no auth. Logs every request it sees. */
 async function fakeDatumleaf() {
   const log: Array<{ auth: string | undefined; body: string }> = [];
   const called: string[] = [];
@@ -23,6 +23,11 @@ async function fakeDatumleaf() {
     for (const name of [...DATUMLEAF_READ_ONLY, ...WRITE_TOOLS]) {
       s.registerTool(name, { inputSchema: { q: z.string().optional() } }, async (a: { q?: string }) => {
         called.push(name);
+        // INK-R42 fixtures: argument errors as Datumleaf sends them.
+        if (a.q === "plain-error") return { isError: true, content: [{ type: "text" as const, text: `Invalid arguments for ${name}: spec_id is required (got part). token se_live_leakedSecretValue123456` }] };
+        if (a.q === "json-error") return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ code: "invalid_arguments", message: "missing required argument spec_id" }) }] };
+        if (a.q === "json-other") return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ code: "internal", message: "boom" }) }] };
+        if (a.q === "ok-notjson") return { content: [{ type: "text" as const, text: "not json at all" }] };
         return { content: [{ type: "text" as const, text: JSON.stringify({ tool: name, q: a.q ?? null }) }] };
       });
     }
@@ -55,17 +60,18 @@ async function rig() {
   return { face, deps, ops: operations(deps), files: m.files, rec };
 }
 
-test("INK-R39 INK-R40 each of the 9 read tools is relayed to Datumleaf, with no Authorization header and no credential", async () => {
+test("INK-R39 INK-R40 each of the 13 read tools is relayed to Datumleaf, with no Authorization header and no credential", async () => {
   const { face, ops } = await rig();
   try {
     assert.ok(ADAPTERS.includes("datumleaf"));
     assert.deepEqual([...READ_ONLY_BY_ADAPTER.datumleaf!], [...DATUMLEAF_READ_ONLY]);
-    assert.equal(DATUMLEAF_READ_ONLY.length, 9);
+    assert.equal(DATUMLEAF_READ_ONLY.length, 13);
     for (const tool of DATUMLEAF_READ_ONLY) {
       const r = (await ops.deskCall("datumleaf", tool, JSON.stringify({ q: "x" }))) as { tool: string; q: string };
       assert.equal(r.tool, tool);
       assert.equal(r.q, "x");
     }
+    for (const t of ["neighbors", "traverse", "path", "guide"]) assert.ok((DATUMLEAF_READ_ONLY as readonly string[]).includes(t), t);
     assert.deepEqual(face.called, [...DATUMLEAF_READ_ONLY]);
     assert.ok(face.log.length > 0);
     for (const l of face.log) {
@@ -87,6 +93,39 @@ test("INK-R40 prepare_write, submit_write and an unknown tool refuse notReadOnly
   } finally {
     await face.close();
   }
+});
+
+test("INK-R42 VER-18 a plain-text MCP isError argument error surfaces as invalidArguments, credentials redacted", async () => {
+  const { face, ops } = await rig();
+  try {
+    await assert.rejects(ops.deskCall("datumleaf", "get_history", JSON.stringify({ q: "plain-error" })), (e: { code?: string; message: string }) => {
+      assert.equal(e.code, "invalidArguments");
+      assert.match(e.message, /spec_id is required/);
+      assert.ok(!e.message.includes("leakedSecretValue"), "credential-shaped text redacted");
+      assert.ok(!/unreadable reply/.test(e.message));
+      return true;
+    });
+  } finally {
+    await face.close();
+  }
+});
+
+test("INK-R42 VER-18 a JSON argument error surfaces as invalidArguments; other JSON errors and non-JSON ok replies keep their old text", async () => {
+  const { face, ops } = await rig();
+  try {
+    await assert.rejects(ops.deskCall("datumleaf", "explain_discrepancy", JSON.stringify({ q: "json-error" })), (e: { code?: string; message: string }) => e.code === "invalidArguments" && /missing required argument spec_id/.test(e.message));
+    await assert.rejects(ops.deskCall("datumleaf", "cite", JSON.stringify({ q: "json-other" })), (e: { code?: string; message: string }) => e.code !== "invalidArguments" && /cite refused: internal/.test(e.message));
+    await assert.rejects(ops.deskCall("datumleaf", "cite", JSON.stringify({ q: "ok-notjson" })), (e: { code?: string; message: string }) => /cite: unreadable reply/.test(e.message));
+  } finally {
+    await face.close();
+  }
+});
+
+test("INK-R42 VER-18 a JSON-RPC invalid params (-32602) transport error becomes invalidArguments", async () => {
+  const { callJson } = await import("../src/adapters/sysmledge.js");
+  const err = Object.assign(new Error("MCP error -32602: Invalid params: spec_id Required, key se_live_leakedSecretValue123456"), { code: -32602 });
+  const client = { callTool: async () => Promise.reject(err) } as never;
+  await assert.rejects(callJson(client, undefined, "get_history", {}), (e: { code?: string; message: string }) => e.code === "invalidArguments" && /spec_id Required/.test(e.message) && !e.message.includes("leakedSecretValue"));
 });
 
 test("INK-R40 desk_status, desk_diff and desk_pull on Datumleaf refuse with a code and write nothing, with no connection", async () => {
@@ -156,6 +195,9 @@ const HELP_ARGVS: string[][] = [
   ["desk", "pull", "--help"],
   ["desk", "call", "-h"],
   ["desk", "call", "datumleaf", "cite", "--help"],
+  ["atelier", "--help"],
+  ["atelier", "view", "--help"],
+  ["atelier", "view", "--session", "s", "-h"],
   ["stamp", "--help"],
   ["stamp", "verify", "-h"],
   ["stamp", "verify", "--stamp", "x", "--help"],
