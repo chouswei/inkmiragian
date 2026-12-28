@@ -10,7 +10,7 @@ package InkmiragianDeploy {
 
   part def CustomerMachine :> Node {
     doc /* Runs inkmiragian, the agent, git, gh and the keychain. The only place a token lives (INK-R16). */
-    attribute listensOnNetwork : Boolean = false;  /* v1 stdio only, INK-R32; HTTP later, INK-R03 */
+    attribute listensOnNetwork : Boolean = false;  /* mcp and non-view CLI open no listener; atelier view binds 127.0.0.1 only, never remote (INK-R32, INK-R43); HTTP MCP later (INK-R03) */
   }
   part def AccountService :> Node {
     doc /* inkmirage-account at account.inkmirage.xyz. Device auth endpoints OPEN (INK-R29). */
@@ -25,6 +25,15 @@ package InkmiragianDeploy {
     attribute acceptsAccountToken : Boolean = false;
   }
   part def ToDictionary :> Link { doc /* read-only MCP calls, no credential, no repo data */ }
+  part def AtelierService :> Node {
+    doc /* Atelier at atelier.inkmirage.xyz. Read-only calls (search, read, traverse, changes) with the user's Atelier key from OS keychain (INK-R46). */
+    attribute acceptsAccountToken : Boolean = false;
+  }
+  part def ToAtelier :> Link { doc /* read-only MCP calls (search, read, traverse, changes), Bearer Atelier key, no repo data (INK-R46) */ }
+  part def LoopbackViewHttp :> Link {
+    doc /* v1 human visual Atelier desk: 127.0.0.1 only, GET-only read-only local web page, no remote listener (INK-R43) */
+    attribute viaHttps : Boolean = false;
+  }
   part def GitHostNode :> Node {
     doc /* Customer's own git remote. inkmiragian never holds its credentials (INK-R20). */
   }
@@ -51,6 +60,9 @@ package InkmiragianDeploy {
     part copperleafDesk : OnlineDesk { :>> name = "Copperleaf (define-only)"; :>> desk = DeskId::copperleaf; }
     part datumleaf : PartsDictionary { :>> name = "Datumleaf parts dictionary"; }
     part dictionaryLink : ToDictionary;
+    part atelier : AtelierService { :>> name = "Atelier"; }
+    part atelierLink : ToAtelier;
+    part atelierViewLink : LoopbackViewHttp;
     part gitHost : GitHostNode { :>> name = "git remote"; }
     part ci : CiRunner { :>> name = "CI"; }
     part agentLink : LoopbackStdio;

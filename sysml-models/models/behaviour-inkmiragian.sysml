@@ -45,12 +45,12 @@ package InkmiragianBehaviour {
   }
 
   action def DeskCallRelayFlow {
-    doc /* INK-R11, R12, R17, R21, R22, R38, R40. The agent supplies tool and args; the server supplies the credential. For datumleaf, attachCredential is skipped and the allowlist is the 9 public read tools. */
+    doc /* INK-R11, R12, R17, R21, R22, R38, R40, R42. The agent supplies tool and args; the server supplies the credential. For datumleaf, attachCredential is skipped, the allowlist is the 13 public read tools, and argument errors pass through as invalidArguments. */
     action resolveDesk;          /* refuse noSuchDesk, adapterStub */
     action checkAllowlist;       /* refuse notReadOnly */
     action attachCredential;     /* internal, never in the reply */
     action callOnlineDesk;       /* https only */
-    action redactAndReturn;      /* strip any credential-shaped field */
+    action redactAndReturn;      /* strip any credential-shaped field; pass through plain-text argument errors as invalidArguments (INK-R42) */
     first resolveDesk then checkAllowlist;
     first checkAllowlist then attachCredential;
     first attachCredential then callOnlineDesk;
@@ -64,5 +64,20 @@ package InkmiragianBehaviour {
     action compareSha256;        /* mismatch -> DRIFT, exit 1 */
     first checkoutRepo then runStampVerify;
     first runStampVerify then compareSha256;
+  }
+
+  action def AtelierViewFlow {
+    doc /* INK-R43, R44, R45, R46, R47. Local loopback-only read-only visual graph of an Atelier session for humans. */
+    action loadAtelierKey;       /* read user's Atelier key from KeyStore (OS keychain); refuse notLoggedIn if absent */
+    action fetchSessionGraph;    /* read-only Atelier calls: search, read, traverse, changes */
+    action extractCrossDeskRefs; /* parse projectId@rev, proposal ids, and Datumleaf partId@atSeq from row text */
+    action checkStaleness;       /* read-only desk_status and Datumleaf resolve_part/get_history; flag moved revs or seqs */
+    action buildGraphSnapshot;   /* build AtelierGraphSnapshot (nodes, edges, stale flags); redact any credential-shaped field */
+    action serveLoopbackPage;    /* bind 127.0.0.1 only, GET-only read-only web UI, open browser unless --no-open */
+    first loadAtelierKey then fetchSessionGraph;
+    first fetchSessionGraph then extractCrossDeskRefs;
+    first extractCrossDeskRefs then checkStaleness;
+    first checkStaleness then buildGraphSnapshot;
+    first buildGraphSnapshot then serveLoopbackPage;
   }
 }

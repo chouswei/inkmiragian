@@ -20,25 +20,37 @@ package InkmiragianSystem {
   part def EndleafAdapter :> Component { doc /* Interface stub (INK-R24). */ attribute stub : Boolean = true; }
   part def CopperleafAdapter :> Component { doc /* Interface stub, define-only desk (INK-R24). */ attribute stub : Boolean = true; }
   part def DatumleafAdapter :> Component {
-    doc /* Real, read-only (INK-R39, R40). Relays the 9 public read tools of https://datumleaf.inkmirage.xyz/mcp through desk_call; refuses prepare_write, submit_write and unknown tools notReadOnly; sends no credential. status, diff and pull refuse: Datumleaf has no export and no stamp. */
+    doc /* Real, read-only (INK-R39, R40, R42). Relays the 13 public read tools (including graph reads neighbors, traverse, path and guide) of https://datumleaf.inkmirage.xyz/mcp through desk_call; passes argument errors through as invalidArguments; refuses prepare_write, submit_write and unknown tools notReadOnly; sends no credential. status, diff and pull refuse: Datumleaf has no export and no stamp. */
     attribute stub : Boolean = false;
-    attribute readOnlyTools : String[9] = ("resolve_part", "get_specs", "compare_parts", "search_by_spec", "cite", "list_parameters", "get_source", "explain_discrepancy", "get_history");
+    attribute readOnlyTools : String[13] = ("resolve_part", "get_specs", "compare_parts", "search_by_spec", "cite", "list_parameters", "get_source", "explain_discrepancy", "get_history", "neighbors", "traverse", "path", "guide");
   }
   part def KeyStore :> Component { doc /* Token store: OS keychain; with none usable, a 0600 file with one stderr notice; INKMIRAGIAN_KEYCHAIN=keychain refuses noKeychain, =file uses the file with no notice. Never read by a tool (INK-R16, R17). Name kept from the brief; holds account tokens. */ }
   part def GitBridge :> Component { doc /* Wraps customer's git and gh. */ }
   part def StampModule :> Component { doc /* Read, write, verify .desk-rev. */ }
   part def AuthClient :> Component { doc /* Device flow client for inkmirage-account (open dependency). */ port account : AccountDeviceAuthPort; port desk : DeskTokenPort; }
-  part def GuiPlaceholder :> Component { doc /* Later, read only. */ }
+  part def GuiPlaceholder :> Component { doc /* Later, read only (general desk GUI; Atelier graph view is AtelierViewServer). */ }
+  part def AtelierAdapter :> Component {
+    doc /* Read-only Atelier MCP client for atelier view (INK-R46). Calls only search, read, traverse and changes using the user's Atelier key from KeyStore. */
+    port atelierPort : AtelierReadPort;
+    attribute readOnlyTools : String[4] = ("search", "read", "traverse", "changes");
+  }
+  part def AtelierViewServer :> Component {
+    doc /* Local loopback-only (127.0.0.1), read-only HTTP server and graph builder for inkmiragian atelier view (INK-R43 to INK-R47). No writes, no remote listener, no credentials sent to browser. */
+    attribute bindHost : String = "127.0.0.1";
+    attribute readOnly : Boolean = true;
+  }
 
   part inkmiragian {
     part core : Core { :>> satisfies = ("INK-R01","INK-R33"); }
     part mcpServer : McpServer { :>> satisfies = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R11","INK-R12","INK-R17","INK-R28","INK-R38"); }
-    part cli : Cli { :>> satisfies = ("INK-R04","INK-R15","INK-R26","INK-R41"); }
+    part cli : Cli { :>> satisfies = ("INK-R04","INK-R15","INK-R26","INK-R41","INK-R43"); }
     part adapterInterface : AdapterInterface { :>> satisfies = ("INK-R23","INK-R24"); }
     part sysmledge : SysmledgeAdapter { :>> satisfies = ("INK-R23"); }
     part endleaf : EndleafAdapter { :>> satisfies = ("INK-R24"); }
     part copperleaf : CopperleafAdapter { :>> satisfies = ("INK-R24"); }
-    part datumleaf : DatumleafAdapter { :>> satisfies = ("INK-R39", "INK-R40"); }
+    part datumleaf : DatumleafAdapter { :>> satisfies = ("INK-R39", "INK-R40", "INK-R42"); }
+    part atelier : AtelierAdapter { :>> satisfies = ("INK-R46"); }
+    part atelierView : AtelierViewServer { :>> satisfies = ("INK-R43", "INK-R44", "INK-R45", "INK-R46", "INK-R47"); }
     part keyStore : KeyStore { :>> satisfies = ("INK-R16","INK-R17","INK-R30"); }
     part gitBridge : GitBridge { :>> satisfies = ("INK-R08","INK-R09","INK-R13","INK-R20","INK-R21","INK-R37"); }
     part stamp : StampModule { :>> satisfies = ("INK-R10","INK-R18","INK-R19","INK-R37"); }

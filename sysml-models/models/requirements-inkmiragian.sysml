@@ -1,9 +1,10 @@
 /*
   inkmiragian -- requirements, draft 2026-12-18 (model first).
-  ID scheme: INK-Rnn (41 requirements). Every v1 scope item has one id.
+  ID scheme: INK-Rnn (47 requirements). Every v1 scope item has one id.
   Code and tests must cite an id (AGENTS.md). Release gate = INK-R35 (exam G).
   Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app);
-  2026-12-19 t231u (cleanups, 0.13.0 alignment, sign-in), t238u/t239u (one login, one shared token for all desks).
+  2026-12-19 t231u (cleanups, 0.13.0 alignment, sign-in), t238u/t239u (one login, one shared token for all desks);
+  2026-12-28 t469s2200 (Datumleaf graph reads in relay, argument error pass-through, local read-only visual Atelier desk).
 */
 package InkmiragianRequirements {
   private import ScalarValues::*;
@@ -125,7 +126,8 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
-    doc /* inkmiragian SHALL open no listener in v1 (R03 HTTP is later), and SHALL make no outbound call except to the account host and the linked desk hosts. */
+    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier. */
+    doc /* Reason: updated 2026-12-28 (t469s2200) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
   }
 
@@ -178,7 +180,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-16"); :>> group = "adapters";
   }
   requirement <'INK-R40'> DatumleafReadOnly : InkReq {
-    doc /* desk_call to Datumleaf SHALL relay only resolve_part, get_specs, compare_parts, search_by_spec, cite, list_parameters, get_source, explain_discrepancy and get_history, checked before any connection. */
+    doc /* desk_call to Datumleaf SHALL relay only the 13 public read tools: resolve_part, get_specs, compare_parts, search_by_spec, cite, list_parameters, get_source, explain_discrepancy, get_history, neighbors, traverse, path and guide, checked before any connection. */
     doc /* Reason: the hosted Datumleaf also offers prepare_write and submit_write, which write to the dictionary. */
     requirement noWriteTools : InkReq {
       doc /* desk_call to Datumleaf SHALL refuse prepare_write, submit_write and any tool outside that list with notReadOnly. */
@@ -194,6 +196,10 @@ package InkmiragianRequirements {
     requirement builtinLink : InkReq {
       doc /* Datumleaf SHALL be reachable by the desk name datumleaf without login, unless a linked desk named datumleaf is already known. */
     }
+    requirement graphReads : InkReq {
+      doc /* Datumleaf graph traversal reads (neighbors, traverse, path) and guide SHALL be relayed read-only without credentials. */
+      doc /* Reason: graph capability is top priority (t361u, t469s2200); IM-71 found these four read-only tools refused notReadOnly. */
+    }
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-16"); :>> group = "adapters";
   }
   requirement <'INK-R41'> HelpFlag : InkReq {
@@ -206,6 +212,69 @@ package InkmiragianRequirements {
       doc /* A missing or unknown command without a help flag SHALL keep exit 2 (INK-R26). */
     }
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-17"); :>> group = "cli";
+  }
+
+
+  /* ---------- Datumleaf argument errors and visual Atelier desk (owner 2026-12-28 t469s2200) ---------- */
+  requirement <'INK-R42'> DatumleafArgumentErrors : InkReq {
+    doc /* When Datumleaf returns an argument error, desk_call SHALL pass the error message through as an invalidArguments refusal instead of reporting "unreadable reply". */
+    doc /* Reason: IM-71 exam found get_history and explain_discrepancy argument errors were masked as "unreadable reply" when the MCP error reply was not JSON. */
+    requirement noMasking : InkReq {
+      doc /* A non-JSON error reply from Datumleaf SHALL surface the desk's error text, redacted for credentials (INK-R17), rather than a generic parse failure. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-18"); :>> group = "adapters";
+  }
+  requirement <'INK-R43'> AtelierViewCommand : InkReq {
+    doc /* inkmiragian atelier view SHALL serve a local, loopback-only, read-only web page for humans showing an Atelier session as a graph. */
+    doc /* Reason: owner 2026-12-28 t469u/t469s2200, a visual desk of Atelier for humans, with graph features as top priority (t361u). */
+    requirement loopbackOnly : InkReq {
+      doc /* The local HTTP server SHALL bind 127.0.0.1 only and SHALL open no remote listener. */
+    }
+    requirement readOnlySurface : InkReq {
+      doc /* The web page and its local HTTP server SHALL perform no writes to Atelier, SysMLEdge, Datumleaf or the local repo, accepting GET requests only. */
+    }
+    requirement noBrowserKeyExposure : InkReq {
+      doc /* The web page, its local JSON endpoints and logs SHALL never expose the Atelier key, desk token or any credential (INK-R17). */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-19"); :>> group = "atelier-view";
+  }
+  requirement <'INK-R44'> AtelierGraphModel : InkReq {
+    doc /* The visual Atelier desk SHALL render an Atelier session as a directed graph of rows, Atelier links and cross-desk references. */
+    requirement rowNodes : InkReq {
+      doc /* Atelier rows in the session SHALL appear as atelierRow nodes. */
+    }
+    requirement atelierEdges : InkReq {
+      doc /* Atelier links between rows SHALL appear as atelierLink edges. */
+    }
+    requirement crossDeskEdges : InkReq {
+      doc /* References in row text to SysMLEdge desk revisions (projectId@rev), proposals and Datumleaf parts (partId@atSeq) SHALL appear as deskRev, proposal and datumleafPart nodes with edges from the referencing row. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-20"); :>> group = "atelier-view";
+  }
+  requirement <'INK-R45'> AtelierGraphStaleness : InkReq {
+    doc /* The visual Atelier desk SHALL flag referenced desk revisions and Datumleaf parts as stale when the live target has moved. */
+    requirement deskRevStale : InkReq {
+      doc /* A referenced projectId@rev SHALL be flagged stale with currentRef when desk_status reports a different current rev. */
+    }
+    requirement datumleafSeqStale : InkReq {
+      doc /* A referenced partId@atSeq SHALL be flagged stale with currentRef when Datumleaf resolve_part or get_history reports a newer audit sequence than atSeq. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-20"); :>> group = "atelier-view";
+  }
+  requirement <'INK-R46'> AtelierViewReadToolsOnly : InkReq {
+    doc /* The visual Atelier desk SHALL build the graph using only existing read tools and the user's own Atelier key from the OS keychain. */
+    requirement existingReadsOnly : InkReq {
+      doc /* It SHALL call only Atelier search, read, traverse and changes; desk_status; and Datumleaf resolve_part and get_history. */
+    }
+    requirement keychainAtelierKey : InkReq {
+      doc /* It SHALL read the user's own Atelier key from the OS keychain through KeyStore (INK-R16, INK-R17) and SHALL never accept a key in a URL, CLI flag or browser storage. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-19"); :>> group = "atelier-view";
+  }
+  requirement <'INK-R47'> AtelierViewV1ScopeAndLater : InkReq {
+    doc /* v1 of inkmiragian atelier view SHALL be read-only and single-session; editing, multi-session merge, live WebSocket push, typed Atelier link writes and SysMLEdge model diff overlays are LATER (out of v1). */
+    doc /* Reason: keep v1 small and verifiable on existing read tools before adding write paths or streaming. */
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-20"); :>> group = "atelier-view";
   }
 
   /* ---------- Build and release ---------- */

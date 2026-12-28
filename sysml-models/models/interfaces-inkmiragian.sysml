@@ -16,6 +16,7 @@ package InkmiragianInterfaces {
     enum localEditPresent; enum emptyExport; enum insecureUrl; enum noSuchDesk;
     enum notReadOnly; enum usage; enum adapterStub; enum gitFailed; enum stampMismatch;
     enum noKeychain;  /* no usable OS keychain is available and INKMIRAGIAN_KEYCHAIN=keychain forbids the file; install libsecret or use auto or file (INK-R16) */
+    enum invalidArguments;  /* tool rejected caller arguments; message passed through from the desk (INK-R42) */
   }
 
   attribute def StampFile {
@@ -76,7 +77,7 @@ package InkmiragianInterfaces {
   }
   action def StampVerify { doc /* read-only, local only, no network, no token */ in file : String[0..1]; in files : String[0..*]; in stampPath : String[0..1]; out ok : Boolean; out rev : String; }
   action def DeskCall {
-    doc /* relay to an online desk, adds the stored token; allowlisted read-only calls only (INK-R11). For datumleaf it sends no credential and relays only the 9 public read tools (INK-R40). */
+    doc /* relay to an online desk, adds the stored token; allowlisted read-only calls only (INK-R11). For datumleaf it sends no credential, relays only the 13 public read tools (INK-R40), and passes through argument errors as invalidArguments (INK-R42). */
     in desk : DeskId; in tool : String; in argsJson : String; out resultJson : String;
   }
 
@@ -102,10 +103,11 @@ package InkmiragianInterfaces {
       inkmiragian auth login [--host H] | logout | status | switch | refresh | login --with-token (stdin)
       inkmiragian desk list | status | diff | pull [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call
       inkmiragian stamp verify [files...] [--stamp path]
+      inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI; INK-R43)
       inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
       Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
     */
-    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "--help", "-h", "help");
+    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "atelier view", "--help", "-h", "help");
     attribute exitOk : Integer = 0;
     attribute exitDriftedOrRefused : Integer = 1;
     attribute exitUsage : Integer = 2;
@@ -151,5 +153,63 @@ package InkmiragianInterfaces {
     attribute implementedHere : Boolean = false;
     out item bearerCall : String;
     in item deskReply : String;
+  }
+
+  /* ---- Visual Atelier desk for humans (INK-R43 to INK-R47) ---- */
+  enum def GraphNodeKind {
+    doc /* Node kinds in the local Atelier session graph (INK-R44). */
+    enum atelierRow;
+    enum deskRev;
+    enum proposal;
+    enum datumleafPart;
+  }
+
+  enum def GraphEdgeKind {
+    doc /* Edge kinds in the local Atelier session graph (INK-R44). */
+    enum atelierLink;
+    enum refsDeskRev;
+    enum refsProposal;
+    enum refsDatumleafPart;
+  }
+
+  attribute def GraphNode {
+    doc /* One node in the human visual Atelier desk. stale flags a moved desk rev or Datumleaf audit seq (INK-R45). */
+    attribute nodeId : String;
+    attribute kind : GraphNodeKind;
+    attribute label : String;
+    attribute stale : Boolean = false;
+    attribute staleReason : String[0..1];
+    attribute currentRef : String[0..1];
+  }
+
+  attribute def GraphEdge {
+    doc /* Directed edge between two GraphNode ids (INK-R44). */
+    attribute sourceId : String;
+    attribute targetId : String;
+    attribute kind : GraphEdgeKind;
+    attribute relation : String[0..1];
+  }
+
+  attribute def AtelierGraphSnapshot {
+    doc /* Read-only graph snapshot served to the local browser by inkmiragian atelier view (INK-R43, INK-R44). Holds no credentials. */
+    attribute sessionName : String;
+    attribute nodes : GraphNode[0..*];
+    attribute edges : GraphEdge[0..*];
+    attribute latestSeq : Integer[0..1];
+  }
+
+  attribute def AtelierViewOptions {
+    doc /* CLI options for inkmiragian atelier view (INK-R43). Always binds 127.0.0.1 only. */
+    attribute sessionName : String;
+    attribute bindHost : String = "127.0.0.1";
+    attribute bindPort : Integer = 0;
+    attribute openBrowser : Boolean = true;
+  }
+
+  port def AtelierReadPort {
+    doc /* Read-only MCP port to Atelier (atelier.inkmirage.xyz). Uses only search, read, traverse and changes with the user's Atelier key from the OS keychain (INK-R46). No write tools. */
+    attribute readOnlyTools : String[4] = ("search", "read", "traverse", "changes");
+    out item readRequest : String;
+    in item readReply : String;
   }
 }
