@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 Traces to the SysMLEdge desk inkmiragian@12384046 (pulled in #16).
 
