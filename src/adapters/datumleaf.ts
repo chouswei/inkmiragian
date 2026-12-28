@@ -10,8 +10,8 @@ import { VERSION } from "../version.js";
 /** INK-R39: where the public Datumleaf face lives. */
 export const DATUMLEAF_FACE_URL = "https://datumleaf.inkmirage.xyz/mcp";
 
-/** INK-R40: the nine public read tools desk_call may relay to Datumleaf. prepare_write and submit_write are not on it. */
-export const DATUMLEAF_READ_ONLY = ["resolve_part", "get_specs", "compare_parts", "search_by_spec", "cite", "list_parameters", "get_source", "explain_discrepancy", "get_history"] as const;
+/** INK-R40: the 13 public read tools desk_call may relay to Datumleaf (the graph reads neighbors, traverse, path and guide included). prepare_write and submit_write are not on it. */
+export const DATUMLEAF_READ_ONLY = ["resolve_part", "get_specs", "compare_parts", "search_by_spec", "cite", "list_parameters", "get_source", "explain_discrepancy", "get_history", "neighbors", "traverse", "path", "guide"] as const;
 
 /** INK-R40 noSync: Datumleaf has no export and no stamp, so status, diff and pull refuse and write nothing. */
 export function noSync(): Refusal {

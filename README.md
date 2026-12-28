@@ -15,15 +15,25 @@ inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth
 inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]   # local only, no key, no network; no file = every file the stamp lists
 inkmiragian mcp                              # MCP server over stdio; no listener
+inkmiragian atelier view [--session S] [--port N] [--no-open]   # human graph page of one Atelier session; 127.0.0.1 only, GET only, read only (INK-R43)
 inkmiragian --help | -h | help [command]     # usage on stdout, exit 0; also after any command: inkmiragian desk pull --help
 ```
 
 Datumleaf (INK-R39, R40) is a part beside SysMLEdge: `inkmiragian desk call datumleaf cite '{...}'` works with no login and
-sends no credential. Read-only: only its 9 public read tools (resolve_part, get_specs, compare_parts, search_by_spec, cite,
-list_parameters, get_source, explain_discrepancy, get_history) are relayed; `prepare_write`, `submit_write` and unknown tools
+sends no credential. Read-only: only its 13 public read tools (resolve_part, get_specs, compare_parts, search_by_spec, cite,
+list_parameters, get_source, explain_discrepancy, get_history, neighbors, traverse, path, guide) are relayed (INK-R40); `prepare_write`, `submit_write` and unknown tools
 refuse `notReadOnly` before any connection. `desk status|diff|pull` on it refuse (`emptyExport`: it has no export or stamp) and write
 nothing. Face: https://datumleaf.inkmirage.xyz/mcp (a linked desk named `datumleaf` uses its own face URL; there is no env override).
+A Datumleaf argument error (a JSON-RPC invalid params error, a plain-text error reply, or a JSON error such as `invalid_arguments`) comes
+back as an `invalidArguments` refusal with the desk's own message, credentials redacted, instead of "unreadable reply" (INK-R42).
 Endleaf and Copperleaf stay interface stubs.
+
+Atelier desk for humans (INK-R43 to R47): `inkmiragian atelier view --session <name>` serves a read-only graph of one Atelier session
+(rows, links, and references to SysMLEdge desk revs, proposals and Datumleaf parts, with a stale badge when the target has moved) on
+127.0.0.1 only; the page is GET only and has no write control. It calls only Atelier `search`, `read`, `traverse` and `changes`, desk
+`rev_status` and Datumleaf `resolve_part` and `get_history`. Store your own Atelier key once, from stdin, in the keychain:
+`inkmiragian auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp`. The key is never a flag,
+a URL or browser storage, and never appears in the page or its JSON. Editing, several sessions and live push are later.
 
 MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Six tools: `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes, and only on a new `desk-pull/<rev>` branch plus a PR),

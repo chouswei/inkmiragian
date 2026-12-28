@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Traces to the SysMLEdge desk inkmiragian@12384046 (pulled in #16).
+
+- INK-R40: `desk call datumleaf` relays 13 public read tools; `neighbors`, `traverse`, `path` and `guide` are added. Writes and unknown tools still refuse `notReadOnly` before any connection (VER-16).
+- INK-R42: Datumleaf argument errors (JSON-RPC -32602, a plain-text isError reply, or a JSON `invalid_arguments` style error) surface as the new `invalidArguments` refusal with the desk's message, credentials redacted, instead of "unreadable reply" (VER-18).
+- INK-R43 to R47, INK-R32: new `inkmiragian atelier view [--session S] [--port N] [--no-open]`, a loopback-only (127.0.0.1), GET-only, read-only graph page of one Atelier session with stale flags for moved desk revs and Datumleaf seqs. It uses only Atelier search, read, traverse and changes with the Atelier key from the keychain. The one listener in the code base is `src/atelier-view.ts`; `mcp` still opens none and still has 6 tools (VER-12, VER-19, VER-20).
+
 ## 0.1.2
 
 - With no usable OS keychain (for example headless Linux) tokens now fall back to a 0600 file in a 0700 directory

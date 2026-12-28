@@ -118,13 +118,23 @@ test("INK-R02 INK-R32 INK-R04 the real stdio server lists six tools and opens no
   }
 });
 
-test("INK-R32 inspection: no source file opens a listener", async () => {
+test("INK-R32 VER-12 inspection: only src/atelier-view.ts opens a listener, and only on 127.0.0.1", async () => {
   const { readdir } = await import("node:fs/promises");
   const walk = async (d: string): Promise<string[]> => (await Promise.all((await readdir(d, { withFileTypes: true })).map((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)])))).flat();
-  for (const f of await walk(join(ROOT, "src"))) {
-    const s = await readFile(f, "utf8");
-    assert.ok(!/\.listen\(|createServer\(|StreamableHTTPServerTransport|SSEServerTransport/.test(s), f);
+  const files = await walk(join(ROOT, "src"));
+  let listeners = 0;
+  for (const f of files) {
+    const s = (await readFile(f, "utf8")).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    const opens = /\.listen\(|createServer\(|StreamableHTTPServerTransport|SSEServerTransport/.test(s);
+    if (f.endsWith(join("src", "atelier-view.ts"))) {
+      listeners++;
+      assert.ok(opens, "atelier-view.ts is the one listener");
+      assert.match(s, /\.listen\(options\.bindPort, "127\.0\.0\.1"/);
+      assert.ok(!/0\.0\.0\.0|"::"|\blocalhost"/.test(s.replace(/\^\(127[^\n]*\n/g, "")), "no wildcard bind");
+      assert.ok(!/StreamableHTTPServerTransport|SSEServerTransport|WebSocket/.test(s), "no MCP or websocket server");
+    } else assert.ok(!opens, f);
   }
+  assert.equal(listeners, 1);
 });
 
 test("INK-R01 INK-R36 inspection: every src file cites an INK-R id; no propose tool or function exists", async () => {
