@@ -38,8 +38,8 @@ package InkmiragianVerification {
       :>> steps = "Secrets in the OS keychain; no usable keychain falls back to a token file mode 0600 in dir 0700 with one stderr notice; INKMIRAGIAN_KEYCHAIN=keychain refuses noKeychain, and =file uses the file with no notice; plain http to a non-loopback host refused; legacy key via --with-token works."; }
     part ver11 : VerificationCase { :>> id = "VER-11"; :>> exam = false; :>> covers = ("INK-R10","INK-R18","INK-R19");
       :>> steps = "CI-style run of stamp verify with network blocked and no token: ok on match, exit 1 on drift."; }
-    part ver12 : VerificationCase { :>> id = "VER-12"; :>> exam = true; :>> covers = ("INK-R32");
-      :>> steps = "v1 opens no listening socket (ss shows none for the process); HTTP (INK-R03) is later and gets its own case then."; }
+    part ver12 : VerificationCase { :>> id = "VER-12"; :>> exam = true; :>> covers = ("INK-R32","INK-R43");
+      :>> steps = "mcp and non-view CLI open no listening socket (ss shows none); atelier view binds 127.0.0.1 only (never 0.0.0.0 or remote); HTTP MCP (INK-R03) is later."; }
     part ver13 : VerificationCase { :>> id = "VER-13"; :>> exam = true; :>> covers = ("INK-R20","INK-R21","INK-R32");
       :>> steps = "Sandbox desk logs hold no repo URL, branch, commit or git credential; only account and desk hosts contacted."; }
     part ver14 : VerificationCase { :>> id = "VER-14"; :>> exam = true; :>> covers = ("INK-R05","INK-R17");
@@ -47,8 +47,14 @@ package InkmiragianVerification {
     part ver15 : VerificationCase { :>> id = "VER-15"; :>> exam = true; :>> covers = ("INK-R24","INK-R27","INK-R31");
       :>> steps = "Rejected token and empty export refuse with codes and write nothing; Endleaf and Copperleaf adapters refuse adapterStub."; }
     part ver16 : VerificationCase { :>> id = "VER-16"; :>> exam = false; :>> covers = ("INK-R39","INK-R40");
-      :>> steps = "Against a loopback Datumleaf stub: desk call datumleaf with each of the 9 read tools passes with no Authorization header; prepare_write, submit_write and an unknown tool refuse notReadOnly before connecting; desk status, diff and pull on datumleaf refuse and write nothing. Not yet in exam G."; }
+      :>> steps = "Against a loopback Datumleaf stub: desk call datumleaf with each of the 13 read tools (including neighbors, traverse, path and guide) passes with no Authorization header; prepare_write, submit_write and an unknown tool refuse notReadOnly before connecting; desk status, diff and pull on datumleaf refuse and write nothing. Not yet in exam G."; }
     part ver17 : VerificationCase { :>> id = "VER-17"; :>> exam = false; :>> covers = ("INK-R41");
       :>> steps = "Run --help, -h and help at the top level and after mcp, auth, each auth subcommand, desk, each desk subcommand, stamp and stamp verify: usage on stdout, exit 0. No command still exits 2. Not yet in exam G."; }
+    part ver18 : VerificationCase { :>> id = "VER-18"; :>> exam = false; :>> covers = ("INK-R42");
+      :>> steps = "Against a loopback Datumleaf stub returning a plain-text or JSON argument error (e.g. get_history with part instead of spec_id): desk call datumleaf returns invalidArguments carrying the stub's argument error text instead of unreadable reply, with credentials redacted. Not yet in exam G."; }
+    part ver19 : VerificationCase { :>> id = "VER-19"; :>> exam = false; :>> covers = ("INK-R43","INK-R46");
+      :>> steps = "Against loopback Atelier, SysMLEdge and Datumleaf stubs: inkmiragian atelier view binds 127.0.0.1 only, rejects non-GET requests, calls only search/read/traverse/changes, desk_status and resolve_part/get_history, reads the Atelier key from KeyStore, and leaks zero credentials in HTML, JSON or logs. Not yet in exam G."; }
+    part ver20 : VerificationCase { :>> id = "VER-20"; :>> exam = false; :>> covers = ("INK-R44","INK-R45","INK-R47");
+      :>> steps = "With fixture Atelier rows referencing a moved desk rev, a proposal and a moved Datumleaf partId@atSeq: atelier view builds atelierRow, deskRev, proposal and datumleafPart nodes with edges, flags moved desk rev and part seq as stale=true with currentRef, and exposes no write controls (v1 single-session read-only). Not yet in exam G."; }
   }
 }
