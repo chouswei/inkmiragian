@@ -1,6 +1,6 @@
 /*
   inkmiragian -- requirements, draft 2026-12-18 (model first).
-  ID scheme: INK-Rnn (58 requirements; INK-R48 to INK-R58 in the schematic section; INK-R59 to INK-R65, the score mode, at the end). Every v1 scope item has one id.
+  ID scheme: INK-Rnn (69 requirements; INK-R48 to INK-R58 in the schematic section; INK-R59 to INK-R69, score mode and Atelier view fixes, at the end). Every v1 scope item has one id.
   Code and tests must cite an id (AGENTS.md). Release gate = INK-R35 (exam G).
   Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app);
   2026-12-19 t231u (cleanups, 0.13.0 alignment, sign-in), t238u/t239u (one login, one shared token for all desks);
@@ -234,7 +234,7 @@ package InkmiragianRequirements {
       doc /* The web page and its local HTTP server SHALL perform no writes to Atelier, SysMLEdge, Datumleaf or the local repo, accepting GET requests only. */
     }
     requirement noBrowserKeyExposure : InkReq {
-      doc /* The web page, its local JSON endpoints and logs SHALL never expose the Atelier key, desk token or any credential (INK-R17). */
+      doc /* The web page, its local JSON endpoints and logs SHALL never expose the Atelier key, UserTicket, desk token or any credential (INK-R17). */
     }
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-19"); :>> group = "atelier-view";
   }
@@ -262,14 +262,24 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-20"); :>> group = "atelier-view";
   }
   requirement <'INK-R46'> AtelierViewReadToolsOnly : InkReq {
-    doc /* The visual Atelier desk SHALL build the graph using only existing read tools and the user's own Atelier key from the OS keychain. */
+    doc /* The visual Atelier desk SHALL read an Atelier session using only Atelier changes and read, authenticating every Atelier call with the user's Atelier key and a read-only Atelier UserTicket. */
+    doc /* Reason: non-shared Atelier sessions refuse ticketless calls with denied (no_ticket); keeping the view read-only requires only read access from the ticket. */
     requirement existingReadsOnly : InkReq {
-      doc /* It SHALL call only Atelier search, read, traverse and changes; desk_status; and Datumleaf resolve_part and get_history. */
+      doc /* Graph view and score mode SHALL call only Atelier changes and read (no search for session listing, no per-row traverse, and no Atelier write tool); cross-desk staleness calls only desk_status and Datumleaf resolve_part and get_history. */
     }
     requirement keychainAtelierKey : InkReq {
-      doc /* It SHALL read the user's own Atelier key from the OS keychain through KeyStore (INK-R16, INK-R17) and SHALL never accept a key in a URL, CLI flag or browser storage. */
+      doc /* It SHALL read the user's own Atelier key from the OS keychain through KeyStore (INK-R16, INK-R17) and SHALL never accept a key in argv, a URL, a CLI flag or browser storage. */
     }
-    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-19"); :>> group = "atelier-view";
+    requirement userTicketInput : InkReq {
+      doc /* It SHALL read an Atelier UserTicket (read access only; the view stays read-only) from the OS keychain through KeyStore or from stdin, and SHALL never accept a ticket in argv, a URL, a CLI flag or browser storage. */
+    }
+    requirement ticketOnEveryCall : InkReq {
+      doc /* It SHALL send the Atelier key and UserTicket on every Atelier MCP call; a missing ticket for a non-shared session SHALL refuse cleanly rather than retrying blindly. */
+    }
+    requirement ticketScrubbed : InkReq {
+      doc /* The Atelier key, UserTicket and any Atelier credential shape (atb_, ato_, atc_, atk_) SHALL be scrubbed from every error message, HTTP response, HTML page, JSON endpoint and log. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-19", "VER-36"); :>> group = "atelier-view";
   }
   requirement <'INK-R47'> AtelierViewV1ScopeAndLater : InkReq {
     doc /* v1 of inkmiragian atelier view SHALL be read-only and single-session; editing, multi-session merge, live WebSocket push, typed Atelier link writes and SysMLEdge model diff overlays are LATER (out of v1). */
@@ -527,12 +537,75 @@ package InkmiragianRequirements {
       doc /* Score mode SHALL build from only the existing read tools named in INK-R46. */
     }
     requirement scoreNoKey : InkReq {
-      doc /* Score mode SHALL keep the Atelier key and every credential out of the browser, as INK-R43 and INK-R46 require. */
+      doc /* Score mode SHALL keep the Atelier key, UserTicket and every credential out of the browser, as INK-R43 and INK-R46 require. */
     }
     requirement scoreLaterKept : InkReq {
       doc /* Multi-session view and live push SHALL stay LATER, as INK-R47 states. */
     }
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-32"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R66'> AtelierGraphFullPaging : InkReq {
+    doc /* Graph view SHALL page Atelier changes with limit 100, following more and next until every row in the session is listed, and SHALL flag the snapshot as partial if a cap stops loading early. */
+    doc /* Reason: Atelier changes defaults to 25 oldest-first rows and search caps at 25, so an unpaged call silently hides newer rows. */
+    requirement changesPaging : InkReq {
+      doc /* Graph view SHALL call Atelier changes with limit 100 and follow more and next until no further pages remain or a safety cap is reached. */
+    }
+    requirement noUnboundedSearch : InkReq {
+      doc /* Graph view SHALL NOT rely on Atelier search to list session rows, and any auxiliary search call SHALL NOT request a limit above 25. */
+    }
+    requirement partialFlag : InkReq {
+      doc /* When a safety cap stops paging early, AtelierGraphSnapshot SHALL set partial to true with a partialReason displayed to the user. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-37"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R67'> AtelierIncrementalRefresh : InkReq {
+    doc /* Periodic refresh of graph view and score mode SHALL be incremental, polling Atelier changes since the last seen revision and reading only changed rows, and SHALL pause polling while the browser tab is hidden. */
+    doc /* Reason: re-reading every row on each refresh multiplies call volume with session size; Atelier's one-call projection returns derived summary cards without row text, links, marks, cross-desk refs or unplaced rows, so incremental changes plus read is the read-only row-level path. */
+    requirement keepLastRev : InkReq {
+      doc /* The local server SHALL retain the last session revision seen and a per-session row cache, and on refresh SHALL call Atelier changes with since set to that revision (limit 100, following more and next). */
+    }
+    requirement readOnlyChanged : InkReq {
+      doc /* On refresh, the local server SHALL call Atelier read only for handles reported as created or updated since the last revision (at most 10 handles per call) and SHALL make zero read calls when changes reports no changed rows. */
+    }
+    requirement pauseWhenHidden : InkReq {
+      doc /* The local web page SHALL pause periodic GET polling while the browser tab is hidden and SHALL resume polling when the tab becomes visible again. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-38"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R68'> AtelierRefusalHandling : InkReq {
+    doc /* The Atelier adapter and local view SHALL map Atelier refusal codes and apply the stop, backoff or re-list policy for each code, displaying the refusal code and nextAction to the user. */
+    doc /* Reason: treating every non-401 refusal as a generic error hides recovery hints and causes runaway polling on terminal or rate-limited failures. */
+    requirement mapRefusalEnvelope : InkReq {
+      doc /* The adapter SHALL parse Atelier refusal envelopes for access_ended, ticket_expired, rate_limited, unavailable, handle_invalid, too_large and denied, preserving code, reason and nextAction with credentials scrubbed. */
+    }
+    requirement stopOnTerminal : InkReq {
+      doc /* On denied, access_ended or ticket_expired, the view SHALL stop periodic polling immediately and display the refusal code and nextAction. */
+    }
+    requirement backoffOnTransient : InkReq {
+      doc /* On rate_limited or unavailable, the view SHALL back off periodic polling and display the refusal code and nextAction. */
+    }
+    requirement relistOnInvalidHandle : InkReq {
+      doc /* On handle_invalid during read, the local server SHALL re-list the session via changes once to obtain fresh handles before retrying read, and if handle_invalid persists SHALL surface the refusal code and nextAction. */
+    }
+    requirement surfaceTooLarge : InkReq {
+      doc /* On too_large, the local server SHALL surface the refusal code and nextAction while keeping each read call at or below 10 handles. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-39"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R69'> AtelierTombstonesAndReadLinks : InkReq {
+    doc /* Graph view and score mode SHALL filter out tombstoned rows and SHALL build Atelier row edges from the links returned by Atelier read rather than calling traverse per row. */
+    doc /* Reason: Atelier changes marks deletions with op "tombstoned" and Atelier read already returns each row's links, so per-row traverse calls are redundant and tombstoned rows must not be drawn. */
+    requirement filterTombstoned : InkReq {
+      doc /* Both graph view and score mode SHALL exclude rows with op "tombstoned" and SHALL remove a previously cached row when a later changes delta reports op "tombstoned". */
+    }
+    requirement linksFromRead : InkReq {
+      doc /* Graph view SHALL build atelierLink edges from the links returned by Atelier read and SHALL NOT call Atelier traverse per row. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-40"); :>> group = "atelier-view";
   }
 
 }
