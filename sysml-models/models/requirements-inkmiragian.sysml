@@ -1,6 +1,6 @@
 /*
   inkmiragian -- requirements, draft 2026-12-18 (model first).
-  ID scheme: INK-Rnn (58 requirements; INK-R48 to INK-R58 at the end of this file). Every v1 scope item has one id.
+  ID scheme: INK-Rnn (58 requirements; INK-R48 to INK-R58 in the schematic section; INK-R59 to INK-R65, the score mode, at the end). Every v1 scope item has one id.
   Code and tests must cite an id (AGENTS.md). Release gate = INK-R35 (exam G).
   Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app);
   2026-12-19 t231u (cleanups, 0.13.0 alignment, sign-in), t238u/t239u (one login, one shared token for all desks);
@@ -379,4 +379,160 @@ package InkmiragianRequirements {
     }
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-26"); :>> group = "schematic-digest";
   }
+
+  /* ---------- Atelier score mode (S1 full score, owner pick 2026-12-29) ---------- */
+  requirement <'INK-R59'> AtelierScoreMode : InkReq {
+    doc /* inkmiragian atelier view SHALL offer a score mode for one Atelier session that draws each symphony in that session as a musical score rebuilt from the session's rows. */
+    doc /* Reason: the owner chose the full-score view, which reads the symphony structure from Atelier rows; one session keeps v1 inside INK-R47. */
+    requirement scoreRows : InkReq {
+      doc /* The rebuild SHALL read the symphony's ask row, its plan rows (movement list and boundary lines), its task rows with their depends-on edges, and its test-gate, blocker, escalate, move, review, digest, progress and close rows. */
+    }
+    requirement markRows : InkReq {
+      doc /* The rebuild SHALL also read the symphony's steer, replan, handoff and stop rows, and show each as a mark on the score. */
+    }
+    requirement replanShown : InkReq {
+      doc /* A replan or re-cut SHALL be shown on the score at the movement and parts it names. */
+    }
+    requirement moveMark : InkReq {
+      doc /* A move row SHALL be shown as a mark on the note of the part it names, recording the model step change written before that launch. */
+    }
+    requirement reviewKinds : InkReq {
+      doc /* A review row SHALL be read by its scope as the score check, a named boundary review, or the final combined review. */
+    }
+    requirement digestAcceptance : InkReq {
+      doc /* A digest row SHALL be shown as the conductor's acceptance of its movement. */
+    }
+    requirement symphonyGrouping : InkReq {
+      doc /* A row SHALL belong to the symphony reached from its ask row by part-of links. */
+    }
+    requirement graphKept : InkReq {
+      doc /* The existing graph view of INK-R44 SHALL stay available beside score mode. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-27"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R60'> AtelierScoreLayout : InkReq {
+    doc /* Score mode SHALL lay out each symphony so that its structure can be read as a score, stated here as what is shown and not as pixel detail. */
+    doc /* Reason: the score is only honest if every visual element maps to a row or a link in the session. */
+    requirement measures : InkReq {
+      doc /* Movements SHALL appear as measures in order, starting with Movement 0. */
+    }
+    requirement staves : InkReq {
+      doc /* There SHALL be one staff for each role and one staff for each performer part. */
+    }
+    requirement noteStates : InkReq {
+      doc /* Each task note SHALL carry one state: waiting, playing, done, blocker or escalate. */
+      requirement recordedState : InkReq {
+        doc /* A task note whose part has a done, blocker or escalate row SHALL show the state of the latest such row for that part. */
+      }
+      requirement playingInferred : InkReq {
+        doc /* A task note whose part belongs to the current movement named by the symphony's latest progress row, and whose part has no done or blocker row yet, SHALL be playing. */
+        doc /* Reason: no Atelier row records a launch, so playing is inferred from the plan (owner card t545s2620). */
+      }
+      requirement playingLabel : InkReq {
+        doc /* Score mode SHALL label each playing note as inferred from the current movement. */
+      }
+      requirement laterWaiting : InkReq {
+        doc /* A task note whose part belongs to a movement later than the current movement SHALL be waiting. */
+      }
+      requirement earlierOpen : InkReq {
+        doc /* A task note whose part belongs to a movement earlier than the current movement, and whose part has no done, blocker or escalate row, SHALL be waiting. */
+      }
+      requirement noProgressRow : InkReq {
+        doc /* When the symphony has no progress row, no task note SHALL be playing. */
+      }
+      requirement moveNoState : InkReq {
+        doc /* A move row SHALL NOT change a task note's state. */
+      }
+    }
+    requirement testGateMarks : InkReq {
+      doc /* A test-gate row SHALL appear as a mark on the note of the part it checks. */
+    }
+    requirement dependsLinks : InkReq {
+      doc /* Each depends-on edge SHALL be drawn as a link from the depended-on note to the dependent note. */
+    }
+    requirement boundaryResult : InkReq {
+      doc /* Each named boundary SHALL show the result of its boundary review, or show that no review is recorded yet. */
+    }
+    requirement heldConsumers : InkReq {
+      doc /* Each consumer held by a named boundary SHALL be marked held until that boundary's review passes. */
+    }
+    requirement nowMarker : InkReq {
+      doc /* A now marker SHALL be placed from the symphony's progress row. */
+    }
+    requirement progressCounts : InkReq {
+      doc /* The counts shown beside the now marker SHALL come from the symphony's progress row. */
+    }
+    requirement progressMismatch : InkReq {
+      doc /* When the progress row's done or blocked count disagrees with the counts recomputed from the symphony's task, done and blocker rows, taking the latest done or blocker row per part, score mode SHALL show both counts and flag the mismatch. */
+    }
+    requirement closeEnds : InkReq {
+      doc /* The close row SHALL end the score. */
+    }
+    requirement soloLine : InkReq {
+      doc /* A solo job (its ask, task and done rows) SHALL appear as one compact line. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-27", "VER-28", "VER-29", "VER-30", "VER-35"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R61'> AtelierScoreNeedsYou : InkReq {
+    doc /* Score mode SHALL show a Needs you line listing the owner-gated items found in the session's rows. */
+    doc /* Reason: the owner reads on a phone and needs the items waiting on him without reading the whole score. */
+    requirement pendingClose : InkReq {
+      doc /* The Needs you line SHALL list a symphony whose close is written and waits for the owner's merge. */
+    }
+    requirement ownerBlocker : InkReq {
+      doc /* The Needs you line SHALL list a blocker reported to the owner. */
+    }
+    requirement saveWaiting : InkReq {
+      doc /* The Needs you line SHALL list a model Save that waits for the owner. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-27"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R62'> AtelierScorePhone : InkReq {
+    doc /* On a narrow viewport, score mode SHALL break the score into stacked systems. */
+    doc /* Reason: the owner reads the desk on a phone. */
+    requirement jumpChips : InkReq {
+      doc /* On a narrow viewport, score mode SHALL show movement jump chips that move to the chosen movement. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-31"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R63'> AtelierScorePolling : InkReq {
+    doc /* The local page SHALL refresh score mode by periodic GET polling of the local server. */
+    doc /* Reason: live push stays LATER under INK-R47. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-32"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R64'> AtelierScoreUnplaced : InkReq {
+    doc /* A row whose data needed for placement is missing or malformed SHALL be shown as unplaced, with the reason. */
+    doc /* Reason: a guessed position would show a symphony that the rows do not record. */
+    requirement noGuess : InkReq {
+      doc /* Score mode SHALL NOT guess a movement, part, dependency or state that the rows do not state, other than the playing state inferred and labelled under INK-R60. */
+    }
+    requirement unknownKind : InkReq {
+      doc /* A row whose kind score mode does not read SHALL be shown as unplaced, with its kind as the reason. */
+    }
+    requirement noInventedMovement : InkReq {
+      doc /* Score mode SHALL NOT invent a movement that no plan row lists. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-27"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R65'> AtelierScoreSameConstraints : InkReq {
+    doc /* Score mode SHALL keep the loopback-only, read-only and GET-only limits of INK-R43. */
+    doc /* Reason: the score is a new drawing of the same read-only session, not a new surface. */
+    requirement scoreReadsOnly : InkReq {
+      doc /* Score mode SHALL build from only the existing read tools named in INK-R46. */
+    }
+    requirement scoreNoKey : InkReq {
+      doc /* Score mode SHALL keep the Atelier key and every credential out of the browser, as INK-R43 and INK-R46 require. */
+    }
+    requirement scoreLaterKept : InkReq {
+      doc /* Multi-session view and live push SHALL stay LATER, as INK-R47 states. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-32"); :>> group = "atelier-view";
+  }
+
 }

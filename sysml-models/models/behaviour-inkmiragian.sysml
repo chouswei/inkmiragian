@@ -87,4 +87,22 @@ package InkmiragianBehaviour {
     action returnResult;    /* package result or refusal, unchanged; no session id */
     first callPackage then returnResult;
   }
+
+  action def AtelierScoreFlow {
+    doc /* INK-R59 to INK-R65. Score mode of inkmiragian atelier view: one session's symphonies rebuilt from rows and drawn as a score. Same key, read tools and loopback server as AtelierViewFlow. */
+    action loadAtelierKey;        /* as AtelierViewFlow (INK-R46) */
+    action fetchSessionRows;      /* read-only Atelier calls: search, read, traverse, changes */
+    action groupSymphonies;       /* rows bound to each ask row by part-of links; solo jobs kept apart (INK-R59) */
+    action rebuildScore;          /* movements from plan rows, parts from task rows, depends-on edges, states from the latest done, blocker or escalate row per part, playing inferred for a part in the current movement of the latest progress row with no done or blocker row yet and labelled inferred from current movement, later movements waiting, earlier movements with no such row waiting, none playing when there is no progress row, move marks, steer, replan, handoff and stop marks, reviews, digests, progress, close; cross-check progress counts (INK-R59, INK-R60) */
+    action markUnplaced;          /* missing or malformed placement data, or a kind score mode does not read -> unplaced with reason; never invent a movement (INK-R64) */
+    action collectNeedsYou;       /* owner-gated items: pending close or merge, blocker reported to the owner, model Save waiting (INK-R61) */
+    action serveScorePage;        /* 127.0.0.1 only, GET-only; stacked systems and jump chips on a narrow viewport; periodic GET polling (INK-R62, INK-R63, INK-R65) */
+    first loadAtelierKey then fetchSessionRows;
+    first fetchSessionRows then groupSymphonies;
+    first groupSymphonies then rebuildScore;
+    first rebuildScore then markUnplaced;
+    first markUnplaced then collectNeedsYou;
+    first collectNeedsYou then serveScorePage;
+  }
+
 }
