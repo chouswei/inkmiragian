@@ -344,7 +344,7 @@ package InkmiragianRequirements {
       doc /* Each SchLabel SHALL carry xref true when its Eagle label has xref="yes". */
     }
     requirement provenance : InkReq {
-      doc /* Every imported node and edge SHALL carry src=<doc> and gen=<n>, the import generation. */
+      doc /* Every imported node SHALL carry src=<doc> and every imported edge SHALL carry srcDoc=<doc>, and both gen=<n>, the import generation. */
     }
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
@@ -355,13 +355,13 @@ package InkmiragianRequirements {
       doc /* Nodes SHALL be written with MERGE on label and key, then SET of the imported properties. */
     }
     requirement edgeDiff : InkReq {
-      doc /* Edges SHALL be created only when no edge of the same type, ends and src=<doc> exists, found by a read first. */
+      doc /* Edges SHALL be created only when no edge of the same type, ends and srcDoc=<doc> exists, found by a read first. */
     }
     requirement staleNotDeleted : InkReq {
       doc /* An imported item of this doc absent from the new file SHALL be marked stale=true and SHALL NOT be deleted unless prune is true. */
     }
     requirement pruneScope : InkReq {
-      doc /* prune SHALL delete only stale items with src=<doc>. */
+      doc /* prune SHALL delete only stale nodes with src=<doc> and stale edges with srcDoc=<doc>. */
     }
     requirement keepManualEdits : InkReq {
       doc /* A re-import SHALL NOT change or remove properties that schematic_digest does not write. */
