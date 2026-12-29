@@ -276,6 +276,11 @@ function partsNamed(p: Parsed, t: Tasks, stateRowParts: Map<string, string[]>): 
     else if (t.byPart.has(id)) out.add(id);
     else if (/\d/.test(id)) unknown.push(id);
   }
+  // A task named by row id resolves by that id or by the row's own "task" link; otherwise no other link stands in for it.
+  for (const m of p.text.matchAll(/\btask\s*:\s*(r\d{8})\b/gi)) {
+    if (t.byH.has(m[1]!)) out.add(t.partOf.get(m[1]!)!);
+    else if (!p.links.some((l) => l.type === "task" && t.byH.has(l.to))) unknown.push(m[1]!);
+  }
   if (unknown.length) return { parts: [], reason: `names unknown task or part ${unknown.join(", ")}` };
   if (!out.size) for (const l of p.links) if (l.type === "task" && t.byH.has(l.to)) out.add(t.partOf.get(l.to)!);
   if (!out.size) for (const s of p.segments.slice(1)) if (t.byPart.has(s)) out.add(s);
@@ -498,6 +503,8 @@ function rebuildSymphony(ask: Parsed, members: Parsed[], unplaced: UnplacedRow[]
       const movement = stated !== undefined && listed.has(stated) ? stated : undefined;
       if (stated !== undefined && movement === undefined) miss(m, `movement M${stated} is not listed by any plan row`);
       else if (movement === undefined && !partIds.length) miss(m, "states no movement and names no part");
+      // With neither a listed movement nor a part there is nowhere to draw it, so it is only listed as unplaced.
+      if (movement === undefined && !partIds.length) continue;
       marks.push({ rowId: m.h, kind, partIds, label: headline(m), ...(movement !== undefined ? { movement } : {}) });
     }
   }
@@ -547,6 +554,8 @@ function rebuildSymphony(ask: Parsed, members: Parsed[], unplaced: UnplacedRow[]
 
 const SAVE_WAITS = /\b(waits?|waiting|awaiting|awaits|pending|needs)\b[^|]{0,60}\bsave\b|\bsave\b[^|]{0,60}\b(waits?|waiting|awaiting|awaits|pending)\b/i;
 const SAVE_KINDS = new Set(["blocker", "task", "digest", "progress", "handoff"]);
+/** A desk Save waiting for the owner, not any line that happens to say "save". */
+const savePending = (line: string): boolean => SAVE_WAITS.test(line) && /\b(model|desk|owner)\b/i.test(line) && !/\bno\b[^|]{0,20}\bsave\b/i.test(line);
 
 /**
  * INK-R61: owner-gated items the rows state. superseded holds blocker and task rows a later done row has answered, and
@@ -560,7 +569,7 @@ function needsYouFrom(rows: Parsed[], superseded: Set<string>, labelOf: (h: stri
     const first = r.lines[0]!;
     if (r.kind === "close") {
       if (r.segments.some((s) => /^pending$/i.test(s))) add("pendingClose");
-    } else if (SAVE_KINDS.has(r.kind) && SAVE_WAITS.test(first)) add("saveWaiting");
+    } else if (SAVE_KINDS.has(r.kind) && savePending(first)) add("saveWaiting");
     else if (r.kind === "blocker" && (/^owner\b/i.test(field(r, "needs", "reported to", "to") ?? "") || /\breported to (the )?owner\b/i.test(first))) add("ownerBlocker");
   }
   return out;
@@ -667,7 +676,7 @@ export function rebuildScore(sessionName: string, input: ScoreRow[]): AtelierSco
       for (const r of list) if (r.kind === kind && r !== last) superseded.add(r.h);
     }
     const close = latest(list.filter((r) => r.kind === "close"));
-    if (close?.segments.some((x) => /^(merged|killed)$/i.test(x))) for (const r of list) superseded.add(r.h);
+    if (close?.segments.some((x) => /^(merged|killed|shipped|abandoned)$/i.test(x))) for (const r of list) superseded.add(r.h);
     return s;
   });
 

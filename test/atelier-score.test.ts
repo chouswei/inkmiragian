@@ -155,6 +155,13 @@ test("VER-35 INK-R60 INK-R64 playing is inferred only for unrecorded parts of th
   assert.equal(silent.nowMovement, undefined);
 });
 
+test("VER-27 INK-R64 a task named by an unresolvable row id is unplaced, never attached through another link", () => {
+  const stray = inTide("stray", "done", "done | symphony: tide | task: r00000005 | movement: M1 | result: ok", ["cites", "t3"]);
+  const s = score([...BASE, stray]);
+  assert.equal(only(s).notes.find((n) => n.partId === "P3")!.noteState, "waiting");
+  assert.deepEqual(s.unplaced, [{ rowId: h("stray"), reason: "names unknown task or part r00000005" }]);
+});
+
 /* ---------- the page, run against a small stand-in for the DOM ---------- */
 
 class El {
