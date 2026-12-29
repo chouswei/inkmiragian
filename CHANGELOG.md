@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.1
+
+Traces to the SysMLEdge desk inkmiragian@d445086b (exported in #33).
+
+- Fixes to `inkmiragian atelier view` (INK-R46, INK-R66 to INK-R69, VER-36 to VER-40, #34), for the graph and score pages.
+- Your own sessions now open: the view sends a read-only Atelier UserTicket with your key (the session `shared` takes the
+  key alone). Store the ticket once, from stdin, in the keychain:
+  `inkmiragian auth login --with-token --desk atelier-ticket --adapter atelier --face https://atelier.inkmirage.xyz/mcp`,
+  or pipe it to `atelier view --ticket-stdin`. A ticket is never a flag value, and it is scrubbed from errors, pages and JSON.
+- The graph view pages through the whole session. A safety cap (2000 rows, 100 pages) marks the view partial, with the reason.
+- Both pages refresh incrementally, reading only rows the local server does not have yet, and pause while the tab is hidden.
+  The graph page now refreshes by itself; desk revs and Datumleaf part history are re-checked at most every 5 minutes.
+- When Atelier refuses, the page shows the code and next action. Polling stops on `denied`, `access_ended` and
+  `ticket_expired`, and backs off on `rate_limited` and `unavailable`.
+- Tombstoned rows are hidden.
+- The view now calls only Atelier `changes` and `read`, and `atelier view` refuses unknown flags.
+
 ## 0.4.0
 
 Traces to the SysMLEdge desk inkmiragian@a49eecad (exported in #26).
