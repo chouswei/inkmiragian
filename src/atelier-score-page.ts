@@ -1,3 +1,5 @@
+import { POLL_JS } from "./atelier-page-poll.js";
+
 /**
  * INK-R59 to INK-R65. The score mode page: self-contained, read only, refreshed by GET polling of /api/score only (INK-R63).
  * Every row string reaches the page through textContent. No form, no CDN, no push channel, nothing stored in the browser.
@@ -40,11 +42,12 @@ svg.links{position:absolute;left:0;top:0;pointer-events:none}
 <main><div id="msg" class="flag"></div><div id="m"></div></main>
 <script>
 (function(){
+${POLL_JS}
 var GLYPH={done:"●",playing:"◉",waiting:"○",blocker:"■",escalate:"△"};
 var ROLES=[["conductor","Conductor"],["orchestrator","Orchestrator"],["concertmaster","Concertmaster"],["prober","Prober"]];
 var NS="http://www.w3.org/2000/svg";
 var narrow=window.matchMedia("(max-width: 700px)");
-var last="",snap=null,updated=0,busy=false;
+var last="",snap=null,updated=0;
 function h(tag,cls,text,parent){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e}
 function item(cell,cls,text,sub){var e=h("span","item "+cls,text,cell);if(sub)h("small","",sub,e);return e}
 function has(list,v){return list.indexOf(v)>=0}
@@ -157,7 +160,7 @@ function draw(s){
  h("b","",s.needsYou.length?"Needs you · "+s.needsYou.length:"Nothing needs you",needs);
  var what={pendingClose:"waits for your merge",ownerBlocker:"blocker reported to you",saveWaiting:"model Save waits for you"};
  s.needsYou.forEach(function(n){h("div","",what[n.kind]+": "+n.label,needs)});
- if(s.truncated)h("div","flag","The session was not read whole, so this score may be incomplete.",m);
+ if(s.partial)h("div","flag","The session was not read whole, so this score may be incomplete: "+(s.partialReason||""),m);
  s.symphonies.forEach(function(sym,i){var a=h("a","",sym.label,tabs);a.href="#sym"+i;symphony(sym,i,m)});
  if(!s.symphonies.length)h("div","dim","No symphony in this session.",m);
  if(s.soloLines.length){
@@ -170,15 +173,14 @@ function draw(s){
  }
 }
 function age(){if(updated)document.getElementById("age").textContent="Updated "+Math.round((Date.now()-updated)/1000)+" s ago"}
-function load(){
- if(busy)return;busy=true;
- fetch("/api/score",{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
-  var j=JSON.parse(t);
-  if(j.ok===false){document.getElementById("msg").textContent=j.code+": "+j.message;return}
-  document.getElementById("msg").textContent="";updated=Date.now();age();
-  if(t!==last){last=t;snap=j;draw(j)}
- }).catch(function(e){document.getElementById("msg").textContent=String(e)}).then(function(){busy=false});
-}
+var load=poller("/api/score",function(j,t){
+ var msg=document.getElementById("msg");
+ if(j.ok===false){msg.textContent=j.code+": "+j.message;return}
+ msg.textContent=j.refusal?refusalText(j.refusal):"";
+ if(!j.refusal){updated=Date.now();age()}
+ else if(j.lastRev===undefined)return;
+ if(t!==last){last=t;snap=j;draw(j)}
+},function(e){document.getElementById("msg").textContent=String(e)});
 narrow.addEventListener("change",function(){if(snap)draw(snap)});
 load();setInterval(load,20000);setInterval(age,1000);
 })();

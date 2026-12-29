@@ -1,3 +1,4 @@
+import { createAtelierSession, type AtelierRefusal, type AtelierSession, type SessionRow } from "./atelier-session.js";
 import { scrub } from "./errors.js";
 
 /**
@@ -103,83 +104,25 @@ export interface AtelierScoreSnapshot {
   unplaced: UnplacedRow[];
   needsYou: NeedsYouItem[];
   latestSeq?: number;
-  /** Display only: true when the session was too large to read whole, so the score may be incomplete. */
-  truncated?: boolean;
+  lastRev?: string;
+  /** INK-R66: true when not every row was read, so the score may be incomplete. */
+  partial: boolean;
+  partialReason?: string;
+  /** INK-R68 */
+  refusal?: AtelierRefusal;
 }
 
-export interface ScoreRow {
-  h: string;
-  kind: string;
-  text: string;
-  rev: string;
-  truncated: boolean;
-  links: Array<{ type: string; to: string }>;
-}
+export type ScoreRow = SessionRow;
 
 /** The only Atelier calls score mode makes are changes and read, two of the read tools of INK-R46 (INK-R65). */
 export interface ScoreDeps {
   atelier: { call(tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> };
+  /** INK-R67: the server's session cache, kept across polls. Without one the session is listed and read from the start. */
+  session?: AtelierSession;
 }
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
-
-const MAX_PAGES = 100;
-const MAX_ROWS = 2000;
-
-function listOf(reply: Obj): Obj[] {
-  for (const k of ["changes", "rows", "results", "candidates", "items"]) {
-    const v = reply[k];
-    if (Array.isArray(v)) return v.filter((x): x is Obj => isObj(x) && typeof x.h === "string");
-  }
-  return [];
-}
-
-/** INK-R59, R65: every live row of the one session, read with changes (paged) and read. */
-export async function fetchScoreRows(deps: ScoreDeps, sessionName: string): Promise<{ rows: ScoreRow[]; latestSeq?: number; truncated: boolean }> {
-  const base = { session: sessionName, botName: "inkmiragian" };
-  const listed = new Map<string, Obj>();
-  let since = "000000";
-  let latestSeq: number | undefined;
-  let truncated = false;
-  for (let page = 0; ; page++) {
-    const r = await deps.atelier.call("changes", { ...base, since, limit: 100 });
-    for (const c of listOf(r)) {
-      const h = str(c.h);
-      if (c.op === "tombstone" || c.status === "tombstone") listed.delete(h);
-      else listed.set(h, c);
-    }
-    const rev = str(r.rev);
-    if (/^\d+$/.test(rev)) latestSeq = Number(rev);
-    if (r.more !== true) break;
-    const next = str(r.next);
-    if (!next || next === since || page + 1 >= MAX_PAGES) {
-      truncated = true;
-      break;
-    }
-    since = next;
-  }
-  let hs = [...listed.keys()];
-  if (hs.length > MAX_ROWS) {
-    truncated = true;
-    hs = hs.slice(-MAX_ROWS);
-  }
-  const full = new Map<string, Obj>();
-  for (let i = 0; i < hs.length; i += 10) {
-    const rd = await deps.atelier.call("read", { ...base, h: hs.slice(i, i + 10), edges: "summary", maxChars: 32000 });
-    for (const x of listOf(rd)) full.set(str(x.h), x);
-  }
-  const rows: ScoreRow[] = [];
-  for (const h of hs) {
-    const x = full.get(h) ?? listed.get(h)!;
-    if (x.status === "tombstone") continue;
-    const links = Array.isArray(x.links) ? x.links.filter(isObj).map((l) => ({ type: str(l.type), to: str(l.to) })) : [];
-    // A row read could not return has no text, so it cannot be placed: it is flagged like a cut one.
-    rows.push({ h, kind: str(x.kind) || str(listed.get(h)!.kind), text: str(x.text), rev: str(x.rev) || str(listed.get(h)!.rev), truncated: x.truncated === true || !full.has(h), links });
-  }
-  return { rows, truncated, ...(latestSeq !== undefined ? { latestSeq } : {}) };
-}
 
 /* ---------- row text ---------- */
 
@@ -684,7 +627,7 @@ export function rebuildScore(sessionName: string, input: ScoreRow[]): AtelierSco
   for (const r of rows) if (r.kind === "done") for (const l of r.links) if (l.type === "replaces") superseded.add(l.to);
   for (const h of replaced) superseded.add(h);
 
-  return { sessionName, symphonies, soloLines, unplaced, needsYou: needsYouFrom(rows, superseded, (h) => labels.get(h) ?? "") };
+  return { sessionName, partial: false, symphonies, soloLines, unplaced, needsYou: needsYouFrom(rows, superseded, (h) => labels.get(h) ?? "") };
 }
 
 function scrubAll<T>(v: T, secrets: Array<string | null | undefined>): T {
@@ -694,9 +637,10 @@ function scrubAll<T>(v: T, secrets: Array<string | null | undefined>): T {
   return v;
 }
 
-/** INK-R59, R65: fetch and rebuild one session's score; every string is scrubbed (INK-R17). */
+/** INK-R59, R65, R67: refresh and rebuild one session's score; every string is scrubbed (INK-R17). */
 export async function buildAtelierScoreSnapshot(deps: ScoreDeps, sessionName: string, secrets: Iterable<string | null | undefined> = []): Promise<AtelierScoreSnapshot> {
-  const got = await fetchScoreRows(deps, sessionName);
-  const snap = rebuildScore(sessionName, got.rows);
-  return scrubAll({ ...snap, ...(got.latestSeq !== undefined ? { latestSeq: got.latestSeq } : {}), ...(got.truncated ? { truncated: true } : {}) }, [...secrets]);
+  const { rows, ...state } = await (deps.session ?? createAtelierSession(deps.atelier, sessionName)).refresh();
+  // INK-R46: scrubbed before any text is cut, so a cut cannot leave part of a credential behind.
+  const held = [...secrets];
+  return scrubAll({ ...rebuildScore(sessionName, rows.map((r) => ({ ...r, text: scrub(r.text, held) }))), ...state }, held);
 }

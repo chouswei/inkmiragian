@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { POLL_JS } from "./atelier-page-poll.js";
 import { SCORE_HTML } from "./atelier-score-page.js";
 import type { AtelierScoreSnapshot } from "./atelier-score.js";
+import { createAtelierSession, type AtelierRefusal, type AtelierSession } from "./atelier-session.js";
 import { Refusal, scrub } from "./errors.js";
 
 /**
@@ -31,6 +33,12 @@ export interface AtelierGraphSnapshot {
   nodes: GraphNode[];
   edges: GraphEdge[];
   latestSeq?: number;
+  lastRev?: string;
+  /** INK-R66: true when not every row is in the snapshot. */
+  partial: boolean;
+  partialReason?: string;
+  /** INK-R68 */
+  refusal?: AtelierRefusal;
 }
 export interface AtelierViewOptions {
   sessionName: string;
@@ -62,26 +70,31 @@ export function parseCrossDeskRefs(text: string): CrossDeskRefs {
 }
 
 export interface ViewDeps {
-  /** Atelier reads; the caller's connector already enforces search, read, traverse, changes only (INK-R46). */
+  /** Atelier reads; the caller's connector already enforces changes and read only (INK-R46). */
   atelier: { call(tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> };
   /** desk_status for a linked SysMLEdge desk: the current rev of a project, or null when no desk is linked. */
   deskRev(projectId: string): Promise<string | null>;
   /** Datumleaf, no credential; only resolve_part and get_history are called. */
   datumleaf(tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+  /** INK-R67: the server's session cache, kept across polls. Without one the session is listed and read from the start. */
+  session?: AtelierSession;
+  /** Desk and Datumleaf answers kept across polls, so periodic refresh does not ask again for a while. */
+  lookups?: Map<string, { at: number; value: Promise<unknown> }>;
+}
+
+const LOOKUP_MS = 5 * 60_000;
+
+function lookup<T>(deps: ViewDeps, key: string, get: () => Promise<T>): Promise<T> {
+  const hit = deps.lookups?.get(key);
+  if (hit && Date.now() - hit.at < LOOKUP_MS) return hit.value as Promise<T>;
+  const value = get();
+  deps.lookups?.set(key, { at: Date.now(), value });
+  value.catch(() => deps.lookups?.delete(key));
+  return value;
 }
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
-
-/** Row-like objects (with a handle h) from whichever list key a reply uses. */
-function rowsOf(reply: Obj): Obj[] {
-  for (const k of ["rows", "results", "candidates", "changes", "items"]) {
-    const v = reply[k];
-    if (Array.isArray(v)) return v.filter((x): x is Obj => isObj(x) && typeof x.h === "string");
-  }
-  return [];
-}
 
 const DATUM_TOOLS = ["resolve_part", "get_history"] as const;
 
@@ -108,39 +121,14 @@ function scrubDeep<T>(v: T, secrets: Iterable<string | null | undefined>): T {
 }
 
 /**
- * INK-R44, R45, R46. Builds the snapshot with Atelier search, read, traverse and changes; desk_status for desk revs; Datumleaf
- * resolve_part and get_history for part seqs. Every string is scrubbed (INK-R17).
+ * INK-R44, R45, R46, R66 to R69. Builds the snapshot from the session's rows (Atelier changes and read); desk_status for desk
+ * revs; Datumleaf resolve_part and get_history for part seqs. Every string is scrubbed (INK-R17).
  */
 export async function buildAtelierGraphSnapshot(deps: ViewDeps, sessionName: string, secrets: Iterable<string | null | undefined> = []): Promise<AtelierGraphSnapshot> {
-  const base = { session: sessionName, botName: "inkmiragian" };
-  const handles = new Map<string, Obj>();
-  let latestSeq: number | undefined;
-  let ok = 0;
-  let lastErr: unknown;
-  try {
-    const ch = await deps.atelier.call("changes", { ...base, since: "000000" });
-    ok++;
-    const n = Number(str(ch.rev ?? ch.latestSeq));
-    if (Number.isFinite(n) && str(ch.rev ?? ch.latestSeq) !== "") latestSeq = n;
-    for (const r of rowsOf(ch)) handles.set(str(r.h), r);
-  } catch (e) {
-    lastErr = e;
-  }
-  try {
-    for (const r of rowsOf(await deps.atelier.call("search", { ...base, limit: 50 }))) if (!handles.has(str(r.h))) handles.set(str(r.h), r);
-    ok++;
-  } catch (e) {
-    lastErr = e;
-  }
-  if (ok === 0) throw lastErr instanceof Error ? lastErr : new Error("Atelier could not be read");
-
-  const hs = [...handles.keys()].slice(0, 200);
-  const rows = new Map<string, Obj>();
-  for (let i = 0; i < hs.length; i += 10) {
-    const rd = await deps.atelier.call("read", { ...base, h: hs.slice(i, i + 10), edges: "summary", maxChars: 4000 });
-    for (const r of rowsOf(rd)) rows.set(str(r.h), r);
-  }
-  for (const h of hs) if (!rows.has(h)) rows.set(h, handles.get(h)!);
+  const view = await (deps.session ?? createAtelierSession(deps.atelier, sessionName)).refresh();
+  // INK-R46: scrubbed before any text is cut, so a cut cannot leave part of a credential behind.
+  const held = [...secrets];
+  const rows = new Map(view.rows.map((r) => [r.h, { ...r, text: scrub(r.text, held) }]));
 
   const nodes = new Map<string, GraphNode>();
   const edges: GraphEdge[] = [];
@@ -152,36 +140,22 @@ export async function buildAtelierGraphSnapshot(deps: ViewDeps, sessionName: str
     edges.push(e);
   };
   for (const [h, r] of rows) {
-    const text = str(r.text) || str(r.snippet) || str(r.title);
-    const first = text.split("\n")[0]!.slice(0, 90);
-    nodes.set(h, { nodeId: h, kind: "atelierRow", label: `${str(r.kind) ? str(r.kind) + " | " : ""}${first}`, stale: false, detail: text.slice(0, 4000) });
+    const first = r.text.split("\n")[0]!.slice(0, 90);
+    nodes.set(h, { nodeId: h, kind: "atelierRow", label: `${r.kind ? r.kind + " | " : ""}${first}`, stale: false, detail: r.text.slice(0, 4000) });
   }
-  for (const [h, r] of rows) {
-    if (Array.isArray(r.links)) for (const l of r.links) if (isObj(l) && str(l.to) && nodes.has(str(l.to))) addEdge({ sourceId: h, targetId: str(l.to), kind: "atelierLink", relation: str(l.type) || "link" });
-  }
-  for (const h of hs.slice(0, 50)) {
-    try {
-      const t = await deps.atelier.call("traverse", { ...base, from: h, dir: "out", depth: 1 });
-      if (Array.isArray(t.edges)) for (const e of t.edges) if (isObj(e)) {
-        const s = str(e.from ?? e.source);
-        const d = str(e.to ?? e.target);
-        if (nodes.has(s) && nodes.has(d)) addEdge({ sourceId: s, targetId: d, kind: "atelierLink", relation: str(e.type) || "link" });
-      }
-    } catch {
-      /* the links on the rows already cover it */
-    }
-  }
+  // INK-R69: edges come from the links read returned.
+  for (const [h, r] of rows) for (const l of r.links) if (nodes.has(l.to)) addEdge({ sourceId: h, targetId: l.to, kind: "atelierLink", relation: l.type || "link" });
 
   // INK-R44 cross-desk references, INK-R45 staleness.
   const rowIds = [...nodes.keys()];
   for (const h of rowIds) {
-    const refs = parseCrossDeskRefs(str(rows.get(h)!.text) || str(rows.get(h)!.snippet));
+    const refs = parseCrossDeskRefs(rows.get(h)!.text);
     for (const d of refs.deskRevs) {
       const id = `desk:${d.projectId}@${d.rev}`;
       if (!nodes.has(id)) {
         const node: GraphNode = { nodeId: id, kind: "deskRev", label: `${d.projectId}@${d.rev}`, stale: false };
         try {
-          const cur = await deps.deskRev(d.projectId);
+          const cur = await lookup(deps, `desk:${d.projectId}`, () => deps.deskRev(d.projectId));
           if (cur && !cur.startsWith(d.rev) && !d.rev.startsWith(cur)) Object.assign(node, { stale: true, staleReason: "the desk moved to a different rev", currentRef: `${d.projectId}@${cur}` });
         } catch {
           /* no linked desk or unreadable: not flagged */
@@ -207,7 +181,7 @@ export async function buildAtelierGraphSnapshot(deps: ViewDeps, sessionName: str
         ];
         for (const [tool, args] of calls) {
           try {
-            head = seqOf(await deps.datumleaf(tool, args));
+            head = seqOf(await lookup(deps, `${tool}:${p.partId}`, () => deps.datumleaf(tool, args)));
           } catch {
             head = null;
           }
@@ -219,8 +193,9 @@ export async function buildAtelierGraphSnapshot(deps: ViewDeps, sessionName: str
       addEdge({ sourceId: h, targetId: id, kind: "refsDatumleafPart" });
     }
   }
-  const snap: AtelierGraphSnapshot = { sessionName, nodes: [...nodes.values()], edges, ...(latestSeq !== undefined ? { latestSeq } : {}) };
-  return scrubDeep(snap, secrets);
+  const { rows: _rows, ...state } = view;
+  const snap: AtelierGraphSnapshot = { sessionName, nodes: [...nodes.values()], edges, ...state };
+  return scrubDeep(snap, held);
 }
 
 /** INK-R43: a self-contained read-only page. No form, no button that writes, no CDN, nothing stored in the browser. */
@@ -241,6 +216,7 @@ aside{width:340px;border-left:1px solid #d0d7de;padding:12px;overflow:auto;white
 <main><div id="g"></div><aside id="d">Click a node.</aside></main>
 <script>
 (function(){
+${POLL_JS}
 var COL={atelierRow:"#2f81f7",deskRev:"#8250df",proposal:"#2da44e",datumleafPart:"#d29922"};
 var NS="http://www.w3.org/2000/svg";
 function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
@@ -259,10 +235,17 @@ function draw(s){
   el("circle",{cx:p.x,cy:p.y,r:7,fill:COL[n.kind]||"#999",stroke:n.stale?"#bc4c00":"#fff","stroke-width":n.stale?3:1},q);
   var t=el("text",{x:p.x+11,y:p.y+4},q);t.textContent=(n.stale?"\\u26A0 ":"")+n.label.slice(0,34);
   q.addEventListener("click",function(){show(n)})});
- document.getElementById("s").textContent=s.nodes.length+" nodes, "+s.edges.length+" edges, "+s.nodes.filter(function(n){return n.stale}).length+" stale";
+ document.getElementById("s").textContent=s.nodes.length+" nodes, "+s.edges.length+" edges, "+s.nodes.filter(function(n){return n.stale}).length+" stale"+(s.partial?" · partial: "+(s.partialReason||"not every row is shown"):"");
 }
-function load(){fetch("/api/graph",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.ok===false)document.getElementById("s").textContent=j.code+": "+j.message;else draw(j)}).catch(function(e){document.getElementById("s").textContent=String(e)})}
-document.getElementById("r").addEventListener("click",load);load();
+var last="";
+var load=poller("/api/graph",function(j,t){
+ var s=document.getElementById("s");
+ if(j.ok===false){last="";s.textContent=j.code+": "+j.message;return}
+ if(t===last)return;last=t;
+ if(!j.refusal||j.lastRev!==undefined)draw(j);
+ if(j.refusal)s.textContent=refusalText(j.refusal);
+},function(e){last="";document.getElementById("s").textContent=String(e)});
+document.getElementById("r").addEventListener("click",load);load();setInterval(load,20000);
 })();
 </script></body></html>`;
 

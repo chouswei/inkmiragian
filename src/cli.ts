@@ -4,8 +4,9 @@ import { defaultDeps, operations, type Deps } from "./app.js";
 import { DEFAULT_ACCOUNT_HOST } from "./config.js";
 import { errorBody, Refusal } from "./errors.js";
 import { serveStdio } from "./mcp.js";
-import { connectAtelier } from "./adapters/atelier.js";
+import { ATELIER_KEY_NAME, ATELIER_TICKET_NAME, connectAtelier } from "./adapters/atelier.js";
 import { buildAtelierScoreSnapshot } from "./atelier-score.js";
+import { createAtelierSession } from "./atelier-session.js";
 import { buildAtelierGraphSnapshot, startAtelierViewServer } from "./atelier-view.js";
 
 /**
@@ -28,7 +29,7 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open", "write", "prune"]);
+const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open", "write", "prune", "ticket-stdin"]);
 
 function parse(argv: string[]): Parsed {
   const pos: string[] = [];
@@ -55,7 +56,7 @@ inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth
 inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]
 inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Eagle 6+ / Fusion .sch into a MemNet circuit graph; default is a dry run; --write needs the local serve started by: schematic-digest memnet up)
-inkmiragian atelier view [--session S] [--port N] [--no-open]   (local 127.0.0.1-only, read-only graph page of one Atelier session, with a score mode at /score; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp)
+inkmiragian atelier view [--session S] [--port N] [--no-open] [--ticket-stdin]   (local 127.0.0.1-only, read-only graph page of one Atelier session, with a score mode at /score; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp; a read-only Atelier UserTicket is also needed, except for the session shared: store it with: auth login --with-token --desk atelier-ticket --adapter atelier --face https://atelier.inkmirage.xyz/mcp, or give it on stdin with --ticket-stdin)
 inkmiragian help [command] | inkmiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
 tokens: OS keychain, else a 0600 file; INKMIRAGIAN_KEYCHAIN=auto|keychain|file overrides (default auto)
 desks: sysmledge (read and sync), datumleaf (public, read only, 13 read tools incl. neighbors, traverse, path, guide: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs)`;
@@ -229,16 +230,25 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
       }
     }
     if (a === "atelier" && b === "view") {
+      // INK-R46: neither credential is ever an argument. The flag is not echoed, since its name may carry a value.
+      if ([...flags.keys()].some((k) => !["session", "port", "no-open", "ticket-stdin"].includes(k))) {
+        throw new Refusal("usage", "atelier view takes only --session, --port, --no-open and --ticket-stdin; a key or ticket is never an argument");
+      }
       const sessionName = flag("session") ?? deps.env.INKMIRAGIAN_ATELIER_SESSION;
       if (!sessionName) throw new Refusal("usage", "atelier view needs --session <name> (or INKMIRAGIAN_ATELIER_SESSION)");
       const port = flag("port") === undefined ? 0 : Number(flag("port"));
       if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Refusal("usage", "--port must be 0 to 65535");
-      // INK-R46: the key comes from the KeyStore only; it is never an argument.
-      const atelier = await connectAtelier(deps.account.store);
-      const key = await deps.account.store.get("desk:atelier");
-      secrets = [...secrets, ...(key ? [key] : [])];
+      const piped = flags.get("ticket-stdin") === true ? (await io.stdin()).trim() : undefined;
+      if (piped === "") throw new Refusal("usage", "put the ticket on stdin");
+      const key = await deps.account.store.get(ATELIER_KEY_NAME);
+      const ticket = piped ?? (await deps.account.store.get(ATELIER_TICKET_NAME));
+      secrets = [...secrets, ...[key, ticket].filter((s): s is string => !!s).map((s) => s.trim())];
+      const atelier = await connectAtelier(deps.account.store, { session: sessionName, ...(piped !== undefined ? { ticket: piped } : {}) });
       const viewDeps = {
         atelier,
+        // INK-R67: one cache for both pages, for as long as the server runs.
+        session: createAtelierSession(atelier, sessionName),
+        lookups: new Map<string, { at: number; value: Promise<unknown> }>(),
         async deskRev(projectId: string) {
           const row = (await ops.desksList()).find((d) => d.adapter === "sysmledge" && d.projectId === projectId);
           if (!row) return null;
