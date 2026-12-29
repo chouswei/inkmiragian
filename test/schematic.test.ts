@@ -167,8 +167,8 @@ test("VER-22 INK-R49 a write stores the graph with its document key and generati
   for (const e of fake.edges) assert.deepEqual([e.props["srcDoc"], e.props["gen"], e.props["src"]], ["demo", "1", undefined], e.type);
   assert.equal(fake.node("SchDoc", "demo")!.props["sourceSha256"], body["sourceSha256"]);
   assert.equal(fake.node("SchSheet", "demo/sheet/1")!.props["title"], "Input side & indicator");
-  // Only mutate is sent: no session is opened, closed or changed.
-  assert.deepEqual([...new Set(fake.requests.map((q) => q.args[0]))], ["mutate"]);
+  // Only reads and mutates are sent: no session is opened, closed or changed.
+  assert.ok(fake.requests.every((q) => q.args[0] === "mutate" || (q.args[0] === "query" && q.args[1] === "gql-read")));
   assert.ok(fake.requests.every((q) => q.stdin.split("\n").length <= 1001));
 });
 
@@ -207,6 +207,104 @@ test("VER-22 INK-R49 a non-loopback host, a wrong session and a dead port refuse
   const dead = await call({ ...input });
   assert.equal(JSON.parse(dead.text).code, "memnetUnavailable");
   assert.ok(!dead.text.includes(fake.session));
+});
+
+type Fake = Awaited<ReturnType<typeof memnet>>;
+
+const write = (fake: Fake, extra: Partial<DigestInput> = {}) =>
+  schematicDigest({ file: FIXTURE, doc: "demo", dryRun: false, session: fake.session, port: fake.port, ...extra });
+
+/** The fixture with R3 and its connections taken out and R1 given another value. */
+async function changedFixture(): Promise<string> {
+  const before = await readFile(FIXTURE, "utf8");
+  const after = before
+    .replace(/<part name="R3"[^>]*\/>/, "")
+    .replace(/<instance part="R3"[^>]*\/>/g, "")
+    .replace(/<pinref part="R3"[^>]*\/>/g, "")
+    .replace('value="1k"', 'value="1k5"');
+  assert.ok(!after.includes('"R3"') && after.includes('value="1k5"'));
+  const file = join(await tmp(), "two-sheet.sch");
+  await writeFile(file, after);
+  return file;
+}
+
+const state = (fake: Fake) => JSON.stringify([fake.nodes, fake.edges.map((e) => [e.type, e.from.props["key"], e.to.props["key"], e.props])]);
+const rowsOf = (fake: Fake) => fake.nodes.length + fake.edges.length;
+const staleItems = (fake: Fake) => [...fake.nodes, ...fake.edges].filter((x) => x.props["stale"] === "true").length;
+
+test("VER-22 INK-R51 the same file again writes nothing", async (t) => {
+  const fake = await memnet(t);
+  await write(fake);
+  const before = state(fake);
+  const sent = fake.requests.length;
+  const again = await write(fake);
+  assert.deepEqual([again.noop, again.created, again.updated, again.unchanged, again.stale, again.pruned], [true, 0, 0, NODES + EDGES, 0, 0]);
+  assert.equal(state(fake), before);
+  // Nothing but reads and the schema probe's dry run.
+  assert.ok(fake.requests.slice(sent).every((q) => q.args[0] === "query" || q.args.includes("--dry-run")));
+  assert.equal((await write(fake, { prune: true })).noop, true);
+});
+
+test("VER-22 INK-R51 writing again after a stopped write gives no duplicates, across read pages", async (t) => {
+  const fake = await memnet(t);
+  fake.page = 3;
+  await write(fake);
+  // As if the first write had stopped before recording the sha.
+  fake.node("SchDoc", "demo")!.props["sourceSha256"] = " ";
+  const again = await write(fake);
+  assert.deepEqual([again.noop, again.created, again.updated, again.unchanged], [false, 0, 0, NODES + EDGES]);
+  assert.equal(fake.nodes.length, NODES);
+  assert.equal(fake.edges.length, EDGES);
+  for (const x of [...fake.nodes, ...fake.edges]) assert.equal(x.props["gen"], "2");
+});
+
+test("VER-22 INK-R51 a changed file flags what is gone, keeps hand-added properties, and prune deletes only that", async (t) => {
+  const fake = await memnet(t);
+  await write(fake);
+  await write(fake, { doc: "other" });
+  const r1 = () => fake.node("SchPart", "demo/part/R1")!;
+  const marked = () => fake.edges.find((e) => e.type === "gateOf" && e.from.props["key"] === "demo/gate/R1/G$1")!;
+  r1().props["note"] = "checked by hand";
+  marked().props["note"] = "mine";
+  const rows = rowsOf(fake);
+  const file = await changedFixture();
+
+  const r = await write(fake, { file });
+  assert.deepEqual([r.noop, r.created, r.pruned], [false, 0, 0]);
+  assert.ok(r.updated >= 1);
+  assert.ok(r.stale > 0);
+  assert.equal(staleItems(fake), r.stale);
+  assert.equal(rowsOf(fake), rows);
+  assert.equal(fake.node("SchPart", "demo/part/R3")!.props["stale"], "true");
+  assert.equal(fake.node("SchPart", "other/part/R3")!.props["stale"], "false");
+  assert.equal(r1().props["value"], "1k5");
+  assert.equal(r1().props["note"], "checked by hand");
+  assert.equal(marked().props["note"], "mine");
+
+  const pruned = await write(fake, { file, prune: true });
+  assert.deepEqual([pruned.noop, pruned.pruned, pruned.stale], [false, r.stale, 0]);
+  assert.equal(rowsOf(fake), rows - r.stale);
+  assert.equal(staleItems(fake), 0);
+  assert.equal(fake.node("SchPart", "demo/part/R3"), undefined);
+  assert.ok(fake.node("SchPart", "other/part/R3"));
+  assert.equal(r1().props["note"], "checked by hand");
+  assert.equal((await write(fake, { file, prune: true })).noop, true);
+});
+
+test("VER-22 INK-R51 one write with prune deletes removed items, and an item that returns is no longer stale", async (t) => {
+  const fake = await memnet(t);
+  await write(fake);
+  const file = await changedFixture();
+  const flagged = await write(fake, { file });
+  const back = await write(fake);
+  assert.deepEqual([back.created, back.stale, staleItems(fake)], [0, 0, 0]);
+  assert.ok(back.updated >= flagged.stale);
+  const pruned = await write(fake, { file, prune: true });
+  assert.equal(pruned.pruned, flagged.stale);
+  assert.equal(rowsOf(fake), NODES + EDGES - flagged.stale);
+  const restored = await write(fake);
+  assert.equal(restored.created, flagged.stale);
+  assert.equal(rowsOf(fake), NODES + EDGES);
 });
 
 test("INK-R48 the CLI gives the same result as the tool, help lists it, and --write needs --session", async (t) => {

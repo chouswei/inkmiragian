@@ -4,7 +4,7 @@ import { basename } from "node:path";
 import { Refusal } from "../errors.js";
 import { parseSchematic } from "./eagle.js";
 import { EDGE_KINDS, NODE_KINDS } from "./graph.js";
-import { writeGraph, type WriteCounts } from "./memnet.js";
+import { writeGraph, type WriteCounts } from "./reimport.js";
 
 /** INK-R48, INK-R49. The one operation behind the schematic_digest tool and the CLI command. */
 export const DEFAULT_PORT = 18765;
@@ -53,14 +53,13 @@ export async function schematicDigest(input: DigestInput, host = "127.0.0.1"): P
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Refusal("usage", "port must be 1 to 65535");
   if (!dryRun && !input.session) throw new Refusal("sessionRequired", "writing needs a MemNet session opened with the circuit SCHEMA map; nothing was written");
   if (input.session !== undefined && !SESSION_RE.test(input.session)) throw new Refusal("usage", "session is not a valid MemNet session id");
-  if (!dryRun && input.prune) throw new Refusal("usage", "prune is not available yet");
 
   const { text, sha256 } = await readSchematicFile(input.file);
   const sch = parseSchematic(text, input.doc, basename(input.file).replace(/\.sch$/i, ""));
 
   const written: WriteCounts = dryRun
     ? { noop: false, created: 0, updated: 0, unchanged: 0, stale: 0, pruned: 0 }
-    : await writeGraph({ host, port, session: input.session! }, sch.graph, input.doc, sha256);
+    : await writeGraph({ host, port, session: input.session! }, sch.graph, input.doc, sha256, input.prune ?? false);
   return {
     dryRun,
     sourceSha256: sha256,

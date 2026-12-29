@@ -85,3 +85,10 @@ Before a write, run `memnet serve` and open a session whose SCHEMA map declares 
 lacks one is refused with the lines to use. The tool never opens or closes a session and sends no credential.
 Nodes carry the document name as `src`; edges carry it as `srcDoc`, because MemNet keeps `src` on an edge for its
 start node.
+
+Writing the same schematic again leaves the same graph. The file's sha256 is kept on `SchDoc`; an unchanged file
+writes nothing (`noop: true`). A changed file updates nodes, adds only missing edges and flags what is gone with
+`stale=true`, without deleting it. `--prune` (`prune: true`) deletes this document's stale items. Deleting a stale
+node also removes any edge you added to it by hand. Properties you add yourself are never changed or removed. A
+property that becomes empty in the schematic is stored as one space, because MemNet ignores an empty `SET`. In the
+result, `stale` is the number of items of this document that are flagged after the write.

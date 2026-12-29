@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { connect } from "node:net";
 import { Refusal } from "../errors.js";
-import { NODE_KINDS, NODE_PROPS, type Graph, type GraphEdge, type GraphNode, type Ref } from "./graph.js";
+import { NODE_KINDS, NODE_PROPS, type GraphEdge, type GraphNode, type Ref } from "./graph.js";
 
 /**
- * INK-R49, INK-R48. The local memnet serve client and graph writer. It connects to loopback only, sends the
+ * INK-R49, INK-R48. The local memnet serve client and the statements that create the graph. It connects to loopback only, sends the
  * length-prefixed JSON command envelope with no credential, and never opens, closes or changes a session.
  * No error message carries the session id or the server's own error text, only its error code.
  */
@@ -103,6 +103,34 @@ function batches(lines: string[]): string[][] {
   return out;
 }
 
+export type Row = Record<string, unknown>;
+
+/** Every row of one bounded read, following the cursor. An edge type the session has never seen gives no rows. */
+export async function read(t: Target, query: string): Promise<Row[]> {
+  const rows: Row[] = [];
+  let page = ["--paged"];
+  for (;;) {
+    const r = await roundTrip(t, { args: ["query", "gql-read", "--query", query, "--session", t.session, ...page], stdin: "" });
+    if (r.exitCode !== 0 && /@ERR:\s*unknown_relation\b/.test(r.stderr)) return rows;
+    check(r);
+    let cursor = "-";
+    for (const line of r.stdout.split("\n")) {
+      if (line.startsWith("@ROW: ")) {
+        try {
+          rows.push(JSON.parse(line.slice(line.indexOf("|") + 1)) as Row);
+        } catch {
+          throw unavailable("sent a row that is not JSON");
+        }
+      } else if (line.startsWith("@STAT: read_cursor|")) {
+        cursor = line.split("|")[1] ?? "-";
+      }
+    }
+    if (cursor === "-") return rows;
+    if (rows.length > SESSION_ROW_CAP) throw unavailable("returned more rows than a session holds");
+    page = ["--cursor", cursor];
+  }
+}
+
 /** Sends GQL mutate lines, at most BATCH_LINES in one request. */
 export async function mutate(t: Target, lines: string[], dryRun = false): Promise<void> {
   for (const batch of batches(lines)) {
@@ -123,13 +151,17 @@ export function quote(v: string): string {
   return `'${s}'`;
 }
 
-/** MemNet finds the end of a MERGE pattern at the last "})", so a SET value must not hold one. */
-const setValue = (v: string): string => quote(v.replace(/\}(?=\s*\))/g, "]"));
+/**
+ * The string MemNet ends up holding for a SET value. It finds the end of a MERGE pattern at the last "})", so a
+ * value must not hold one, and control characters other than line breaks and tabs are dropped.
+ */
+export const held = (v: string): string =>
+  v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]/g, "").replace(/\}(?=\s*\))/g, "]");
 
-const pattern = (name: string, r: Ref): string => `(${name}:${r.label} {key:${quote(r.key)}})`;
+export const pattern = (name: string, r: Ref): string => `(${name}:${r.label} {key:${quote(r.key)}})`;
 
 export function mergeNodeLine(n: GraphNode, props: Record<string, string>): string {
-  const set = Object.entries(props).map(([k, v]) => `n.${k} = ${setValue(v)}`);
+  const set = Object.entries(props).map(([k, v]) => `n.${k} = ${quote(held(v))}`);
   return `MERGE ${pattern("n", n)} SET ${set.join(", ")}`;
 }
 
@@ -150,34 +182,4 @@ export function createEdgeLine(e: GraphEdge, doc: string, gen: string): string {
 /** Refuses, writing nothing, unless the session knows all eight labels. A dry-run mutate stores nothing. */
 export async function probeSchema(t: Target): Promise<void> {
   await mutate(t, NODE_KINDS.map((k) => `CREATE (n:${k} {key:'probe'})`), true);
-}
-
-export function assertFits(graph: Graph): void {
-  const rows = graph.nodes.length + graph.edges.length;
-  if (rows > SESSION_ROW_CAP) {
-    throw new Refusal("memnetUnavailable", `the graph needs ${rows} rows and a MemNet session holds at most ${SESSION_ROW_CAP}; nothing was written`);
-  }
-}
-
-export interface WriteCounts {
-  noop: boolean;
-  created: number;
-  updated: number;
-  unchanged: number;
-  stale: number;
-  pruned: number;
-}
-
-/** First import of a document: MERGE the nodes, CREATE the edges, then record the source sha256 on SchDoc. */
-export async function writeGraph(t: Target, graph: Graph, doc: string, sourceSha256: string): Promise<WriteCounts> {
-  assertLoopback(t.host);
-  assertFits(graph);
-  await probeSchema(t);
-  const gen = "1";
-  const stamp = { src: doc, gen, stale: "false" };
-  await mutate(t, graph.nodes.map((n) => mergeNodeLine(n, { ...n.props, ...stamp })));
-  await mutate(t, graph.edges.map((e) => createEdgeLine(e, doc, gen)));
-  // Last, so a write that stopped half way is not taken for a finished one.
-  await mutate(t, [mergeNodeLine({ label: "SchDoc", key: doc, props: {} }, { sourceSha256 })]);
-  return { noop: false, created: graph.nodes.length + graph.edges.length, updated: 0, unchanged: 0, stale: 0, pruned: 0 };
 }
