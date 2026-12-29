@@ -9,7 +9,7 @@ import { configDir } from "./config.js";
 import { assertSafeFile, deskDiff, deskStatus, pull, stampVerify, type ClientFs, type DeskClient, type PullOpts, type Runner } from "./core.js";
 import { Refusal, scrub } from "./errors.js";
 import { assertRelayAllowed, relayCall } from "./relay.js";
-import { schematicDigest, type DigestInput } from "./schematic/digest.js";
+import { digestSchematic, type DigestInput } from "schematic-digest";
 import { STAMP_PATH } from "./stamp.js";
 import { openStore } from "./store.js";
 
@@ -133,8 +133,8 @@ export function operations(deps: Deps) {
       assertSafeFile(stamp);
       return stampVerify(deps.fs, file, stamp);
     },
-    // INK-R48: local file and local memnet serve only; no desk, account or credential.
-    schematicDigest: (input: DigestInput) => schematicDigest(input),
+    // INK-R48, INK-R58: a thin call to the schematic-digest package; no desk, account or credential.
+    schematicDigest: (input: DigestInput) => digestSchematic(input, { env: deps.env }),
     heldSecrets: () => heldSecrets(deps.account),
   };
 }

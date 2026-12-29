@@ -72,23 +72,16 @@ remote). Credit for the ported core: `NOTICE.md`.
 ## Schematic digest
 
 ```
+npx --no schematic-digest memnet up                                       # once: your own memnet serve on 127.0.0.1
 inkmiragian schematic digest board.sch --doc myboard                      # dry run: counts, warnings, sha256
-inkmiragian schematic digest board.sch --doc myboard --write --session S  # write to memnet serve on 127.0.0.1:18765
+inkmiragian schematic digest board.sch --doc myboard --write              # write the circuit graph
 ```
 
-Reads an Autodesk Fusion / Eagle 6+ schematic into a circuit graph: `SchDoc`, `SchSheet`, `SchPart`, `SchGate`,
-`SchPin`, `SchNet`, `SchSeg`, `SchLabel` nodes joined by `hasSheet`, `sheetOf`, `gateOf`, `pinOf`, `pinGate`,
-`pinOnNet`, `segOf`, `segOnSheet`, `segPin`, `labelOf` and `labelOnSheet` edges. No positions or wires are stored.
-Buses, attributes other than value, plain texts, frames, modules and variants are counted in `warnings`.
+`schematic_digest` is a thin call to the [schematic-digest](https://github.com/chouswei/schematic-digest) package,
+which reads an Autodesk Fusion / Eagle 6+ schematic into a MemNet circuit graph (no geometry). Its input, result and
+refusals are passed through unchanged; see its README for the graph schema, re-import and `--prune` behaviour, the row
+cap and the stored sessions. A write goes only to the local serve that `schematic-digest memnet up` started (it needs
+memnet 0.23.x installed). inkmiragian starts and stops no serve and keeps no session file.
 
-Before a write, run `memnet serve` and open a session whose SCHEMA map declares the eight labels; a session that
-lacks one is refused with the lines to use. The tool never opens or closes a session and sends no credential.
-Nodes carry the document name as `src`; edges carry it as `srcDoc`, because MemNet keeps `src` on an edge for its
-start node.
-
-Writing the same schematic again leaves the same graph. The file's sha256 is kept on `SchDoc`; an unchanged file
-writes nothing (`noop: true`). A changed file updates nodes, adds only missing edges and flags what is gone with
-`stale=true`, without deleting it. `--prune` (`prune: true`) deletes this document's stale items. Deleting a stale
-node also removes any edge you added to it by hand. Properties you add yourself are never changed or removed. A
-property that becomes empty in the schematic is stored as one space, because MemNet ignores an empty `SET`. In the
-result, `stale` is the number of items of this document that are flagged after the write.
+The dependency is currently pinned to a git commit of schematic-digest. It must become a version range before
+inkmiragian is published.

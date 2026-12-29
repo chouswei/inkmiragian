@@ -9,7 +9,12 @@ Traces to the SysMLEdge desk inkmiragian@0832f8da.
   `--write` sends the graph to the local memnet serve on 127.0.0.1.
 - Writing a schematic again is idempotent: no duplicate nodes or edges, an unchanged file is a no-op, removed items
   are flagged `stale=true` and deleted only with `prune`, and hand-added properties are kept.
-- New refusal codes: `notXml`, `sessionRequired`, `schemaMissing`, `memnetUnavailable`, `nonLoopbackHost`.
+- New refusal codes: `notXml`, `sessionRequired`, `schemaMissing`, `memnetUnavailable`, `nonLoopbackHost`,
+  `graphExceedsCap`, `memnetNotFound`, `memnetNotRunning`.
+- `schematic_digest` is a thin call to the [schematic-digest](https://github.com/chouswei/schematic-digest) package
+  (INK-R58), which now holds the parser, the graph writer, the local memnet serve and the stored sessions. A write
+  needs `schematic-digest memnet up`; a session is no longer required, the result carries `rowCap`, and inkmiragian
+  has no `memnet` commands of its own. Traces to inkmiragian@e069a7da.
 
 ## 0.2.0
 
