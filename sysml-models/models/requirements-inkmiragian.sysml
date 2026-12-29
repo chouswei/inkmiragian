@@ -1,6 +1,6 @@
 /*
   inkmiragian -- requirements, draft 2026-12-18 (model first).
-  ID scheme: INK-Rnn (47 requirements). Every v1 scope item has one id.
+  ID scheme: INK-Rnn (54 requirements; INK-R48 to INK-R54 at the end of this file). Every v1 scope item has one id.
   Code and tests must cite an id (AGENTS.md). Release gate = INK-R35 (exam G).
   Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app);
   2026-12-19 t231u (cleanups, 0.13.0 alignment, sign-in), t238u/t239u (one login, one shared token for all desks);
@@ -126,7 +126,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
-    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier. */
+    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49). */
     doc /* Reason: updated 2026-12-28 (t469s2200) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
   }
@@ -155,7 +155,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "tools";
   }
   requirement <'INK-R28'> MutatingAnnotation : InkReq {
-    doc /* desk_pull SHALL be annotated mutating in MCP tool annotations; all other tools read-only. */
+    doc /* desk_pull SHALL be annotated mutating in MCP tool annotations; schematic_digest SHALL be annotated mutating only when dryRun is false (INK-R48); all other tools read-only. */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-03"); :>> group = "tools";
   }
   requirement <'INK-R33'> Idempotent : InkReq {
@@ -289,5 +289,109 @@ package InkmiragianRequirements {
   requirement <'INK-R36'> ModelFirst : InkReq {
     doc /* Product code SHALL trace to an INK-R id; a change to behaviour starts with a change to this model. */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "release";
+  }
+
+  /* ---------- Schematic digest into MemNet (owner card t813s4032, 2026-12-29) ---------- */
+  requirement <'INK-R48'> SchematicDigestTool : InkReq {
+    doc /* inkmiragian SHALL offer schematic_digest as its seventh MCP tool, and inkmiragian schematic digest <file> as the CLI command with the same result, reading an Autodesk Fusion / Eagle schematic (.sch XML) into a MemNet circuit graph. */
+    doc /* Reason: owner idea relayed 2026-12-29, edit the circuit in the knowledge graph, then project it as an Endleaf circuits document; owner card t813s4032 places it inside inkmiragian. */
+    requirement inputs : InkReq {
+      doc /* schematic_digest SHALL take file, doc, optional session, dryRun (default true) and prune (default false), and an optional local serve port. */
+    }
+    requirement dryRunOption : InkReq {
+      doc /* With dryRun true, schematic_digest SHALL parse the file and return counts, warnings and the source sha256, and SHALL NOT connect to MemNet. */
+    }
+    requirement sessionRequired : InkReq {
+      doc /* With dryRun false, schematic_digest SHALL need session and SHALL refuse with a code and write nothing when it is missing. */
+    }
+    requirement noSessionLifecycle : InkReq {
+      doc /* schematic_digest SHALL NOT open, close or change the limits of a MemNet session; the target session is opened beforehand with the circuit SCHEMA map. */
+    }
+    requirement missingLabels : InkReq {
+      doc /* When the target session lacks a circuit node label, schematic_digest SHALL refuse and return the SCHEMA map lines to use, writing nothing. */
+    }
+    requirement xmlGuards : InkReq {
+      doc /* The XML reader SHALL resolve no DTD and no external entity, SHALL cap the file size, and SHALL refuse a non-XML or pre-version-6 .sch file with a code. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21", "VER-22"); :>> group = "schematic-digest";
+  }
+
+  requirement <'INK-R49'> LocalMemNetServeWrite : InkReq {
+    doc /* With dryRun false, schematic_digest SHALL write the circuit graph to the local memnet serve on 127.0.0.1 from its first release. */
+    doc /* Reason: owner card t813s4032, option (b): the tool writes to the local memnet serve on 127.0.0.1 from the start. */
+    requirement loopbackOnly : InkReq {
+      doc /* schematic_digest SHALL connect to memnet serve only on 127.0.0.1 (or ::1) and SHALL refuse any other host. */
+    }
+    requirement noCredential : InkReq {
+      doc /* schematic_digest SHALL send no credential to memnet serve and SHALL never print or log a session id (INK-R17). */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-22"); :>> group = "schematic-digest";
+  }
+
+  requirement <'INK-R50'> SchematicGraphSchema : InkReq {
+    doc /* The circuit graph SHALL use the eight node labels SchDoc, SchSheet, SchPart, SchGate, SchPin, SchNet, SchSeg and SchLabel, and the eleven edge types hasSheet, sheetOf, gateOf, pinOf, pinGate, pinOnNet, segOf, segOnSheet, segPin, labelOf and labelOnSheet. */
+    doc /* Reason: Endleaf needs nets as first-class nodes with pin endpoints, and sheet membership of parts and net segments to draw net by net and print xref sheet numbers. */
+    requirement stableKeys : InkReq {
+      doc /* Every node SHALL carry a key property built from the document key doc and the Eagle names: <doc>, <doc>/sheet/<n>, <doc>/part/<name>, <doc>/gate/<part>/<gate>, <doc>/pin/<part>/<gate>/<pin>, <doc>/net/<name>, <doc>/seg/<net>/<sheet>/<i> and <doc>/label/<net>/<sheet>/<i>/<j>. */
+    }
+    requirement netsFirstClass : InkReq {
+      doc /* Each net SHALL be a SchNet node, each pin of each placed gate a SchPin node, joined by pinOnNet (SchPin to SchNet) and pinOf (SchPin to SchPart). */
+    }
+    requirement sheetMembership : InkReq {
+      doc /* Each SchGate SHALL link to its SchSheet by sheetOf, and each SchSeg and SchLabel to its SchSheet by segOnSheet and labelOnSheet. */
+    }
+    requirement xrefFlag : InkReq {
+      doc /* Each SchLabel SHALL carry xref true when its Eagle label has xref="yes". */
+    }
+    requirement provenance : InkReq {
+      doc /* Every imported node and edge SHALL carry src=<doc> and gen=<n>, the import generation. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
+  }
+
+  requirement <'INK-R51'> SchematicReimportIdempotent : InkReq {
+    doc /* Importing the same schematic again into the same session SHALL leave the same graph: no duplicate nodes or edges. */
+    requirement nodeMerge : InkReq {
+      doc /* Nodes SHALL be written with MERGE on label and key, then SET of the imported properties. */
+    }
+    requirement edgeDiff : InkReq {
+      doc /* Edges SHALL be created only when no edge of the same type, ends and src=<doc> exists, found by a read first. */
+    }
+    requirement staleNotDeleted : InkReq {
+      doc /* An imported item of this doc absent from the new file SHALL be marked stale=true and SHALL NOT be deleted unless prune is true. */
+    }
+    requirement pruneScope : InkReq {
+      doc /* prune SHALL delete only stale items with src=<doc>. */
+    }
+    requirement keepManualEdits : InkReq {
+      doc /* A re-import SHALL NOT change or remove properties that schematic_digest does not write. */
+    }
+    requirement sameFileNoop : InkReq {
+      doc /* When the file sha256 equals the sourceSha256 stored on SchDoc, a write SHALL be a no-op. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-22"); :>> group = "schematic-digest";
+  }
+
+  requirement <'INK-R52'> SchematicNoGeometry : InkReq {
+    doc /* schematic_digest SHALL NOT model or store wire points, junctions, symbol shapes or part, gate or label positions (x, y, rot). */
+    doc /* Reason: owner card t813s4032, no geometry. */
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
+  }
+
+  requirement <'INK-R53'> SchematicCoverage : InkReq {
+    doc /* v1 SHALL read sheets and their descriptions, parts (name, value, library, deviceset, device, technology), the package from the library device, placed gate instances and their sheet, symbol pins and pin-to-pad connects, nets and net classes, net segments, pinrefs, labels and xrefs, multi-gate parts and supply symbols. */
+    requirement outOfV1 : InkReq {
+      doc /* Boards, buses, part and device attributes other than value, plain texts, frames, hierarchical modules, variants and net classes as nodes are out of v1 and SHALL be reported as warnings with counts, never dropped silently. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
+  }
+
+  requirement <'INK-R54'> SchematicFixturePrivacy : InkReq {
+    doc /* The public repository, its tests and fixtures, README, CHANGELOG, PR text and npm package SHALL contain only synthetic schematic fixtures. */
+    doc /* Reason: the first real schematic is private. */
+    requirement privateLocalOnly : InkReq {
+      doc /* A private schematic SHALL be read only from a local path outside the repository, and its names SHALL NOT appear in public text. */
+    }
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
 }

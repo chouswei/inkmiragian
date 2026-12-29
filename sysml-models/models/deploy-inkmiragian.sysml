@@ -34,6 +34,15 @@ package InkmiragianDeploy {
     doc /* v1 human visual Atelier desk: 127.0.0.1 only, GET-only read-only local web page, no remote listener (INK-R43) */
     attribute viaHttps : Boolean = false;
   }
+  part def LocalMemNetServe :> Node {
+    doc /* The customer's own memnet serve on 127.0.0.1, holding one session per schematic (INK-R49). */
+    attribute host : String = "127.0.0.1";
+  }
+  part def ToLocalMemNet :> Link {
+    doc /* schematic_digest writes and reads the circuit graph on the local memnet serve, loopback only, no credential (INK-R49) */
+    attribute viaHttps : Boolean = false;
+  }
+
   part def GitHostNode :> Node {
     doc /* Customer's own git remote. inkmiragian never holds its credentials (INK-R20). */
   }
@@ -63,6 +72,8 @@ package InkmiragianDeploy {
     part atelier : AtelierService { :>> name = "Atelier"; }
     part atelierLink : ToAtelier;
     part atelierViewLink : LoopbackViewHttp;
+    part memnetServe : LocalMemNetServe { :>> name = "local memnet serve"; }
+    part memnetLink : ToLocalMemNet;
     part gitHost : GitHostNode { :>> name = "git remote"; }
     part ci : CiRunner { :>> name = "CI"; }
     part agentLink : LoopbackStdio;

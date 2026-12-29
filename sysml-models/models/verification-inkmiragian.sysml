@@ -17,7 +17,7 @@ package InkmiragianVerification {
 
   part verifications {
     part ver01 : VerificationCase { :>> id = "VER-01"; :>> exam = false; :>> covers = ("INK-R01","INK-R12","INK-R25","INK-R34","INK-R36");
-      :>> steps = "Inspect: six tools only, no propose, GUI placeholder read-only, TS Node 22 packaging, every code file cites an INK-R id."; }
+      :>> steps = "Inspect: seven tools only (including schematic_digest, INK-R48), no propose, GUI placeholder read-only, TS Node 22 packaging, every code file cites an INK-R id."; }
     part ver02 : VerificationCase { :>> id = "VER-02"; :>> exam = true; :>> covers = ("INK-R14","INK-R15","INK-R16","INK-R29");
       :>> steps = "Against a stub account: login shows code and URL and blocks until approval; status, switch, refresh, logout (revoke seen server side, local copy gone); --with-token via stdin."; }
     part ver03 : VerificationCase { :>> id = "VER-03"; :>> exam = true; :>> covers = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R23","INK-R28","INK-R38");
@@ -56,5 +56,9 @@ package InkmiragianVerification {
       :>> steps = "Against loopback Atelier, SysMLEdge and Datumleaf stubs: inkmiragian atelier view binds 127.0.0.1 only, rejects non-GET requests, calls only search/read/traverse/changes, desk_status and resolve_part/get_history, reads the Atelier key from KeyStore, and leaks zero credentials in HTML, JSON or logs. Not yet in exam G."; }
     part ver20 : VerificationCase { :>> id = "VER-20"; :>> exam = false; :>> covers = ("INK-R44","INK-R45","INK-R47");
       :>> steps = "With fixture Atelier rows referencing a moved desk rev, a proposal and a moved Datumleaf partId@atSeq: atelier view builds atelierRow, deskRev, proposal and datumleafPart nodes with edges, flags moved desk rev and part seq as stale=true with currentRef, and exposes no write controls (v1 single-session read-only). Not yet in exam G."; }
+    part ver21 : VerificationCase { :>> id = "VER-21"; :>> exam = false; :>> covers = ("INK-R48","INK-R50","INK-R52","INK-R53","INK-R54");
+      :>> steps = "Dry-run schematic_digest on the synthetic two-sheet fixture: the MCP server lists seven tools including schematic_digest; counts match the fixture for the eight node kinds and eleven edge kinds; nets link to pins and pins to parts; gates, segments and labels carry their sheet; xref labels are flagged; no position, wire point or junction is in the output; a bus gives a warning with its count; a non-XML file refuses; no connection to MemNet is made. Inspect the repo and package for synthetic fixtures only. Not yet in exam G."; }
+    part ver22 : VerificationCase { :>> id = "VER-22"; :>> exam = false; :>> covers = ("INK-R48","INK-R49","INK-R51");
+      :>> steps = "Against a throwaway local memnet serve on 127.0.0.1 with the circuit SCHEMA map: write the synthetic fixture, write it again, and the node and edge counts are unchanged; change the fixture, and removed items are stale=true, deleted only with prune; properties added by hand survive; the same file again is a no-op; dryRun false without session refuses; a session missing a label refuses with the map lines; a non-loopback serve host refuses; no session id in output or logs. Not yet in exam G."; }
   }
 }
