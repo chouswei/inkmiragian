@@ -34,12 +34,11 @@ package InkmiragianDeploy {
     doc /* v1 human visual Atelier desk: 127.0.0.1 only, GET-only read-only local web page, no remote listener (INK-R43) */
     attribute viaHttps : Boolean = false;
   }
-  part def LocalMemNetServe :> Node {
-    doc /* The customer's own memnet serve on 127.0.0.1, holding one session per schematic (INK-R49). */
-    attribute host : String = "127.0.0.1";
+  part def SchematicDigestPackage :> Node {
+    doc /* The schematic-digest npm package, called in process by schematic_digest. It owns the local memnet serve, started by schematic-digest memnet up (INK-R58). */
   }
-  part def ToLocalMemNet :> Link {
-    doc /* schematic_digest writes and reads the circuit graph on the local memnet serve, loopback only, no credential (INK-R49) */
+  part def ToSchematicDigest :> Link {
+    doc /* In-process library call from schematic_digest to the schematic-digest package (INK-R58). */
     attribute viaHttps : Boolean = false;
   }
 
@@ -72,8 +71,8 @@ package InkmiragianDeploy {
     part atelier : AtelierService { :>> name = "Atelier"; }
     part atelierLink : ToAtelier;
     part atelierViewLink : LoopbackViewHttp;
-    part memnetServe : LocalMemNetServe { :>> name = "local memnet serve"; }
-    part memnetLink : ToLocalMemNet;
+    part schematicDigestPackage : SchematicDigestPackage { :>> name = "schematic-digest package"; }
+    part schematicDigestLink : ToSchematicDigest;
     part gitHost : GitHostNode { :>> name = "git remote"; }
     part ci : CiRunner { :>> name = "CI"; }
     part agentLink : LoopbackStdio;
