@@ -17,6 +17,11 @@ package InkmiragianInterfaces {
     enum notReadOnly; enum usage; enum adapterStub; enum gitFailed; enum stampMismatch;
     enum noKeychain;  /* no usable OS keychain is available and INKMIRAGIAN_KEYCHAIN=keychain forbids the file; install libsecret or use auto or file (INK-R16) */
     enum invalidArguments;  /* tool rejected caller arguments; message passed through from the desk (INK-R42) */
+    enum notXml;  /* schematic file is not Eagle XML, or is older than Eagle 6 (INK-R48) */
+    enum sessionRequired;  /* schematic_digest write without a target MemNet session (INK-R48) */
+    enum schemaMissing;  /* target MemNet session lacks a circuit node label (INK-R48) */
+    enum memnetUnavailable;  /* local memnet serve on 127.0.0.1 not reachable or refused the write (INK-R49) */
+    enum nonLoopbackHost;  /* memnet serve host is not loopback (INK-R49) */
   }
 
   attribute def StampFile {
@@ -83,7 +88,7 @@ package InkmiragianInterfaces {
 
   part def McpToolSet {
     doc /*
-      Exactly six tools (INK-R05 to INK-R11). No tool for login, token, propose or
+      Exactly seven tools (INK-R05 to INK-R11, INK-R48). No tool for login, token, propose or
       merge exists (INK-R12, INK-R17).
     */
     perform action desksList : DesksList;
@@ -92,8 +97,9 @@ package InkmiragianInterfaces {
     perform action deskPull : DeskPull;
     perform action stampVerify : StampVerify;
     perform action deskCall : DeskCall;
-    attribute mutatingTools : String[1..*] = ("desk_pull");
-    attribute toolNames : String[6] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call");
+    perform action schematicDigest : SchematicDigest;
+    attribute mutatingTools : String[1..*] = ("desk_pull", "schematic_digest");  /* schematic_digest mutates only when dryRun is false (INK-R28) */
+    attribute toolNames : String[7] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest");
   }
 
   /* ---- CLI (thin over the same core) ---- */
@@ -104,10 +110,11 @@ package InkmiragianInterfaces {
       inkmiragian desk list | status | diff | pull [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call
       inkmiragian stamp verify [files...] [--stamp path]
       inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI; INK-R43)
+      inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Fusion/Eagle .sch to the MemNet circuit graph on the local memnet serve; INK-R48, INK-R49)
       inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
       Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
     */
-    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "atelier view", "--help", "-h", "help");
+    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "atelier view", "schematic digest", "--help", "-h", "help");
     attribute exitOk : Integer = 0;
     attribute exitDriftedOrRefused : Integer = 1;
     attribute exitUsage : Integer = 2;
@@ -211,5 +218,71 @@ package InkmiragianInterfaces {
     attribute readOnlyTools : String[4] = ("search", "read", "traverse", "changes");
     out item readRequest : String;
     in item readReply : String;
+  }
+
+  enum def SchematicNodeKind {
+    doc /* Node labels of the MemNet circuit graph written by schematic_digest (INK-R50). Eight kinds; Endleaf uses these names unchanged. */
+    enum SchDoc;
+    enum SchSheet;
+    enum SchPart;
+    enum SchGate;
+    enum SchPin;
+    enum SchNet;
+    enum SchSeg;
+    enum SchLabel;
+  }
+
+  enum def SchematicEdgeKind {
+    doc /* Edge types of the MemNet circuit graph written by schematic_digest (INK-R50). */
+    enum hasSheet;     /* SchDoc -> SchSheet */
+    enum sheetOf;      /* SchGate -> SchSheet */
+    enum gateOf;       /* SchGate -> SchPart */
+    enum pinOf;        /* SchPin -> SchPart */
+    enum pinGate;      /* SchPin -> SchGate */
+    enum pinOnNet;     /* SchPin -> SchNet */
+    enum segOf;        /* SchSeg -> SchNet */
+    enum segOnSheet;   /* SchSeg -> SchSheet */
+    enum segPin;       /* SchSeg -> SchPin */
+    enum labelOf;      /* SchLabel -> SchSeg */
+    enum labelOnSheet; /* SchLabel -> SchSheet */
+  }
+
+  attribute def SchematicDigestInput {
+    doc /* Input of schematic_digest and of inkmiragian schematic digest (INK-R48). No credential field. */
+    attribute file : String;            /* local path of an Autodesk Fusion / Eagle .sch XML file */
+    attribute docKey : String;          /* document key: the key prefix of every node of this schematic */
+    attribute session : String[0..1];   /* target MemNet session id; required when dryRun is false */
+    attribute dryRun : Boolean = true;  /* true: parse and report only, no connection to MemNet */
+    attribute prune : Boolean = false;  /* true: delete stale imported items of this doc (INK-R51) */
+    attribute servePort : Integer[0..1];  /* local memnet serve port on 127.0.0.1; default 18765 */
+  }
+
+  attribute def SchematicDigestResult {
+    doc /* Result of schematic_digest (INK-R48). Counts per node and edge kind, warnings with counts for skipped content, source sha256, and write counts. Holds no session id. */
+    attribute dryRun : Boolean;
+    attribute sourceSha256 : String;
+    attribute noop : Boolean;
+    attribute nodeCounts : String[0..*];
+    attribute edgeCounts : String[0..*];
+    attribute warnings : String[0..*];
+    attribute created : Integer;
+    attribute updated : Integer;
+    attribute unchanged : Integer;
+    attribute stale : Integer;
+    attribute pruned : Integer;
+  }
+
+  action def SchematicDigest {
+    doc /* mutating only when dryRun is false: writes the circuit graph to the local memnet serve (INK-R48, INK-R49). */
+    in input : SchematicDigestInput;
+    out result : SchematicDigestResult;
+  }
+
+  port def MemNetServePort {
+    doc /* Local memnet serve on 127.0.0.1 (default port 18765), length-prefixed JSON command envelope. Used by schematic_digest for mutate (CREATE, MERGE, MATCH SET, DELETE) and read-only gql_read. No credential is sent. Never a remote host (INK-R49). */
+    attribute host : String = "127.0.0.1";
+    attribute defaultPort : Integer = 18765;
+    out item command : String;
+    in item reply : String;
   }
 }

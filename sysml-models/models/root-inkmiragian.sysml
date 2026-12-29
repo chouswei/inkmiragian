@@ -40,9 +40,14 @@ package InkmiragianSystem {
     attribute readOnly : Boolean = true;
   }
 
+  part def SchematicDigester :> Component {
+    doc /* Reads a Fusion / Eagle .sch XML file and builds the MemNet circuit graph; writes it to the local memnet serve on 127.0.0.1 unless dryRun (INK-R48 to INK-R54). */
+    port memnet : MemNetServePort;
+  }
+
   part inkmiragian {
     part core : Core { :>> satisfies = ("INK-R01","INK-R33"); }
-    part mcpServer : McpServer { :>> satisfies = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R11","INK-R12","INK-R17","INK-R28","INK-R38"); }
+    part mcpServer : McpServer { :>> satisfies = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R11","INK-R12","INK-R17","INK-R28","INK-R38","INK-R48"); }
     part cli : Cli { :>> satisfies = ("INK-R04","INK-R15","INK-R26","INK-R41","INK-R43"); }
     part adapterInterface : AdapterInterface { :>> satisfies = ("INK-R23","INK-R24"); }
     part sysmledge : SysmledgeAdapter { :>> satisfies = ("INK-R23"); }
@@ -56,6 +61,7 @@ package InkmiragianSystem {
     part stamp : StampModule { :>> satisfies = ("INK-R10","INK-R18","INK-R19","INK-R37"); }
     part authClient : AuthClient { :>> satisfies = ("INK-R14","INK-R15","INK-R22","INK-R29"); }
     part gui : GuiPlaceholder { :>> satisfies = ("INK-R25"); }
+    part schematicDigester : SchematicDigester { :>> satisfies = ("INK-R48","INK-R49","INK-R50","INK-R51","INK-R52","INK-R53","INK-R54"); }
   }
 
   part externalActors {

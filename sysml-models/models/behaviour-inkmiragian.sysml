@@ -80,4 +80,23 @@ package InkmiragianBehaviour {
     first checkStaleness then buildGraphSnapshot;
     first buildGraphSnapshot then serveLoopbackPage;
   }
+
+  action def SchematicDigestFlow {
+    doc /* INK-R48 to INK-R53. Read a Fusion / Eagle .sch into the MemNet circuit graph on the local memnet serve. */
+    action readAndCheckXml;      /* local file; no DTD or external entity; refuse non-XML */
+    action buildCircuitGraph;    /* eight node kinds, eleven edge kinds, stable keys, no geometry */
+    action reportDryRun;         /* dryRun true: counts, warnings, sha256; stop, no MemNet connection */
+    action readExistingGraph;    /* dryRun false: read nodes and edges with src=<doc> from the named session on 127.0.0.1 */
+    action mergeNodes;           /* MERGE on label and key, SET imported properties, gen=<n> */
+    action createMissingEdges;   /* only edges not already present */
+    action markStale;            /* older gen of this doc -> stale=true; prune deletes only those */
+    action returnCounts;         /* created, updated, unchanged, stale, pruned; no session id */
+    first readAndCheckXml then buildCircuitGraph;
+    first buildCircuitGraph then reportDryRun;
+    first buildCircuitGraph then readExistingGraph;
+    first readExistingGraph then mergeNodes;
+    first mergeNodes then createMissingEdges;
+    first createMissingEdges then markStale;
+    first markStale then returnCounts;
+  }
 }
