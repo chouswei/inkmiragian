@@ -9,6 +9,7 @@ import { SCORE_HTML } from "../src/atelier-score-page.js";
 import { buildAtelierScoreSnapshot, rebuildScore, type AtelierScoreSnapshot, type ScoreRow, type ScoreSymphony } from "../src/atelier-score.js";
 import { startAtelierViewServer, VIEW_HTML } from "../src/atelier-view.js";
 import { FileSecretStore } from "../src/store.js";
+import { TICKET } from "./fake-atelier.js";
 import { tmp } from "./helpers.js";
 
 // Every row below is made up.
@@ -223,6 +224,7 @@ async function render(snapshot: AtelierScoreSnapshot, narrow: boolean) {
     createElementNS: (_ns: string, t: string) => new El(t),
     getElementById: (id: string) => ids.get(id) ?? ids.set(id, new El("div")).get(id)!,
   };
+  Object.assign(document, { addEventListener: () => {} });
   const window = { matchMedia: () => ({ matches: narrow, addEventListener: () => {} }) };
   const fetched: string[] = [];
   const fetchStub = async (path: string) => (fetched.push(path), { text: async () => JSON.stringify(snapshot) });
@@ -270,17 +272,19 @@ async function fakeAtelier(rows: ScoreRow[]) {
   const auth: Array<string | undefined> = [];
   const mk = (): McpServer => {
     const s = new McpServer({ name: "fake-atelier", version: "0" });
-    const any = { session: z.any(), botName: z.any(), since: z.any(), limit: z.any(), h: z.any(), edges: z.any(), maxChars: z.any(), ops: z.any() };
+    const any = { session: z.any(), botName: z.any(), since: z.any(), limit: z.any(), h: z.any(), edges: z.any(), maxChars: z.any(), ops: z.any(), ticket: z.any() };
     const out = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v) }] });
-    s.registerTool("changes", { inputSchema: any }, async (a: { session?: unknown; since?: unknown }) => {
+    s.registerTool("changes", { inputSchema: any }, async (a: { session?: unknown; since?: unknown; ticket?: unknown }) => {
       called.push("changes");
+      if (a.ticket !== TICKET) return { ...out({ ok: false, error: { code: "denied", message: "denied", reason: "no_ticket" } }), isError: true };
       sessions.add(a.session);
       const first = a.since === "000000";
       const page = first ? rows.slice(0, 5) : rows.slice(5);
       return out({ rev: "000099", changes: page.map((r) => ({ h: r.h, kind: r.kind, rev: r.rev })), more: first, ...(first ? { next: "000005" } : {}) });
     });
-    s.registerTool("read", { inputSchema: any }, async (a: { session?: unknown; h?: string[] }) => {
+    s.registerTool("read", { inputSchema: any }, async (a: { session?: unknown; h?: string[]; ticket?: unknown }) => {
       called.push("read");
+      if (a.ticket !== TICKET) return { ...out({ ok: false, error: { code: "denied", message: "denied", reason: "no_ticket" } }), isError: true };
       sessions.add(a.session);
       return out({ rows: rows.filter((r) => (a.h ?? []).includes(r.h)) });
     });
@@ -315,10 +319,11 @@ test("VER-32 INK-R63 INK-R65 score mode is polled by GET on 127.0.0.1, reads one
   const face = await fakeAtelier(ordered([...FULL, leak, titled]));
   const store = new FileSecretStore(await tmp("ink-score-"));
   await store.set("desk:atelier", ATK);
+  await store.set("desk:atelier-ticket", TICKET);
   const atelier = await connectAtelier(store, { faceUrl: face.url });
   const srv = await startAtelierViewServer(
     { sessionName: SESSION, bindHost: "127.0.0.1", bindPort: 0, openBrowser: false },
-    async () => ({ sessionName: SESSION, nodes: [], edges: [] }),
+    async () => ({ sessionName: SESSION, nodes: [], edges: [], partial: false }),
     [ATK],
     () => buildAtelierScoreSnapshot({ atelier }, SESSION, [ATK]),
   );

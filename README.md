@@ -15,7 +15,7 @@ inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth
 inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]   # local only, no key, no network; no file = every file the stamp lists
 inkmiragian mcp                              # MCP server over stdio; no listener
-inkmiragian atelier view [--session S] [--port N] [--no-open]   # human graph and score page of one Atelier session; 127.0.0.1 only, GET only, read only (INK-R43, INK-R59)
+inkmiragian atelier view [--session S] [--port N] [--no-open] [--ticket-stdin]   # human graph and score page of one Atelier session; 127.0.0.1 only, GET only, read only (INK-R43, INK-R59)
 inkmiragian --help | -h | help [command]     # usage on stdout, exit 0; also after any command: inkmiragian desk pull --help
 ```
 
@@ -30,16 +30,22 @@ Endleaf and Copperleaf stay interface stubs.
 
 Atelier desk for humans (INK-R43 to R47): `inkmiragian atelier view --session <name>` serves a read-only graph of one Atelier session
 (rows, links, and references to SysMLEdge desk revs, proposals and Datumleaf parts, with a stale badge when the target has moved) on
-127.0.0.1 only; the page is GET only and has no write control. It calls only Atelier `search`, `read`, `traverse` and `changes`, desk
-`rev_status` and Datumleaf `resolve_part` and `get_history`. Store your own Atelier key once, from stdin, in the keychain:
-`inkmiragian auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp`. The key is never a flag,
-a URL or browser storage, and never appears in the page or its JSON. Editing, several sessions and live push are later.
+127.0.0.1 only; the page is GET only and has no write control. It calls only Atelier `changes` and `read`, desk `rev_status` and
+Datumleaf `resolve_part` and `get_history`. It needs two credentials: your own Atelier key and a read-only Atelier UserTicket for the
+session (the session named `shared` takes the key alone). Store each once, from stdin, in the keychain:
+`inkmiragian auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp` for the key, and the
+same command with `--desk atelier-ticket` for the ticket; or pipe the ticket to `atelier view --ticket-stdin`. Neither is ever a flag
+value, a URL or browser storage, and neither appears in the page, its JSON or an error. Editing, several sessions and live push are later.
+
+The pages refresh by GET polling and pause while the tab is hidden. The local server lists the session with `changes` (100 per page),
+remembers the last revision and the rows it has read, and reads only rows it does not have yet. A safety cap (2000 rows, 100 pages)
+marks the view partial with the reason. When Atelier refuses, the page shows the code and next action: polling stops on `denied`,
+`access_ended` and `ticket_expired`, and backs off on `rate_limited` and `unavailable`. Restart the command after fixing a credential.
 
 Score mode (INK-R59 to R65) is the same server's `/score` page (the CLI prints it as `scoreUrl`): each symphony of the session
 rebuilt from its rows as a score (movements as measures, a staff per role and part, note states, boundaries, progress counts),
 solo jobs as one line each, a "Needs you" line, and any row it cannot place listed as unplaced with the reason. A `playing` note
-is inferred from the current movement and labelled so. The page refreshes by GET polling of `/api/score` and calls only `changes`
-and `read`.
+is inferred from the current movement and labelled so. The page refreshes by GET polling of `/api/score`.
 
 MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Seven tools: `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes to the repo, and only on a new `desk-pull/<rev>` branch plus a PR),
