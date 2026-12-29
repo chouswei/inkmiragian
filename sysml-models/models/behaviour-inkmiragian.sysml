@@ -86,7 +86,7 @@ package InkmiragianBehaviour {
     action readAndCheckXml;      /* local file; no DTD or external entity; refuse non-XML */
     action buildCircuitGraph;    /* eight node kinds, eleven edge kinds, stable keys, no geometry */
     action reportDryRun;         /* dryRun true: counts, warnings, sha256; stop, no MemNet connection */
-    action readExistingGraph;    /* dryRun false: read nodes and edges with src=<doc> from the named session on 127.0.0.1 */
+    action readExistingGraph;    /* dryRun false: read nodes with src=<doc> and edges with srcDoc=<doc> from the named session on 127.0.0.1 */
     action mergeNodes;           /* MERGE on label and key, SET imported properties, gen=<n> */
     action createMissingEdges;   /* only edges not already present */
     action markStale;            /* older gen of this doc -> stale=true; prune deletes only those */
