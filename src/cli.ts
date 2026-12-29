@@ -39,7 +39,8 @@ function parse(argv: string[]): Parsed {
       if (BOOL_FLAGS.has(k)) flags.set(k, true);
       else {
         const v = argv[++i];
-        if (v === undefined) throw new Refusal("usage", `--${k} needs a value`);
+        // INK-R49: in --name=value the value may be a secret, so only the name is repeated.
+        if (v === undefined) throw new Refusal("usage", `--${k.split("=")[0]} needs a value`);
         flags.set(k, v);
       }
     } else pos.push(a);

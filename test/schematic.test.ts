@@ -184,6 +184,9 @@ test("VER-25 INK-R57 INK-R51 the package reuses its session; an explicit session
   for (const text of [first.text, again.text, given.text]) {
     assert.doesNotMatch(text, /sess-/);
   }
+  const joined = await cli(["schematic", "digest", FIXTURE, "--doc", "demo", "--write", `--session=${fake.session}`], env);
+  assert.equal(joined.code, 2);
+  assert.doesNotMatch(joined.out + joined.err, /sess-/);
 });
 
 test("VER-26 INK-R58 inkmiragian depends on the package and holds no digester, serve control or session state", async () => {
