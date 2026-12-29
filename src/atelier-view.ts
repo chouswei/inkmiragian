@@ -1,4 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { SCORE_HTML } from "./atelier-score-page.js";
+import type { AtelierScoreSnapshot } from "./atelier-score.js";
 import { Refusal, scrub } from "./errors.js";
 
 /**
@@ -234,7 +236,7 @@ aside{width:340px;border-left:1px solid #d0d7de;padding:12px;overflow:auto;white
 .k{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px}
 .n{cursor:pointer}.n text{font-size:11px}.badge{fill:#bc4c00;font-weight:bold}
 </style></head><body>
-<header><strong id="t">Atelier desk</strong><span>read-only</span><button id="r" type="button">Refresh</button><span id="s"></span>
+<header><strong id="t">Atelier desk</strong><span>read-only</span><a href="/score">Score view</a><button id="r" type="button">Refresh</button><span id="s"></span>
 <span id="lg"></span></header>
 <main><div id="g"></div><aside id="d">Click a node.</aside></main>
 <script>
@@ -272,9 +274,10 @@ export interface ViewServer {
 
 /**
  * INK-R43. Serves the page and /api/graph on 127.0.0.1 only; GET only (405 otherwise); a foreign Host header is refused so a
- * rebinding page cannot read it. The snapshot is scrubbed here again and replies carry no-store.
+ * rebinding page cannot read it. The snapshot is scrubbed here again and replies carry no-store. With getScore, score mode
+ * (INK-R59, INK-R65) is served the same way at /score and /api/score.
  */
-export async function startAtelierViewServer(options: AtelierViewOptions, getSnapshot: () => Promise<AtelierGraphSnapshot>, secrets: Iterable<string | null | undefined> = []): Promise<ViewServer> {
+export async function startAtelierViewServer(options: AtelierViewOptions, getSnapshot: () => Promise<AtelierGraphSnapshot>, secrets: Iterable<string | null | undefined> = [], getScore?: () => Promise<AtelierScoreSnapshot>): Promise<ViewServer> {
   if (options.bindHost !== "127.0.0.1") throw new Refusal("usage", "atelier view binds 127.0.0.1 only");
   const held = [...secrets];
   const send = (res: ServerResponse, code: number, type: string, body: string, extra: Record<string, string> = {}): void => {
@@ -287,9 +290,11 @@ export async function startAtelierViewServer(options: AtelierViewOptions, getSna
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? "")) return send(res, 403, "application/json", JSON.stringify({ ok: false, code: "usage", message: "loopback host only" }));
       const path = (req.url ?? "/").split("?")[0];
       if (path === "/") return send(res, 200, "text/html; charset=utf-8", VIEW_HTML);
-      if (path === "/api/graph") {
+      if (path === "/score" && getScore) return send(res, 200, "text/html; charset=utf-8", SCORE_HTML);
+      const read = path === "/api/graph" ? getSnapshot : path === "/api/score" ? getScore : undefined;
+      if (read) {
         try {
-          return send(res, 200, "application/json", JSON.stringify(scrubDeep(await getSnapshot(), held)));
+          return send(res, 200, "application/json", JSON.stringify(scrubDeep<unknown>(await read(), held)));
         } catch (e) {
           return send(res, 502, "application/json", JSON.stringify({ ok: false, code: e instanceof Refusal ? e.code : "error", message: scrub(e instanceof Error ? e.message : "failed", held) }));
         }
