@@ -22,6 +22,9 @@ package InkmiragianInterfaces {
     enum schemaMissing;  /* target MemNet session lacks a circuit node label (INK-R48) */
     enum memnetUnavailable;  /* local memnet serve on 127.0.0.1 not reachable or refused the write (INK-R49) */
     enum nonLoopbackHost;  /* memnet serve host is not loopback (INK-R49) */
+    enum graphExceedsCap;  /* circuit graph has more rows than the target session's actual row cap; nothing written (INK-R55) */
+    enum memnetNotFound;  /* passed through from the schematic-digest package: memnet 0.23.x not found (INK-R58) */
+    enum memnetNotRunning;  /* schematic_digest write while the schematic-digest package's own local memnet serve is not running; start it with schematic-digest memnet up (INK-R58) */
   }
 
   attribute def StampFile {
@@ -251,7 +254,7 @@ package InkmiragianInterfaces {
     doc /* Input of schematic_digest and of inkmiragian schematic digest (INK-R48). No credential field. */
     attribute file : String;            /* local path of an Autodesk Fusion / Eagle .sch XML file */
     attribute docKey : String;          /* document key: the key prefix of every node of this schematic */
-    attribute session : String[0..1];   /* target MemNet session id; required when dryRun is false */
+    attribute session : String[0..1];   /* optional explicit MemNet session id, overrides the stored session of this doc; when missing, the schematic-digest package reuses the doc's stored session or opens one with raised rows (INK-R58) */
     attribute dryRun : Boolean = true;  /* true: parse and report only, no connection to MemNet */
     attribute prune : Boolean = false;  /* true: delete stale imported items of this doc (INK-R51) */
     attribute servePort : Integer[0..1];  /* local memnet serve port on 127.0.0.1; default 18765 */
@@ -270,19 +273,17 @@ package InkmiragianInterfaces {
     attribute unchanged : Integer;
     attribute stale : Integer;
     attribute pruned : Integer;
+    attribute rowCap : Integer[0..1];  /* actual row cap of the target session, read before writing by the schematic-digest package; absent on dryRun (INK-R58) */
   }
 
   action def SchematicDigest {
-    doc /* mutating only when dryRun is false: writes the circuit graph to the local memnet serve (INK-R48, INK-R49). */
+    doc /* Thin tool: calls digestSchematic of the schematic-digest package and returns its result unchanged. Mutating only when dryRun is false (INK-R48, INK-R58). */
     in input : SchematicDigestInput;
     out result : SchematicDigestResult;
   }
 
-  port def MemNetServePort {
-    doc /* Local memnet serve on 127.0.0.1 (default port 18765), length-prefixed JSON command envelope. Used by schematic_digest for mutate (CREATE, MERGE, MATCH SET, DELETE) and read-only gql_read. No credential is sent. Never a remote host (INK-R49). */
-    attribute host : String = "127.0.0.1";
-    attribute defaultPort : Integer = 18765;
-    out item command : String;
-    in item reply : String;
+  attribute def SchematicDigestDependency {
+    doc /* npm dependency schematic-digest, called in process through its library API digestSchematic (INK-R58). The circuit graph schema, readers, writer, local serve control and session state file are defined by that package. */
+    attribute packageName : String = "schematic-digest";
   }
 }

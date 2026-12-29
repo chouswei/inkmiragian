@@ -41,8 +41,7 @@ package InkmiragianSystem {
   }
 
   part def SchematicDigester :> Component {
-    doc /* Reads a Fusion / Eagle .sch XML file and builds the MemNet circuit graph; writes it to the local memnet serve on 127.0.0.1 unless dryRun (INK-R48 to INK-R54). */
-    port memnet : MemNetServePort;
+    doc /* Thin part: calls digestSchematic of the schematic-digest package and returns its result unchanged (INK-R48, INK-R58). */
   }
 
   part inkmiragian {
@@ -61,7 +60,7 @@ package InkmiragianSystem {
     part stamp : StampModule { :>> satisfies = ("INK-R10","INK-R18","INK-R19","INK-R37"); }
     part authClient : AuthClient { :>> satisfies = ("INK-R14","INK-R15","INK-R22","INK-R29"); }
     part gui : GuiPlaceholder { :>> satisfies = ("INK-R25"); }
-    part schematicDigester : SchematicDigester { :>> satisfies = ("INK-R48","INK-R49","INK-R50","INK-R51","INK-R52","INK-R53","INK-R54"); }
+    part schematicDigester : SchematicDigester { :>> satisfies = ("INK-R48","INK-R49","INK-R50","INK-R51","INK-R52","INK-R53","INK-R54","INK-R55","INK-R56","INK-R57","INK-R58"); }
   }
 
   part externalActors {
