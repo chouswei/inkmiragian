@@ -1,9 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { DOC_RE, SESSION_RE, type DigestInput } from "schematic-digest";
 import { z } from "zod";
 import type { Operations } from "./app.js";
 import { errorBody, scrub } from "./errors.js";
-import { DOC_RE, SESSION_RE, type DigestInput } from "./schematic/digest.js";
 import { RELEASE_RE } from "./stamp.js";
 import { VERSION } from "./version.js";
 
@@ -57,7 +57,7 @@ export const INPUT_SCHEMAS = {
     .object({
       file: z.string().min(1).max(LIMITS.file).describe("local path of an Eagle 6+ / Fusion .sch XML file"),
       doc: z.string().regex(DOC_RE, "doc uses 1-64 chars of A-Z a-z 0-9 _ . -").describe("document name; prefixes every node of this schematic"),
-      session: z.string().regex(SESSION_RE, "session is not a valid MemNet session id").optional().describe("MemNet session opened with the circuit SCHEMA map; needed when dryRun is false"),
+      session: z.string().regex(SESSION_RE, "session is not a valid MemNet session id").optional().describe("MemNet session to write into; default is the session schematic-digest keeps for this doc"),
       dryRun: z.boolean().optional().describe("default true: parse and count only, no connection"),
       prune: z.boolean().optional().describe("delete this document's stale items"),
       port: z.number().int().min(1).max(65535).optional().describe("local memnet serve port on 127.0.0.1, default 18765"),
@@ -126,7 +126,7 @@ export function buildServer(ops: Operations): McpServer {
     "schematic_digest",
     {
       description:
-        "Read a local Eagle 6+ / Fusion schematic (.sch) into a MemNet circuit graph: nets, pins, parts and sheet membership, no geometry. dryRun (default true) returns counts, warnings and the file sha256 without connecting. With dryRun false it writes to the local memnet serve on 127.0.0.1, into a session you opened with the circuit SCHEMA map; it never opens or closes a session.",
+        "Read a local Eagle 6+ / Fusion schematic (.sch) into a MemNet circuit graph: nets, pins, parts and sheet membership, no geometry. dryRun (default true) returns counts, warnings and the file sha256 without connecting. With dryRun false it writes to the local memnet serve on 127.0.0.1 that schematic-digest memnet up started, reusing the session kept for this doc or opening one; it never closes a session.",
       inputSchema: INPUT_SCHEMAS.schematic_digest,
       // Annotations are fixed per tool, so it is marked mutating; only dryRun false writes (INK-R28).
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },

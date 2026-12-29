@@ -1,8 +1,11 @@
+import { Refusal as PackageRefusal } from "schematic-digest";
+
 /** Refusal codes (INK-R27, RefusalCode in interfaces-inkmiragian.sysml). */
 export const REFUSAL_CODES = [
   "notLoggedIn", "tokenExpired", "entitlementDenied", "dirtyTree", "localEditPresent", "emptyExport", "insecureUrl",
   "noSuchDesk", "notReadOnly", "usage", "adapterStub", "gitFailed", "stampMismatch", "noKeychain", "invalidArguments",
   "notXml", "sessionRequired", "schemaMissing", "memnetUnavailable", "nonLoopbackHost", // INK-R48, INK-R49
+  "graphExceedsCap", "memnetNotFound", "memnetNotRunning", // INK-R55, INK-R58
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
@@ -34,5 +37,6 @@ export function scrub(text: string, secrets: Iterable<string | null | undefined>
 /** Compact JSON body for a refusal or failure. */
 export function errorBody(e: unknown, secrets: Iterable<string | null | undefined> = []): { ok: false; code: string; message: string } {
   const message = scrub(e instanceof Error ? e.message : "failed", secrets);
-  return { ok: false, code: e instanceof Refusal ? e.code : "error", message };
+  // INK-R58: a refusal of the schematic-digest package keeps its own code.
+  return { ok: false, code: e instanceof Refusal || e instanceof PackageRefusal ? e.code : "error", message };
 }

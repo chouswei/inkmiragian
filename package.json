@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.18.2",
+    "schematic-digest": "git+https://github.com/chouswei/schematic-digest.git#2622c5e8fe4f2fee9f175ed4b3a46c06d0eb35cd",
     "zod": "^3.24.2"
   },
   "devDependencies": {

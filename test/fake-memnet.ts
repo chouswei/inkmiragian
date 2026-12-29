@@ -1,7 +1,7 @@
 import { createServer, type Server, type Socket } from "node:net";
 
 /**
- * A throwaway stand-in for memnet serve on 127.0.0.1: length-prefixed JSON requests, an in-memory graph, and only
+ * INK-R49, INK-R58. A throwaway stand-in for memnet serve on 127.0.0.1: length-prefixed JSON requests, an in-memory graph, and only
  * the statements and bounded reads the importer sends, with reads a page at a time. Like MemNet it keeps properties a later SET does not name, ignores an empty
  * value on an existing node, and refuses unknown labels and sessions (echoing the session id, so a test can check
  * that the client does not repeat it).
@@ -20,7 +20,14 @@ export interface FakeEdge {
 
 export interface FakeMemNet {
   port: number;
+  /** A session that exists from the start, as one a caller opened itself. */
   session: string;
+  /** Sessions that exist, and whether each was opted into raised rows. */
+  sessions: Map<string, { raised: boolean }>;
+  /** MEMNET_MAX_ROWS of the stand-in. */
+  defaultCap: number;
+  /** MEMNET_MAX_ROWS_RAISED; undefined is a serve with no raised ceiling. */
+  ceiling: number | undefined;
   labels: Set<string>;
   nodes: FakeNode[];
   edges: FakeEdge[];
@@ -45,6 +52,9 @@ export async function fakeMemNet(labels: string[], session = "sess-fake-0001"): 
   const fake: FakeMemNet = {
     port: 0,
     session,
+    sessions: new Map([[session, { raised: false }]]),
+    defaultCap: 5000,
+    ceiling: 20000,
     labels: new Set(labels),
     nodes: [],
     edges: [],
@@ -136,8 +146,25 @@ export async function fakeMemNet(labels: string[], session = "sess-fake-0001"): 
   }
 
   function run(args: string[], stdin: string): { exit_code: number; stdout: string; stderr: string } {
-    const sid = args[args.indexOf("--session") + 1];
-    if (sid !== fake.session) return { exit_code: 1, stdout: "", stderr: `@ERR: session_not_found|${sid}` };
+    if (args[0] === "session" && args[1] === "open") {
+      args.forEach((a, i) => {
+        if (a === "--map") fake.labels.add(args[i + 1]!.split(" ")[1]!);
+      });
+      const id = `sess-own-${++opened}`;
+      fake.sessions.set(id, { raised: false });
+      return { exit_code: 0, stdout: `@SESSION: ${id}|2999-01-01T00:00:00Z|1440`, stderr: `MEMNET_SESSION=${id}` };
+    }
+    const sid = args[args.indexOf("--session") + 1]!;
+    const state = fake.sessions.get(sid);
+    if (!state) return { exit_code: 2, stdout: "", stderr: `@ERR: session_not_found|${sid}` };
+    if (args[0] === "session") {
+      if (args[1] === "set-limits") {
+        if (fake.ceiling === undefined) return { exit_code: 2, stdout: "", stderr: "@ERR: limit_out_of_range|no raised ceiling is set" };
+        state.raised = true;
+      }
+      const cap = state.raised && fake.ceiling !== undefined ? fake.ceiling : fake.defaultCap;
+      return { exit_code: 0, stdout: `@STAT: max_rows|${cap}|process\n@STAT: rows|${fake.nodes.length + fake.edges.length}|${cap}`, stderr: "" };
+    }
     const lines = stdin.split("\n").filter((l) => l !== "");
     try {
       if (args[0] === "query" && args[1] === "gql-read") return { exit_code: 0, stdout: query(args), stderr: "" };
@@ -151,6 +178,7 @@ export async function fakeMemNet(labels: string[], session = "sess-fake-0001"): 
     }
   }
 
+  let opened = 0;
   const sockets = new Set<Socket>();
   const server: Server = createServer((socket) => {
     sockets.add(socket);
