@@ -3,20 +3,21 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import type { Operations } from "./app.js";
 import { errorBody, scrub } from "./errors.js";
+import { DOC_RE, SESSION_RE, type DigestInput } from "./schematic/digest.js";
 import { RELEASE_RE } from "./stamp.js";
 import { VERSION } from "./version.js";
 
 /**
- * INK-R02, R05 to R11, R17, R28, R38. The stdio MCP server: exactly six tools and no listener. No tool takes or
- * returns a token or key; there is no login, propose or merge tool (INK-R12). Replies are compact JSON.
+ * INK-R02, R05 to R11, R17, R28, R38, R48. The stdio MCP server: exactly seven tools and no listener. No tool takes
+ * or returns a token or key; there is no login, propose or merge tool (INK-R12). Replies are compact JSON.
  * Each tool has its own strict input schema (INK-R38): unknown fields are refused, every string and list has a bound.
  */
-export const TOOL_NAMES = ["desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call"] as const;
+export const TOOL_NAMES = ["desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest"] as const;
 
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
 
 /** Bounds of the tool inputs (INK-R38). */
-export const LIMITS = { path: 256, files: 200, title: 200, argsJson: 65536 } as const;
+export const LIMITS = { path: 256, files: 200, title: 200, argsJson: 65536, file: 1024 } as const;
 
 const deskName = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/, "desk names use 1-32 chars of a-z 0-9 _ -").describe("linked desk name from desks_list");
 const deskFile = z.string().min(1).max(LIMITS.path).describe("desk path of the file, e.g. models/Root.sysml");
@@ -52,14 +53,24 @@ export const INPUT_SCHEMAS = {
       argsJson: z.string().max(LIMITS.argsJson).optional().describe("JSON object of the tool arguments"),
     })
     .strict(),
+  schematic_digest: z
+    .object({
+      file: z.string().min(1).max(LIMITS.file).describe("local path of an Eagle 6+ / Fusion .sch XML file"),
+      doc: z.string().regex(DOC_RE, "doc uses 1-64 chars of A-Z a-z 0-9 _ . -").describe("document name; prefixes every node of this schematic"),
+      session: z.string().regex(SESSION_RE, "session is not a valid MemNet session id").optional().describe("MemNet session opened with the circuit SCHEMA map; needed when dryRun is false"),
+      dryRun: z.boolean().optional().describe("default true: parse and count only, no connection"),
+      prune: z.boolean().optional().describe("delete this document's stale items"),
+      port: z.number().int().min(1).max(65535).optional().describe("local memnet serve port on 127.0.0.1, default 18765"),
+    })
+    .strict(),
 } as const;
 
 export function buildServer(ops: Operations): McpServer {
   const server = new McpServer({ name: "inkmiragian", version: VERSION });
-  const reply = (run: () => Promise<unknown>) => async () => {
-    let secrets: string[] = [];
+  const reply = (run: () => Promise<unknown>, more: string[] = []) => async () => {
+    let secrets: string[] = more;
     try {
-      secrets = await ops.heldSecrets();
+      secrets = [...(await ops.heldSecrets()), ...more];
       const body = await run();
       return { content: [{ type: "text" as const, text: scrub(JSON.stringify(body), secrets) }] };
     } catch (e) {
@@ -110,6 +121,17 @@ export function buildServer(ops: Operations): McpServer {
     "desk_call",
     { description: "Relay one read-only call to a linked desk's own MCP tool (allowlist per desk, checked before any connection). inkmiragian adds the desk credential, except for Datumleaf, which is public and gets none; never put repo, git or key details in the arguments.", inputSchema: INPUT_SCHEMAS.desk_call, annotations: RO },
     async (a: { desk: string; tool: string; argsJson?: string }) => reply(() => ops.deskCall(a.desk, a.tool, a.argsJson ?? "{}"))(),
+  );
+  server.registerTool(
+    "schematic_digest",
+    {
+      description:
+        "Read a local Eagle 6+ / Fusion schematic (.sch) into a MemNet circuit graph: nets, pins, parts and sheet membership, no geometry. dryRun (default true) returns counts, warnings and the file sha256 without connecting. With dryRun false it writes to the local memnet serve on 127.0.0.1, into a session you opened with the circuit SCHEMA map; it never opens or closes a session.",
+      inputSchema: INPUT_SCHEMAS.schematic_digest,
+      // Annotations are fixed per tool, so it is marked mutating; only dryRun false writes (INK-R28).
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async (a: DigestInput) => reply(() => ops.schematicDigest(a), a.session ? [a.session] : [])(),
   );
   return server;
 }

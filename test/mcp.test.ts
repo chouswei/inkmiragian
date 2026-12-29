@@ -31,7 +31,7 @@ async function client(over: { files?: Record<string, string>; desk?: ReturnType<
   return { c, call, files: m.files, rec, dir, seenBearer };
 }
 
-test("INK-R02 INK-R12 INK-R17 INK-R28 the server lists exactly six tools, no propose, no token field, one mutating", async () => {
+test("INK-R02 INK-R12 INK-R17 INK-R28 INK-R48 the server lists exactly seven tools, no propose, no token field, two mutating", async () => {
   const { c } = await client();
   const tools = (await c.listTools()).tools;
   assert.deepEqual(tools.map((t) => t.name).sort(), [...TOOL_NAMES].sort());
@@ -39,7 +39,7 @@ test("INK-R02 INK-R12 INK-R17 INK-R28 the server lists exactly six tools, no pro
     assert.ok(!/propose|login|token|merge|stage|save/i.test(t.name), t.name);
     const props = Object.keys((t.inputSchema as { properties?: object }).properties ?? {});
     assert.ok(!props.some((p) => /token|key|secret|password|auth|credential/i.test(p)), `${t.name}: ${props}`);
-    assert.equal(t.annotations?.readOnlyHint, t.name === "desk_pull" ? false : true, t.name);
+    assert.equal(t.annotations?.readOnlyHint, t.name === "desk_pull" || t.name === "schematic_digest" ? false : true, t.name);
   }
 });
 

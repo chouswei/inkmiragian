@@ -27,7 +27,7 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open"]);
+const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open", "write", "prune"]);
 
 function parse(argv: string[]): Parsed {
   const pos: string[] = [];
@@ -52,6 +52,7 @@ inkmiragian auth login [--host H] | auth login --with-token [--host H | --desk N
 inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
 inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]
+inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Eagle 6+ / Fusion .sch into a MemNet circuit graph; default is a dry run; --write goes to the local memnet serve on 127.0.0.1)
 inkmiragian atelier view [--session S] [--port N] [--no-open]   (local 127.0.0.1-only, read-only graph page of one Atelier session; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp)
 inkmiragian help [command] | inkmiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
 tokens: OS keychain, else a 0600 file; INKMIRAGIAN_KEYCHAIN=auto|keychain|file overrides (default auto)
@@ -115,6 +116,28 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
       const r = await stampVerify({ read: (p) => readFile(p).catch(() => null), write: async () => {} }, files.length > 0 ? files : undefined, stamp);
       print(r);
       return r.ok ? 0 : r.code === "usage" ? 2 : 1;
+    }
+    if (a === "schematic" && b === "digest") {
+      // INK-R48: local only, so no deps, keychain or token. The session id is never echoed (INK-R49).
+      const [, , file, extra] = pos;
+      const doc = flag("doc");
+      const session = flag("session");
+      if (session) secrets = [session];
+      if (!file || extra !== undefined || !doc) throw new Refusal("usage", USAGE);
+      if (flags.has("write") && flags.has("dry-run")) throw new Refusal("usage", "give --dry-run or --write, not both");
+      const port = flag("port");
+      const { schematicDigest } = await import("./schematic/digest.js");
+      print(
+        await schematicDigest({
+          file,
+          doc,
+          dryRun: !flags.has("write"),
+          prune: flags.has("prune"),
+          ...(session !== undefined ? { session } : {}),
+          ...(port !== undefined ? { port: Number(port) } : {}),
+        }),
+      );
+      return 0;
     }
     const deps = depsIn ?? (await defaultDeps(process.cwd(), process.env, io.err));
     const ops = operations(deps);

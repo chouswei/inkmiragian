@@ -83,7 +83,7 @@ test("INK-R19 the stamp-verify Action runs that script and takes no secrets", as
   assert.ok(!/secrets\.|token|key:/i.test(y.replace(/description:.*|#.*/g, "")));
 });
 
-test("INK-R02 INK-R32 INK-R04 the real stdio server lists six tools and opens no listening socket", async (t) => {
+test("INK-R02 INK-R32 INK-R04 the real stdio server lists seven tools and opens no listening socket", async (t) => {
   const cfg = await tmp("ink-cfg-");
   const transport = new StdioClientTransport({
     command: process.execPath,
