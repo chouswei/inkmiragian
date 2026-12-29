@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Traces to the SysMLEdge desk inkmiragian@0832f8da.
+
+- New MCP tool `schematic_digest` and CLI `inkmiragian schematic digest <file> --doc D`: reads an Eagle 6 or newer /
+  Fusion `.sch` into a MemNet circuit graph (8 node labels, 11 edge types, no geometry). The default is a dry run;
+  `--write` sends the graph to the local memnet serve on 127.0.0.1.
+- New refusal codes: `notXml`, `sessionRequired`, `schemaMissing`, `memnetUnavailable`, `nonLoopbackHost`.
+
 ## 0.2.0
 
 Traces to the SysMLEdge desk inkmiragian@12384046 (pulled in #16).

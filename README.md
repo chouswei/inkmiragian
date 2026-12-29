@@ -35,9 +35,9 @@ Atelier desk for humans (INK-R43 to R47): `inkmiragian atelier view --session <n
 `inkmiragian auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp`. The key is never a flag,
 a URL or browser storage, and never appears in the page or its JSON. Editing, several sessions and live push are later.
 
-MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Six tools: `desks_list`, `desk_status`,
-`desk_diff`, `desk_pull` (the only one that writes, and only on a new `desk-pull/<rev>` branch plus a PR),
-`stamp_verify`, `desk_call` (allowlisted read-only relay). There is no propose, login, token or merge tool.
+MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Seven tools: `desks_list`, `desk_status`,
+`desk_diff`, `desk_pull` (the only one that writes to the repo, and only on a new `desk-pull/<rev>` branch plus a PR),
+`stamp_verify`, `desk_call` (allowlisted read-only relay), `schematic_digest` (writes only to your local memnet serve, and only with `dryRun: false`). There is no propose, login, token or merge tool.
 
 `desk pull` takes several files (or `--all`) of one desk rev onto one branch `desk-pull/<rev>` and one commit. The stamp
 `sysml-models/.desk-rev` is `key: value` lines: `projectId`, `rev`, `desk`, `stampVersion: 2` and one
@@ -68,3 +68,20 @@ service it signs in to is live at account.inkmirage.xyz: `docs/ACCOUNT-API.md`.
 
 `npm run lint` (tsc) and `npm test` (node:test, fake desk, stub account, loopback fake face, real git with a local bare
 remote). Credit for the ported core: `NOTICE.md`.
+
+## Schematic digest
+
+```
+inkmiragian schematic digest board.sch --doc myboard                      # dry run: counts, warnings, sha256
+inkmiragian schematic digest board.sch --doc myboard --write --session S  # write to memnet serve on 127.0.0.1:18765
+```
+
+Reads an Autodesk Fusion / Eagle 6+ schematic into a circuit graph: `SchDoc`, `SchSheet`, `SchPart`, `SchGate`,
+`SchPin`, `SchNet`, `SchSeg`, `SchLabel` nodes joined by `hasSheet`, `sheetOf`, `gateOf`, `pinOf`, `pinGate`,
+`pinOnNet`, `segOf`, `segOnSheet`, `segPin`, `labelOf` and `labelOnSheet` edges. No positions or wires are stored.
+Buses, attributes other than value, plain texts, frames, modules and variants are counted in `warnings`.
+
+Before a write, run `memnet serve` and open a session whose SCHEMA map declares the eight labels; a session that
+lacks one is refused with the lines to use. The tool never opens or closes a session and sends no credential.
+Nodes carry the document name as `src`; edges carry it as `srcDoc`, because MemNet keeps `src` on an edge for its
+start node.

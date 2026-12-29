@@ -2,6 +2,7 @@
 export const REFUSAL_CODES = [
   "notLoggedIn", "tokenExpired", "entitlementDenied", "dirtyTree", "localEditPresent", "emptyExport", "insecureUrl",
   "noSuchDesk", "notReadOnly", "usage", "adapterStub", "gitFailed", "stampMismatch", "noKeychain", "invalidArguments",
+  "notXml", "sessionRequired", "schemaMissing", "memnetUnavailable", "nonLoopbackHost", // INK-R48, INK-R49
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
