@@ -83,5 +83,4 @@ refusals are passed through unchanged; see its README for the graph schema, re-i
 cap and the stored sessions. A write goes only to the local serve that `schematic-digest memnet up` started (it needs
 memnet 0.23.x installed). inkmiragian starts and stops no serve and keeps no session file.
 
-The dependency is currently pinned to a git commit of schematic-digest. It must become a version range before
-inkmiragian is published.
+The dependency is the npm package schematic-digest, version range ^0.1.0.

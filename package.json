@@ -1,6 +1,6 @@
 {
   "name": "inkmiragian",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "InkMirage local desk: agent-first MCP server and CLI linking the online InkMirage desks to the customer's own repo",
   "private": false,
   "type": "module",
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.18.2",
-    "schematic-digest": "git+https://github.com/chouswei/schematic-digest.git#2622c5e8fe4f2fee9f175ed4b3a46c06d0eb35cd",
+    "schematic-digest": "^0.1.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {
