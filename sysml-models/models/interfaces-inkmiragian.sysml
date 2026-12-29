@@ -112,7 +112,7 @@ package InkmiragianInterfaces {
       inkmiragian auth login [--host H] | logout | status | switch | refresh | login --with-token (stdin)
       inkmiragian desk list | status | diff | pull [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call
       inkmiragian stamp verify [files...] [--stamp path]
-      inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI; INK-R43)
+      inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI, with a score mode; INK-R43, INK-R59)
       inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Fusion/Eagle .sch to the MemNet circuit graph on the local memnet serve; INK-R48, INK-R49)
       inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
       Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
@@ -286,4 +286,101 @@ package InkmiragianInterfaces {
     doc /* npm dependency schematic-digest, called in process through its library API digestSchematic (INK-R58). The circuit graph schema, readers, writer, local serve control and session state file are defined by that package. */
     attribute packageName : String = "schematic-digest";
   }
+
+  /* ---- Atelier score mode (INK-R59 to INK-R65) ---- */
+  enum def ScoreNoteState {
+    doc /* State carried by a task note in score mode (INK-R60). playing is inferred from the current movement of the latest progress row and is labelled as inferred. */
+    enum waiting;
+    enum playing;
+    enum done;
+    enum blocker;
+    enum escalate;
+  }
+
+  enum def ScoreReviewScope {
+    doc /* Scope of a concertmaster review row (INK-R59). */
+    enum scoreCheck;
+    enum boundary;
+    enum finalCombined;
+  }
+
+  attribute def ScoreNote {
+    doc /* One task row placed on a staff in a measure (INK-R60). */
+    attribute rowId : String;
+    attribute partId : String;
+    attribute movement : Integer;
+    attribute noteState : ScoreNoteState;
+    attribute stateInferred : Boolean = false;
+    attribute held : Boolean = false;
+    attribute testGateRowIds : String[0..*];
+  }
+
+  attribute def ScoreDependsLink {
+    doc /* A depends-on edge drawn as a link between two notes (INK-R60). */
+    attribute fromRowId : String;
+    attribute toRowId : String;
+  }
+
+  attribute def ScoreBoundary {
+    doc /* A named boundary from a plan row, with its review result (INK-R60). */
+    attribute boundaryId : String;
+    attribute afterMovement : Integer;
+    attribute reviewResult : String[0..1];
+    attribute heldPartIds : String[0..*];
+  }
+
+  attribute def ScoreSymphony {
+    doc /* One symphony rebuilt from its rows (INK-R59). movementCount comes only from plan rows. */
+    attribute askRowId : String;
+    attribute label : String;
+    attribute movementCount : Integer[0..1];
+    attribute notes : ScoreNote[0..*];
+    attribute dependsLinks : ScoreDependsLink[0..*];
+    attribute boundaries : ScoreBoundary[0..*];
+    attribute nowMovement : Integer[0..1];
+    attribute progressCounts : String[0..1];
+    attribute recomputedCounts : String[0..1];
+    attribute progressMismatch : Boolean = false;
+    attribute marks : ScoreMark[0..*];
+    attribute closed : Boolean = false;
+  }
+
+  attribute def ScoreMark {
+    doc /* A move, steer, replan, handoff or stop row shown as a mark on the score (INK-R59). kind is move, steer, replan, handoff or stop. */
+    attribute rowId : String;
+    attribute kind : String;
+    attribute movement : Integer[0..1];
+    attribute partIds : String[0..*];
+  }
+
+  attribute def ScoreSoloLine {
+    doc /* One solo job shown as one compact line (INK-R60). */
+    attribute rowIds : String[1..*];
+    attribute label : String;
+    attribute noteState : ScoreNoteState;
+  }
+
+  attribute def UnplacedRow {
+    doc /* A row shown as unplaced because its placement data is missing or malformed, or its kind is not read (INK-R64). */
+    attribute rowId : String;
+    attribute reason : String;
+  }
+
+  attribute def NeedsYouItem {
+    doc /* One owner-gated item on the Needs you line (INK-R61). kind is pendingClose, ownerBlocker or saveWaiting. */
+    attribute rowId : String;
+    attribute kind : String;
+    attribute label : String;
+  }
+
+  attribute def AtelierScoreSnapshot {
+    doc /* Read-only score snapshot served to the local browser by score mode (INK-R59). Holds no credentials. */
+    attribute sessionName : String;
+    attribute symphonies : ScoreSymphony[0..*];
+    attribute soloLines : ScoreSoloLine[0..*];
+    attribute unplaced : UnplacedRow[0..*];
+    attribute needsYou : NeedsYouItem[0..*];
+    attribute latestSeq : Integer[0..1];
+  }
+
 }

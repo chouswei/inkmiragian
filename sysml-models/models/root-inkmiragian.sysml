@@ -35,7 +35,7 @@ package InkmiragianSystem {
     attribute readOnlyTools : String[4] = ("search", "read", "traverse", "changes");
   }
   part def AtelierViewServer :> Component {
-    doc /* Local loopback-only (127.0.0.1), read-only HTTP server and graph builder for inkmiragian atelier view (INK-R43 to INK-R47). No writes, no remote listener, no credentials sent to browser. */
+    doc /* Local loopback-only (127.0.0.1), read-only HTTP server and graph builder for inkmiragian atelier view (INK-R43 to INK-R47). No writes, no remote listener, no credentials sent to browser. Score mode draws the session's symphonies as a score (INK-R59 to INK-R65). */
     attribute bindHost : String = "127.0.0.1";
     attribute readOnly : Boolean = true;
   }
@@ -54,7 +54,7 @@ package InkmiragianSystem {
     part copperleaf : CopperleafAdapter { :>> satisfies = ("INK-R24"); }
     part datumleaf : DatumleafAdapter { :>> satisfies = ("INK-R39", "INK-R40", "INK-R42"); }
     part atelier : AtelierAdapter { :>> satisfies = ("INK-R46"); }
-    part atelierView : AtelierViewServer { :>> satisfies = ("INK-R43", "INK-R44", "INK-R45", "INK-R46", "INK-R47"); }
+    part atelierView : AtelierViewServer { :>> satisfies = ("INK-R43", "INK-R44", "INK-R45", "INK-R46", "INK-R47", "INK-R59", "INK-R60", "INK-R61", "INK-R62", "INK-R63", "INK-R64", "INK-R65"); }
     part keyStore : KeyStore { :>> satisfies = ("INK-R16","INK-R17","INK-R30"); }
     part gitBridge : GitBridge { :>> satisfies = ("INK-R08","INK-R09","INK-R13","INK-R20","INK-R21","INK-R37"); }
     part stamp : StampModule { :>> satisfies = ("INK-R10","INK-R18","INK-R19","INK-R37"); }
