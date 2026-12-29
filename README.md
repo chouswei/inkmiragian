@@ -15,7 +15,7 @@ inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth
 inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]   # local only, no key, no network; no file = every file the stamp lists
 inkmiragian mcp                              # MCP server over stdio; no listener
-inkmiragian atelier view [--session S] [--port N] [--no-open]   # human graph page of one Atelier session; 127.0.0.1 only, GET only, read only (INK-R43)
+inkmiragian atelier view [--session S] [--port N] [--no-open]   # human graph and score page of one Atelier session; 127.0.0.1 only, GET only, read only (INK-R43, INK-R59)
 inkmiragian --help | -h | help [command]     # usage on stdout, exit 0; also after any command: inkmiragian desk pull --help
 ```
 
@@ -34,6 +34,12 @@ Atelier desk for humans (INK-R43 to R47): `inkmiragian atelier view --session <n
 `rev_status` and Datumleaf `resolve_part` and `get_history`. Store your own Atelier key once, from stdin, in the keychain:
 `inkmiragian auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp`. The key is never a flag,
 a URL or browser storage, and never appears in the page or its JSON. Editing, several sessions and live push are later.
+
+Score mode (INK-R59 to R65) is the same server's `/score` page (the CLI prints it as `scoreUrl`): each symphony of the session
+rebuilt from its rows as a score (movements as measures, a staff per role and part, note states, boundaries, progress counts),
+solo jobs as one line each, a "Needs you" line, and any row it cannot place listed as unplaced with the reason. A `playing` note
+is inferred from the current movement and labelled so. The page refreshes by GET polling of `/api/score` and calls only `changes`
+and `read`.
 
 MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Seven tools: `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes to the repo, and only on a new `desk-pull/<rev>` branch plus a PR),

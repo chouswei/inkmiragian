@@ -5,6 +5,7 @@ import { DEFAULT_ACCOUNT_HOST } from "./config.js";
 import { errorBody, Refusal } from "./errors.js";
 import { serveStdio } from "./mcp.js";
 import { connectAtelier } from "./adapters/atelier.js";
+import { buildAtelierScoreSnapshot } from "./atelier-score.js";
 import { buildAtelierGraphSnapshot, startAtelierViewServer } from "./atelier-view.js";
 
 /**
@@ -54,7 +55,7 @@ inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth
 inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]
 inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Eagle 6+ / Fusion .sch into a MemNet circuit graph; default is a dry run; --write needs the local serve started by: schematic-digest memnet up)
-inkmiragian atelier view [--session S] [--port N] [--no-open]   (local 127.0.0.1-only, read-only graph page of one Atelier session; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp)
+inkmiragian atelier view [--session S] [--port N] [--no-open]   (local 127.0.0.1-only, read-only graph page of one Atelier session, with a score mode at /score; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp)
 inkmiragian help [command] | inkmiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
 tokens: OS keychain, else a 0600 file; INKMIRAGIAN_KEYCHAIN=auto|keychain|file overrides (default auto)
 desks: sysmledge (read and sync), datumleaf (public, read only, 13 read tools incl. neighbors, traverse, path, guide: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs)`;
@@ -246,9 +247,9 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
         },
         datumleaf: (tool: string, args: Record<string, unknown>) => ops.deskCall("datumleaf", tool, JSON.stringify(args)) as Promise<Record<string, unknown>>,
       };
-      const server = await startAtelierViewServer({ sessionName, bindHost: "127.0.0.1", bindPort: port, openBrowser: flags.get("no-open") !== true }, () => buildAtelierGraphSnapshot(viewDeps, sessionName, secrets), secrets);
+      const server = await startAtelierViewServer({ sessionName, bindHost: "127.0.0.1", bindPort: port, openBrowser: flags.get("no-open") !== true }, () => buildAtelierGraphSnapshot(viewDeps, sessionName, secrets), secrets, () => buildAtelierScoreSnapshot(viewDeps, sessionName, secrets));
       try {
-        print({ ok: true, url: server.url, port: server.port, session: sessionName, readOnly: true });
+        print({ ok: true, url: server.url, scoreUrl: `${server.url}score`, port: server.port, session: sessionName, readOnly: true });
         if (flags.get("no-open") !== true) (io.openUrl ?? openUrl)(server.url);
         await (io.waitForStop ?? waitForSignal)();
       } finally {
