@@ -1,6 +1,6 @@
 {
   "name": "inkmiragian",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "InkMirage local desk: agent-first MCP server and CLI linking the online InkMirage desks to the customer's own repo",
   "private": false,
   "type": "module",

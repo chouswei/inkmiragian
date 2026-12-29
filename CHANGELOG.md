@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+Traces to the SysMLEdge desk inkmiragian@a49eecad (exported in #26).
+
+- New `score` mode for `inkmiragian atelier view` (INK-R59 to INK-R65, VER-27 to VER-35, #28): the `/score` page
+  draws each symphony of one Atelier session as a score, with movements as measures and a staff per role and part.
+  A part in the current movement with no done or blocker yet appears as `playing`, labelled as inferred. Read-only
+  and loopback-only (127.0.0.1), GET only, refreshed by polling.
+- Documentation: the live desk is the model source, and model export PRs carry no changelog line (#27).
+
 ## 0.3.0
 
 Traces to the SysMLEdge desk inkmiragian@0832f8da.
