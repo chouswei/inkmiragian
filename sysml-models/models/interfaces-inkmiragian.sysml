@@ -200,16 +200,40 @@ package InkmiragianInterfaces {
     attribute relation : String[0..1];
   }
 
+  enum def AtelierRefusalCode {
+    doc /* Atelier refusal codes mapped by the Atelier adapter and local view (INK-R68). */
+    enum denied;
+    enum access_ended;
+    enum ticket_expired;
+    enum rate_limited;
+    enum unavailable;
+    enum handle_invalid;
+    enum too_large;
+  }
+
+  attribute def AtelierRefusal {
+    doc /* Mapped Atelier refusal surfaced to the local view without credentials (INK-R68). */
+    attribute code : AtelierRefusalCode;
+    attribute reason : String[0..1];
+    attribute nextAction : String[0..1];
+    attribute stopPolling : Boolean = false;
+    attribute backoffSeconds : Integer[0..1];
+  }
+
   attribute def AtelierGraphSnapshot {
-    doc /* Read-only graph snapshot served to the local browser by inkmiragian atelier view (INK-R43, INK-R44). Holds no credentials. */
+    doc /* Read-only graph snapshot served to the local browser by inkmiragian atelier view (INK-R43, INK-R44, INK-R66, INK-R67, INK-R68). Holds no credentials. */
     attribute sessionName : String;
     attribute nodes : GraphNode[0..*];
     attribute edges : GraphEdge[0..*];
     attribute latestSeq : Integer[0..1];
+    attribute lastRev : String[0..1];
+    attribute partial : Boolean = false;
+    attribute partialReason : String[0..1];
+    attribute refusal : AtelierRefusal[0..1];
   }
 
   attribute def AtelierViewOptions {
-    doc /* CLI options for inkmiragian atelier view (INK-R43). Always binds 127.0.0.1 only. */
+    doc /* CLI options for inkmiragian atelier view (INK-R43, INK-R46). Always binds 127.0.0.1 only. Never carries the Atelier key or UserTicket (loaded from KeyStore or stdin only). */
     attribute sessionName : String;
     attribute bindHost : String = "127.0.0.1";
     attribute bindPort : Integer = 0;
@@ -217,8 +241,8 @@ package InkmiragianInterfaces {
   }
 
   port def AtelierReadPort {
-    doc /* Read-only MCP port to Atelier (atelier.inkmirage.xyz). Uses only search, read, traverse and changes with the user's Atelier key from the OS keychain (INK-R46). No write tools. */
-    attribute readOnlyTools : String[4] = ("search", "read", "traverse", "changes");
+    doc /* Read-only MCP port to Atelier (atelier.inkmirage.xyz). Uses only changes and read with the user's Atelier key and read-only UserTicket (INK-R46). No write tools, no per-row traverse. */
+    attribute readOnlyTools : String[2] = ("changes", "read");
     out item readRequest : String;
     in item readReply : String;
   }
@@ -374,13 +398,17 @@ package InkmiragianInterfaces {
   }
 
   attribute def AtelierScoreSnapshot {
-    doc /* Read-only score snapshot served to the local browser by score mode (INK-R59). Holds no credentials. */
+    doc /* Read-only score snapshot served to the local browser by score mode (INK-R59, INK-R67, INK-R68). Holds no credentials. */
     attribute sessionName : String;
     attribute symphonies : ScoreSymphony[0..*];
     attribute soloLines : ScoreSoloLine[0..*];
     attribute unplaced : UnplacedRow[0..*];
     attribute needsYou : NeedsYouItem[0..*];
     attribute latestSeq : Integer[0..1];
+    attribute lastRev : String[0..1];
+    attribute partial : Boolean = false;
+    attribute partialReason : String[0..1];
+    attribute refusal : AtelierRefusal[0..1];
   }
 
 }

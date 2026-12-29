@@ -67,15 +67,19 @@ package InkmiragianBehaviour {
   }
 
   action def AtelierViewFlow {
-    doc /* INK-R43, R44, R45, R46, R47. Local loopback-only read-only visual graph of an Atelier session for humans. */
-    action loadAtelierKey;       /* read user's Atelier key from KeyStore (OS keychain); refuse notLoggedIn if absent */
-    action fetchSessionGraph;    /* read-only Atelier calls: search, read, traverse, changes */
-    action extractCrossDeskRefs; /* parse projectId@rev, proposal ids, and Datumleaf partId@atSeq from row text */
-    action checkStaleness;       /* read-only desk_status and Datumleaf resolve_part/get_history; flag moved revs or seqs */
-    action buildGraphSnapshot;   /* build AtelierGraphSnapshot (nodes, edges, stale flags); redact any credential-shaped field */
-    action serveLoopbackPage;    /* bind 127.0.0.1 only, GET-only read-only web UI, open browser unless --no-open */
-    first loadAtelierKey then fetchSessionGraph;
-    first fetchSessionGraph then extractCrossDeskRefs;
+    doc /* INK-R43 to R47, INK-R66 to R69. Local loopback-only read-only visual graph of an Atelier session for humans. */
+    action loadAtelierCredentials; /* read user's Atelier key from KeyStore and read-only UserTicket from KeyStore or stdin; never argv/URL/logs (INK-R46) */
+    action fetchSessionChanges;    /* page Atelier changes (limit 100, follow more/next; since lastRev on refresh), filter op "tombstoned", re-list once on handle_invalid (INK-R66, R67, R68, R69) */
+    action readChangedRows;        /* Atelier read only for changed handles (<=10 per call), collecting row text and links without per-row traverse (INK-R67, R69) */
+    action handleRefusal;          /* map Atelier refusal codes; stop polling on denied/access_ended/ticket_expired, back off on rate_limited/unavailable, surface code and nextAction (INK-R68) */
+    action extractCrossDeskRefs;   /* parse projectId@rev, proposal ids, and Datumleaf partId@atSeq from row text */
+    action checkStaleness;         /* read-only desk_status and Datumleaf resolve_part/get_history; flag moved revs or seqs */
+    action buildGraphSnapshot;     /* build AtelierGraphSnapshot (nodes, edges from read links, stale flags, partial flag if capped); scrub key, ticket and atb_/ato_/atc_/atk_ (INK-R46, R66, R69) */
+    action serveLoopbackPage;      /* bind 127.0.0.1 only, GET-only read-only web UI, pause periodic polling when tab hidden, open browser unless --no-open (INK-R43, R67) */
+    first loadAtelierCredentials then fetchSessionChanges;
+    first fetchSessionChanges then readChangedRows;
+    first readChangedRows then handleRefusal;
+    first handleRefusal then extractCrossDeskRefs;
     first extractCrossDeskRefs then checkStaleness;
     first checkStaleness then buildGraphSnapshot;
     first buildGraphSnapshot then serveLoopbackPage;
@@ -89,15 +93,15 @@ package InkmiragianBehaviour {
   }
 
   action def AtelierScoreFlow {
-    doc /* INK-R59 to INK-R65. Score mode of inkmiragian atelier view: one session's symphonies rebuilt from rows and drawn as a score. Same key, read tools and loopback server as AtelierViewFlow. */
-    action loadAtelierKey;        /* as AtelierViewFlow (INK-R46) */
-    action fetchSessionRows;      /* read-only Atelier calls: search, read, traverse, changes */
-    action groupSymphonies;       /* rows bound to each ask row by part-of links; solo jobs kept apart (INK-R59) */
-    action rebuildScore;          /* movements from plan rows, parts from task rows, depends-on edges, states from the latest done, blocker or escalate row per part, playing inferred for a part in the current movement of the latest progress row with no done or blocker row yet and labelled inferred from current movement, later movements waiting, earlier movements with no such row waiting, none playing when there is no progress row, move marks, steer, replan, handoff and stop marks, reviews, digests, progress, close; cross-check progress counts (INK-R59, INK-R60) */
-    action markUnplaced;          /* missing or malformed placement data, or a kind score mode does not read -> unplaced with reason; never invent a movement (INK-R64) */
-    action collectNeedsYou;       /* owner-gated items: pending close or merge, blocker reported to the owner, model Save waiting (INK-R61) */
-    action serveScorePage;        /* 127.0.0.1 only, GET-only; stacked systems and jump chips on a narrow viewport; periodic GET polling (INK-R62, INK-R63, INK-R65) */
-    first loadAtelierKey then fetchSessionRows;
+    doc /* INK-R59 to INK-R69. Score mode of inkmiragian atelier view: one session's symphonies rebuilt from rows and drawn as a score. Same key, UserTicket, incremental changes+read and loopback server as AtelierViewFlow. */
+    action loadAtelierCredentials; /* key from KeyStore and read-only UserTicket from KeyStore or stdin (INK-R46) */
+    action fetchSessionRows;       /* incremental Atelier changes (limit 100, since lastRev, filter op "tombstoned", re-list once on handle_invalid) and read only for changed handles (<=10 per call); no search or traverse (INK-R46, R67, R68, R69) */
+    action groupSymphonies;        /* rows bound to each ask row by part-of links; solo jobs kept apart (INK-R59) */
+    action rebuildScore;           /* movements from plan rows, parts from task rows, depends-on edges, states from the latest done, blocker or escalate row per part, playing inferred for a part in the current movement of the latest progress row with no done or blocker row yet and labelled inferred from current movement, later movements waiting, earlier movements with no such row waiting, none playing when there is no progress row, move marks, steer, replan, handoff and stop marks, reviews, digests, progress, close; cross-check progress counts (INK-R59, INK-R60) */
+    action markUnplaced;           /* missing or malformed placement data, or a kind score mode does not read -> unplaced with reason; never invent a movement (INK-R64) */
+    action collectNeedsYou;        /* owner-gated items: pending close or merge, blocker reported to the owner, model Save waiting (INK-R61) */
+    action serveScorePage;         /* 127.0.0.1 only, GET-only; stacked systems and jump chips on a narrow viewport; periodic GET polling paused when tab hidden; refusal handling per INK-R68 (INK-R62, INK-R63, INK-R65, R67, R68) */
+    first loadAtelierCredentials then fetchSessionRows;
     first fetchSessionRows then groupSymphonies;
     first groupSymphonies then rebuildScore;
     first rebuildScore then markUnplaced;

@@ -26,10 +26,10 @@ package InkmiragianDeploy {
   }
   part def ToDictionary :> Link { doc /* read-only MCP calls, no credential, no repo data */ }
   part def AtelierService :> Node {
-    doc /* Atelier at atelier.inkmirage.xyz. Read-only calls (search, read, traverse, changes) with the user's Atelier key from OS keychain (INK-R46). */
+    doc /* Atelier at atelier.inkmirage.xyz. Read-only calls (changes, read) with the user's Atelier key and read-only UserTicket from KeyStore or stdin (INK-R46). */
     attribute acceptsAccountToken : Boolean = false;
   }
-  part def ToAtelier :> Link { doc /* read-only MCP calls (search, read, traverse, changes), Bearer Atelier key, no repo data (INK-R46) */ }
+  part def ToAtelier :> Link { doc /* read-only MCP calls (changes, read), Bearer Atelier key and UserTicket, no repo data (INK-R46) */ }
   part def LoopbackViewHttp :> Link {
     doc /* v1 human visual Atelier desk: 127.0.0.1 only, GET-only read-only local web page, no remote listener (INK-R43) */
     attribute viaHttps : Boolean = false;
