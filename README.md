@@ -72,7 +72,7 @@ On both pages each item is one short line, and the whole row text opens on deman
 desktop widths without scrolling sideways (INK-R73). The graph is grouped by movement, draws depends-on edges in red and shows
 the chosen node in an inspector (INK-R75 to R77).
 
-MCP config for an agent, under the server key `systemiragian`: `{"command": "systemiragian", "args": ["mcp"]}`. Ten tools: `desks_list`, `desk_status`,
+MCP config for an agent, under the server key `systemiragian`: `{"command": "systemiragian", "args": ["mcp"]}`. Eleven tools: `report_feedback` (see [Feedback](#feedback)), `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes to the repo, and only on a new `desk-pull/<rev>` branch plus a PR),
 `stamp_verify`, `desk_call` (allowlisted read-only relay), `schematic_digest` (writes only to your local memnet serve, and only with `dryRun: false`), `mechanism_digest` (see [Mechanism digest](#mechanism-digest)), `circuit_digest` (see [Circuit digest](#circuit-digest)), `graph_view` (read only, see [Graph view](#graph-view)).
 There is no propose, login, token, save or merge tool; the only online desk writes are the proposals `mechanism_digest` and
@@ -107,6 +107,14 @@ service it signs in to is live at account.inkmirage.xyz: `docs/ACCOUNT-API.md`.
 
 `npm run lint` (tsc) and `npm test` (node:test, fake desk, stub account, loopback fake face, real git with a local bare
 remote). Credit for the ported core: `NOTICE.md`.
+
+## Feedback
+
+`report_feedback` (MCP) and `systemiragian feedback "<sentence>"` (or the sentence on stdin) send one sentence about
+systemiragian, at most 280 characters (longer text is cut). Keys, tokens, desk tickets, Authorization values, URL
+credentials and your stored credentials are replaced by `[redacted]` first, but do not put secrets in it. It needs
+`systemiragian auth login` and `SYSTEMIRAGIAN_FEEDBACK_URL`, the full https URL of the feedback endpoint (plain http
+only for loopback). There is no default, so while it is unset nothing is sent. The reply is one line.
 
 ## Graph view
 

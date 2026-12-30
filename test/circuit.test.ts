@@ -133,8 +133,8 @@ async function harness(config = stubConfig()) {
 
 const code = (want: string) => (e: unknown): boolean => (e as { code?: string }).code === want;
 
-test("INK-R86 VER-55: ten tools (INK-R101 adds graph_view); folder, project.json and the CLI give the same dry run and connect to nothing", async () => {
-  assert.equal(TOOL_NAMES.length, 10);
+test("INK-R86 VER-55: eleven tools (INK-R101 adds graph_view, INK-R128 report_feedback); folder, project.json and the CLI give the same dry run and connect to nothing", async () => {
+  assert.equal(TOOL_NAMES.length, 11);
   assert.ok(TOOL_NAMES.includes("circuit_digest"));
   const h = await harness();
   const root = await project();

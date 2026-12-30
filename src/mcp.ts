@@ -6,19 +6,20 @@ import type { Operations } from "./app.js";
 import { DOC_KEY_RE as CIRCUIT_DOC_RE, SESSION_KEY_RE as CIRCUIT_SESSION_RE } from "./circuit/digest.js";
 import { CIRCUIT_OPERATIONS, type CircuitDigestInput } from "./circuit/types.js";
 import { errorBody, scrub } from "./errors.js";
+import { INPUT_LIMIT, SENTENCE_LIMIT } from "./feedback.js";
 import type { GraphViewInput } from "./graph-view/types.js";
 import { DOC_KEY_RE, SESSION_KEY_RE, type MechanismDigestInput } from "./mechanism/digest.js";
 import { RELEASE_RE } from "./stamp.js";
 import { VERSION } from "./version.js";
 
 /**
- * INK-R02, R05 to R11, R17, R28, R38, R48, R78, R86, R101. The stdio MCP server: exactly ten tools and no listener. No tool
+ * INK-R02, R05 to R11, R17, R28, R38, R48, R78, R86, R101, R128. The stdio MCP server: exactly eleven tools and no listener. No tool
  * takes or returns a token or key; there is no login, save, commit or merge tool, and the only online desk writes are
  * the proposals mechanism_digest stages on Solidleaf and circuit_digest stages on Copperleaf (INK-R12, INK-R85,
- * INK-R94). Replies are compact JSON.
+ * INK-R94). Replies are compact JSON, except the one text line of report_feedback.
  * Each tool has its own strict input schema (INK-R38): unknown fields are refused, every string and list has a bound.
  */
-export const TOOL_NAMES = ["desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest", "circuit_digest", "graph_view"] as const;
+export const TOOL_NAMES = ["desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest", "circuit_digest", "graph_view", "report_feedback"] as const;
 
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
 
@@ -114,6 +115,15 @@ export const INPUT_SCHEMAS = {
       edgeKinds: z.array(z.string().min(1).max(64)).max(32).optional(),
       outputFormat: z.string().max(16).optional().describe("html (default), text or json"),
       currentRevision: z.boolean().optional().describe("view the graph although its desk revision differs from the stamp"),
+    })
+    .strict(),
+  // INK-R128: sentence is the only field. No max of 280 here: longer text is cut, not refused.
+  report_feedback: z
+    .object({
+      sentence: z
+        .string({ required_error: "sentence is required; nothing was sent" })
+        .max(INPUT_LIMIT)
+        .describe(`one non-empty sentence of feedback, at most ${SENTENCE_LIMIT} characters; longer text is cut to ${SENTENCE_LIMIT}`),
     })
     .strict(),
 } as const;
@@ -224,6 +234,20 @@ export function buildServer(ops: Operations): McpServer {
         const secrets = await ops.heldSecrets().catch(() => []);
         return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(errorBody(e, [...secrets, a.memnetSession])) }] };
       }
+    },
+  );
+  server.registerTool(
+    "report_feedback",
+    {
+      description:
+        "Send one sentence of feedback about systemiragian to its feedback server, with your account sign-in. Keys, tokens and URL credentials are redacted first. Returns one line: the server's reply, or why it was not sent.",
+      inputSchema: INPUT_SCHEMAS.report_feedback,
+      // It sends text off the machine, so it is not marked read-only.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (a: { sentence: string }) => {
+      const r = await ops.reportFeedback(a.sentence);
+      return { ...(r.sent ? {} : { isError: true }), content: [{ type: "text" as const, text: r.text }] };
     },
   );
   return server;

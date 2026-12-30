@@ -5,6 +5,7 @@ import { loginWithAccountToken, loginWithDeskKey, login, logout, refresh, status
 import { defaultDeps, operations, type Deps } from "./app.js";
 import { DEFAULT_ACCOUNT_HOST } from "./config.js";
 import { errorBody, Refusal } from "./errors.js";
+import { notSent, type FeedbackOutcome } from "./feedback.js";
 import { serveStdio } from "./mcp.js";
 import { envVar } from "./rename.js";
 import { CIRCUIT_OPERATIONS, type CircuitDigestInput } from "./circuit/types.js";
@@ -64,6 +65,7 @@ systemiragian auth login [--host H] | auth login --with-token [--host H | --desk
 systemiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
 systemiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
 systemiragian stamp verify [files...] [--stamp path]
+systemiragian feedback ["<sentence>"]   (one sentence of feedback about systemiragian, as the argument or on stdin, at most 280 characters; keys and tokens are redacted first; needs auth login and SYSTEMIRAGIAN_FEEDBACK_URL, which has no default)
 systemiragian view [desk] [--view overview|neighbourhood|traversal|outline] [--from NODE] [--depth N] [--node-kind K]... [--edge-kind K]... [--format html|text|json] [--output NEWFILE | --serve [--port N] [--no-open]] [--source desk|memnet] [--memnet-session S] [--memnet-endpoint URL] [--current] [--root DIR]   (read-only view of a SysMLEdge desk's working graph; needs a fresh pull; writes to stdout, never overwrites a file)
 systemiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Eagle 6+ / Fusion .sch into a MemNet circuit graph; default is a dry run; --write needs the local serve started by: schematic-digest memnet up)
 systemiragian mechanism digest <file> --doc D [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--cross-check-urdf] [--stage --project P]   (SolidCraft .sc through headless solidcraft-cli into a MemNet mechanism graph; default is a dry run; --write goes to the local memnet serve, or to --endpoint, a gateway on loopback http or tailnet https whose credential is stored with: auth login --with-token --desk memnet --adapter memnet --face URL; --stage also stages a proposal on your Solidleaf desk, never saved)
@@ -101,6 +103,25 @@ function openUrl(url: string): void {
   }
 }
 
+/** INK-R129: parsed apart from the flags, so a sentence may start with "--". No argument is ever echoed. */
+async function feedback(args: string[], io: Io, depsIn?: Deps): Promise<number> {
+  const separated = args[0] === "--";
+  const rest = separated ? args.slice(1) : args;
+  let r: FeedbackOutcome;
+  if (rest.length > 1 || (!separated && /^--\S*$/.test(rest[0] ?? ""))) {
+    r = notSent("give the sentence as one quoted argument or on standard input, and no flags", 2);
+  } else {
+    try {
+      const sentence = rest[0] ?? (await io.stdin());
+      r = await operations(depsIn ?? (await defaultDeps(process.cwd(), process.env, io.err))).reportFeedback(sentence);
+    } catch {
+      r = notSent("systemiragian could not read its input or settings");
+    }
+  }
+  io.out(r.text);
+  return r.exit;
+}
+
 export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<number> {
   let secrets: string[] = [];
   const print = (v: unknown): void => io.out(JSON.stringify(v));
@@ -109,6 +130,7 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
       io.out(USAGE); // INK-R41: stdout, exit 0, before flag parsing and before any dependency is opened
       return 0;
     }
+    if (argv[0] === "feedback") return await feedback(argv.slice(1), io, depsIn);
     const { pos, flags } = parse(argv);
     const flag = (k: string): string | undefined => {
       const v = flags.get(k);

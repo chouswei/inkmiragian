@@ -14,6 +14,7 @@ import { connectCopperleafCircuit, type CopperleafCircuitStage } from "./adapter
 import { closeHeldPreviews, digestCircuit, type CircuitDeps, type HeldPreview } from "./circuit/digest.js";
 import type { CircuitDigestInput } from "./circuit/types.js";
 import { configDir, loadLegacyLinks } from "./config.js";
+import { reportFeedback, type FeedbackDeps } from "./feedback.js";
 import { assertSafeFile, deskDiff, deskStatus, pull, stampVerify, type ClientFs, type DeskClient, type PullOpts, type Runner } from "./core.js";
 import { Refusal, scrub } from "./errors.js";
 import { assertRelayAllowed, relayCall } from "./relay.js";
@@ -36,6 +37,8 @@ export interface Deps {
   circuit?: Partial<Pick<CircuitDeps, "launch" | "copperleaf" | "servePort" | "fetch">>;
   /** Test seams of the graph view (INK-R102); no tool input, flag or variable reaches them. */
   view?: Partial<Pick<TransportDeps, "servePort" | "fetch">>;
+  /** Test seam of report_feedback (INK-R130); no tool input, flag or variable reaches it. */
+  feedback?: Pick<FeedbackDeps, "fetch">;
 }
 
 export async function defaultDeps(cwd = process.cwd(), env: NodeJS.ProcessEnv = process.env, say: (l: string) => void = (l) => process.stderr.write(l + "\n")): Promise<Deps> {
@@ -216,6 +219,8 @@ export function operations(deps: Deps) {
         ...deps.circuit,
         forwards,
       }),
+    // INK-R128, INK-R129: the one feedback operation of the tool and the CLI command.
+    reportFeedback: (sentence: string) => reportFeedback(sentence, { ...deps.feedback, env: deps.env, account: deps.account }),
     closeCircuitSessions: () => closeHeldPreviews(forwards),
     heldSecrets: () => heldSecrets(deps.account),
     // INK-R101, INK-R110: the one view engine; the desk is read through the same relay as desk_call.
