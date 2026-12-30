@@ -9,10 +9,15 @@ import type { CircuitDiffEntry, CircuitFinding, CircuitFindingKind, CircuitSnaps
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const array = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-/** Free text from PCBCraft, bounded and with anything that looks like an absolute path removed (INK-R91). */
+/** Removes anything that looks like an absolute path, quoted paths with spaces included (INK-R91). */
+export const scrubPaths = (text: string): string =>
+  text
+    .replace(/(['"])(?:[A-Za-z]:[\\/]|\\\\|\/)[^'"\r\n]*[\\/][^'"\r\n]*\1/g, "$1[path]$1")
+    .replace(/(?:(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|(?<![\w.:\/])\/)[^\s'"]*[\\/][^\s'"]*/g, "[path]");
+
+/** Free text from PCBCraft, bounded, on one line and without absolute paths (INK-R91). */
 export const clean = (v: unknown): string =>
-  String(v ?? "")
-    .replace(/(?:[A-Za-z]:\\|\\\\|(?<![\w.:\/])\/)[^\s'"]*[\\/][^\s'"]*/g, "[path]")
+  scrubPaths(String(v ?? ""))
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .slice(0, 600);
 
@@ -21,7 +26,10 @@ const finding = (findingKind: CircuitFindingKind, affectedKeys: string[], detail
 /** The keys of the parts a PCBCraft finding names. */
 function namedParts(v: unknown, docKey: string, projectId: string): string[] {
   const k = keys(docKey, projectId);
-  return [...new Set(stable(v).match(/component-\d+/g) ?? [])].map((id) => k.part(id));
+  const text = stable(v);
+  // Netlists name `component-N`; DRC reports give `"component": N` (INK-R93).
+  const numbered = [...text.matchAll(/"component":(\d+)/g)].map((m) => `component-${m[1]}`);
+  return [...new Set([...(text.match(/component-\d+/g) ?? []), ...numbered])].map((id) => k.part(id));
 }
 
 export interface FindingInput {

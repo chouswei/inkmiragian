@@ -4,15 +4,15 @@
  * baseline, write MemNet, stage a proposal. A PCBCraft project is written only by the desk-gated update (INK-R95).
  */
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { CircuitBaseline, CopperleafCircuitStage } from "../adapters/copperleaf-circuit.js";
 import { Refusal } from "../errors.js";
 import { openTransport, type Transport, type TransportDeps } from "../mechanism/transport.js";
 import { sessionRows } from "../mechanism/memnet.js";
 import { writePrivate } from "../store.js";
-import { boardFindings, checkFindings, clean, comparisonChanges, deskConflicts, diffSnapshots, netlistFindings, uniqueFindings } from "./findings.js";
+import { boardFindings, checkFindings, clean, comparisonChanges, deskConflicts, diffSnapshots, netlistFindings, scrubPaths, uniqueFindings } from "./findings.js";
 import { addFindings, buildGraph, findingKey, graphHash, keys, parseNetlist, snapshots, stable, type Bom, type CircuitGraph, type GraphInput, type Netlist } from "./graph.js";
 import { MAX_RENDER_CHARS, openCircuitSession, writeCircuit } from "./memnet.js";
 import { errorCodeOf, openPcbcraft, runCli, testedLaunch, type Launch, type PcbcraftSession } from "./pcbcraft.js";
@@ -83,6 +83,16 @@ function variantNames(reply: Record<string, unknown>): string[] {
   return ((holder["variants"] as unknown[]) ?? []).map((v) => String(typeof v === "string" ? v : (obj(v)["id"] ?? obj(v)["name"] ?? ""))).filter(Boolean);
 }
 
+/** `project.bom` returns `columns` (headers) and `rows` of cell text; each row becomes one record (INK-R89). */
+function bomRows(reply: Record<string, unknown>): Array<Record<string, unknown>> {
+  const columns = reply["columns"];
+  const rows = reply["rows"];
+  if (!Array.isArray(columns) || !Array.isArray(rows) || !rows.every((r) => Array.isArray(r))) {
+    throw new Refusal("pcbcraftFailed", "PCBCraft returned a BOM in an unexpected shape");
+  }
+  return (rows as unknown[][]).map((row) => Object.fromEntries(columns.map((name, i) => [String(name), row[i] ?? ""])));
+}
+
 /** The three exports and the non-mutating update preview of one PCBCraft session (INK-R89, INK-R90). */
 async function exportAll(session: PcbcraftSession, project: NativeProject): Promise<Exports> {
   const revisions = new Set<number>();
@@ -97,7 +107,7 @@ async function exportAll(session: PcbcraftSession, project: NativeProject): Prom
   for (const variant of [null, ...variants]) {
     const b = await required(session, "project.bom", { grouped: false, variant });
     note(b);
-    boms.push({ variant: variant ?? "base", rows: Array.isArray(b["rows"]) ? b["rows"].map(obj) : [] });
+    boms.push({ variant: variant ?? "base", rows: bomRows(b) });
   }
   let board: Netlist | null = null;
   let boardFailed = false;
@@ -417,6 +427,12 @@ async function preview(input: CircuitDigestInput, deps: CircuitDeps, launch: Lau
   }
 }
 
+/** PCBCraft refuses to apply a preview with blockers unless `exclude_changes` is named, even as [] (INK-R95). */
+function hasBlockers(update: ForwardUpdate): boolean {
+  const blockers = obj(obj(update.previewChanges)["changes"])["blockers"];
+  return Array.isArray(blockers) && blockers.length > 0;
+}
+
 /** applyForwardUpdate: apply only a preview that a human saved on Copperleaf, in the same PCBCraft session (INK-R95). */
 async function apply(input: CircuitDigestInput, deps: CircuitDeps, launch: Launch, version: string, project: NativeProject): Promise<CircuitDigestResult> {
   if (input.dryRun !== false) throw new Refusal("usage", "applyForwardUpdate writes the project, so it needs dryRun false");
@@ -450,7 +466,7 @@ async function apply(input: CircuitDigestInput, deps: CircuitDeps, launch: Launc
   let saveFailed = "";
   try {
     const { boardId, deferredChanges } = held.forwardUpdate;
-    const applied = await held.session.execute("pcb.apply_update", { board: boardId, expected_revision: held.revision, plan_token: held.planToken, ...(deferredChanges.length ? { exclude_changes: deferredChanges } : {}) });
+    const applied = await held.session.execute("pcb.apply_update", { board: boardId, expected_revision: held.revision, plan_token: held.planToken, ...(deferredChanges.length || hasBlockers(held.forwardUpdate) ? { exclude_changes: deferredChanges } : {}) });
     if (applied.isError) {
       await held.session.close();
       return again(`PCBCraft refused the preview (${errorCodeOf(applied)})`);
@@ -471,9 +487,9 @@ async function apply(input: CircuitDigestInput, deps: CircuitDeps, launch: Launc
     const readBack = await digestOnce(input, deps, launch, version, after, { dryRun: false, stage: true, transport: null });
     return { ...readBack, boardUpdateResult: result };
   } catch (e) {
-    if (!(e instanceof Refusal)) throw e;
+    const why = e instanceof Refusal ? `${e.code}: ${e.message}` : e instanceof Error ? e.message : "failed";
     const local = await digestOnce(input, deps, launch, version, after, { dryRun: true, stage: false, transport: null });
-    return { ...local, dryRun: false, boardUpdateResult: result, forwardUpdateNote: `the update was applied and saved; read-back stopped with ${e.code}: ${e.message}` };
+    return { ...local, dryRun: false, boardUpdateResult: result, forwardUpdateNote: `the update was applied and saved; read-back stopped with ${clean(why)}` };
   }
 }
 
@@ -482,7 +498,11 @@ async function fabricationDir(target: string, project: NativeProject): Promise<s
   const dir = resolve(target);
   const r = relative(project.isArchive ? resolve(project.path, "..", ".") : project.path, dir);
   const inside = !project.isArchive && (r === "" || (!r.startsWith(`..${sep}`) && r !== ".." && !isAbsolute(r)));
-  if (inside) throw new Refusal("usage", "exportFabricationTo must be outside the project");
+  // A symlinked parent must not lead back into the project.
+  const real = join(await realpath(resolve(dir, "..")).catch(() => resolve(dir, "..")), basename(dir));
+  const fromReal = project.isArchive ? ".." : relative(await realpath(project.path), real);
+  const insideReal = fromReal === "" || (!fromReal.startsWith(`..${sep}`) && fromReal !== ".." && !isAbsolute(fromReal));
+  if (inside || insideReal) throw new Refusal("usage", "exportFabricationTo must be outside the project");
   if (await stat(dir).catch(() => null)) throw new Refusal("usage", "exportFabricationTo must name a new directory");
   return dir;
 }
@@ -499,7 +519,7 @@ export async function digestCircuit(input: CircuitDigestInput, deps: CircuitDeps
   try {
     return await dispatch(input, deps);
   } catch (e) {
-    if (e instanceof Refusal) throw new Refusal(e.code, clean(e.message));
+    if (e instanceof Refusal) throw new Refusal(e.code, scrubPaths(e.message));
     throw new Error(clean(e instanceof Error ? e.message : "failed"));
   }
 }
@@ -531,7 +551,7 @@ async function dispatch(input: CircuitDigestInput, deps: CircuitDeps): Promise<C
   const r = await runCli(launch, ["export", project.path, "Fabrication", join(dir, file)]);
   if (r.exitCode !== 0) {
     await rm(dir, { recursive: true, force: true });
-    throw new Refusal("pcbcraftFailed", "pcbcraft-cli export did not produce the fabrication files");
+    throw new Refusal("pcbcraftFailed", "pcbcraft-cli export did not produce the fabrication files; the project needs a saved output recipe named Fabrication");
   }
   await writeFile(join(dir, "REQUIRES-HUMAN-REVIEW.txt"), "These fabrication files are not assessed (notAssessed). A human must review them before any use.\n");
   return { ...result, fabricationExport: { file, requiresHumanReview: true } };

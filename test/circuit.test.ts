@@ -55,7 +55,7 @@ function stubConfig(value?: string): Record<string, unknown> & { replies: Record
       "project.export_netlist": exported("schematic", value),
       "pcb.export_netlist": exported("accepted", value),
       "project.inspect_variants": { variants: [{ id: "lite" }] },
-      "project.bom": { revision: 1, rows: [{ references: "R1, R2", quantity: 2 }] },
+      "project.bom": { revision: 1, columns: ["Reference", "Value"], rows: [["R1", "10k"], ["R2", "1k"]] },
       "project.compare_netlist": { comparison: { matches: true, differences: [] } },
       "pcb.preview_update": { board_update_preview: { plan_token: "plan-token-value-0001", changes: { components: [], blockers: [] }, change_choices: [], can_apply: true } },
       "pcb.apply_update": { board_update_result: { complete: true, remaining_changes: [] } },
@@ -187,7 +187,8 @@ test("INK-R89 INK-R90 VER-57: the graph, traversal edges, variants, renders and 
   assert.ok(h.mem.node("SchNet", `demo:net:${NET_ID}`));
   assert.ok(h.mem.node("CircuitPlacement", "demo:placement:component-1"));
   assert.ok(r.nodeCounts.includes("SchNet=2"));
-  assert.ok(r.nodeCounts.includes("CircuitBomEntry=2"));
+  assert.ok(r.nodeCounts.includes("CircuitBomEntry=4"));
+  assert.ok(r.edgeCounts.includes("bomLists=4"));
   assert.ok(r.edgeCounts.includes("pinOnNet=4"));
   assert.ok(r.edgeCounts.includes("placementOf=2"));
   assert.ok(r.renderSha256.length >= 3);
@@ -303,6 +304,19 @@ test("INK-R95 VER-62: the update applies only a saved preview, once, with the sa
   const again = await h.run(root, { ...apply, dryRun: false });
   assert.match(again.forwardUpdateNote!, /nothing was applied/);
   assert.equal((await h.log()).filter((e) => e.command === "pcb.apply_update").length, 1);
+  await h.close();
+});
+
+test("INK-R95 VER-62: a preview with blockers and no blocked choice is applied with an empty exclude_changes", async () => {
+  const config = stubConfig();
+  config.replies["pcb.preview_update"] = { board_update_preview: { plan_token: "plan-token-value-0002", changes: { components: [], blockers: [{ message: "missing footprint" }] }, change_choices: [], can_apply: false } };
+  const h = await harness(config);
+  const root = await project();
+  const preview = await h.run(root, { operation: "previewForwardUpdate", dryRun: false });
+  h.humanSave(preview.stagedProposalId!);
+  await h.run(root, { operation: "applyForwardUpdate", forwardProposalId: preview.stagedProposalId!, dryRun: false });
+  const sent = (await h.log()).filter((e) => e.command === "pcb.apply_update").at(-1)!;
+  assert.deepEqual(sent.params!["exclude_changes"], []);
   await h.close();
 });
 
