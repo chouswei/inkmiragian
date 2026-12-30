@@ -117,7 +117,7 @@ package InkmiragianInterfaces {
       inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI, with a score mode; INK-R43, INK-R59)
       inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Fusion/Eagle .sch to the MemNet circuit graph on the local memnet serve; INK-R48, INK-R49)
       inkmiragian mechanism digest <file>   (SolidCraft .sc to the MemNet mechanism graph and optional Solidleaf proposal; INK-R78 to INK-R85)
-      inkmiragian circuit digest <file>   (LibrePCB .lpp or .lppz to the user MemNet circuit graph, renders and Copperleaf read-back proposal; INK-R86 to INK-R96)
+      inkmiragian circuit digest <file>   (PCBCraft project folder, project.json or .pc to the user MemNet circuit graph, renders and Copperleaf proposals; INK-R86 to INK-R96)
       inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
       Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
     */

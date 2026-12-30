@@ -138,7 +138,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-09"); :>> group = "adapters";
   }
   requirement <'INK-R24'> StubAdapters : InkReq {
-    doc /* The generic Endleaf and Copperleaf adapters SHALL implement the port as stubs that refuse with adapterStub. Copperleaf is define-only; Endleaf has no export tool yet. The separate Copperleaf circuit adapter MAY only read a circuit baseline and stage proposals as INK-R94 allows. */
+    doc /* The generic Endleaf and Copperleaf adapters SHALL implement the port as stubs that refuse with adapterStub. Copperleaf is define-only; Endleaf has no export tool yet. The separate Copperleaf circuit adapter MAY only read a circuit baseline, read the human Save state of a circuit proposal as INK-R95 requires, and stage proposals as INK-R94 allows. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "adapters";
   }
   requirement <'INK-R25'> GuiPlaceholder : InkReq {
