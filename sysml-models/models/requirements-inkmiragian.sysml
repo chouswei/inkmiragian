@@ -131,7 +131,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
-    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49), and, for mechanism_digest and circuit_digest, the user loopback or authenticated tailnet MemNet endpoint (INK-R83, INK-R91), and, for report_feedback and systemiragian feedback, the systemiragian feedback server set by the SYSTEMIRAGIAN_FEEDBACK_URL configuration, which has no default (INK-R115, INK-R130), and, for lesson storage and transfer, the user's MemNet on the user's PC over 127.0.0.1 (INK-R139, INK-R140). No outbound call, redirect or fallback SHALL connect directly to the online MemNet, over the tailnet, loopback or the public web; the user's online graph SHALL be reached only through the product desks (INK-R140). */
+    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49), and, for mechanism_digest and circuit_digest, the user loopback or authenticated tailnet MemNet endpoint (INK-R83, INK-R91), and, for report_feedback and systemiragian feedback, the systemiragian feedback server set by the SYSTEMIRAGIAN_FEEDBACK_URL configuration, which has no default (INK-R115, INK-R130), and, for lesson storage and transfer, the user's MemNet on the user's PC over 127.0.0.1 (INK-R139, INK-R140). No outbound call, redirect or fallback SHALL connect directly to the online MemNet, over the tailnet, loopback or the public web; the user's online graph SHALL be reached only through the product desks (INK-R140). Every connection to a MemNet SHALL pass both the host allowlist check and the graph id check of INK-R83. */
     doc /* Reason: updated 2026-12-28 (owner decision) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
   }
@@ -734,12 +734,15 @@ package InkmiragianRequirements {
     subject client : InkmiragianInterfaces::McpToolSet;
     attribute requirementId : String = "INK-R140";
     doc /* systemiragian shall let the user carry lessons between their local graph and their online desks only through systemiragian and the product desks, and shall never connect to the online MemNet directly. */
-    doc /* Reason: Carries the lessons that INK-R139 stores in the user's local MemNet. Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Only SysteMirage products reach the online MemNet, and each product keeps every user's data apart. Existing transport, credential and privacy rules apply (INK-R17, INK-R21, INK-R22, INK-R32). */
+    doc /* Reason: Carries the lessons that INK-R139 stores in the user's local MemNet. Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Only SysteMirage products reach the online MemNet, and each product keeps every user's data apart. Existing transport, credential and privacy rules apply (INK-R17, INK-R21, INK-R22, INK-R32, INK-R83). */
     requirement toDesk {
       doc /* systemiragian SHALL send a lesson from the user's local MemNet to the chosen product desk only as a proposal through that desk's own MCP or proposal interface, under the user's own desk key; the desk's saved graph SHALL change only when a human saves the proposal (INK-R12, INK-R85). Read-only products, including Datumleaf, SHALL remain read-only (INK-R40). */
     }
     requirement fromDesk {
       doc /* systemiragian SHALL read the user's own lessons from the chosen product desk through that desk's own MCP or other read interface and SHALL store the unchanged lessons in the user's local MemNet (INK-R139). */
+    }
+    requirement ownGraphCheck {
+      doc /* Before sending a lesson from the local MemNet or storing a lesson read from a product desk into it, systemiragian SHALL confirm that the local MemNet is the user's own graph by both the host allowlist check and the graph id check of INK-R83. If either check fails, systemiragian SHALL refuse and send no lesson or graph content to any MemNet or desk and change neither graph. */
     }
     requirement noFallback {
       doc /* When the product desk is unavailable or refuses a lesson transfer, or answers with a redirect, systemiragian SHALL refuse with a code, SHALL write neither graph and SHALL NOT follow the redirect or fall back to any direct connection to the online MemNet. */
