@@ -92,7 +92,7 @@ package InkmiragianInterfaces {
   part def McpToolSet {
     doc /*
       Exactly nine tools (INK-R05 to INK-R11, INK-R48, INK-R78, INK-R86). No tool for login, token, save, commit or
-      merge exists (INK-R12, INK-R17). Only mechanism_digest and circuit_digest write to an online desk, by staging proposals as INK-R84, INK-R85 and INK-R94 allow under the user's own desk key.
+      merge exists (INK-R12, INK-R17). Only mechanism_digest, circuit_digest and lesson transfer write to an online desk, by staging proposals as INK-R84, INK-R85, INK-R94 and INK-R140 allow under the user's own desk key.
     */
     perform action desksList : DesksList;
     perform action deskStatus : DeskStatus;
@@ -132,7 +132,7 @@ package InkmiragianInterfaces {
     doc /*
       id, stampPath(), appliedPath(file), status(file) -> {projectId, rev, fileSha256},
       exportFile(file) -> bytes, optional diff(file), readOnlyCalls() -> allowlist for desk_call.
-      This generic adapter port has no propose, save, commit or merge operation (INK-R12); mechanism_digest stages proposals through the separate Solidleaf adapter (INK-R84, INK-R85); circuit_digest stages proposals through the separate Copperleaf circuit adapter (INK-R94).
+      This generic adapter port has no propose, save, commit or merge operation (INK-R12); mechanism_digest stages proposals through the separate Solidleaf adapter (INK-R84, INK-R85); circuit_digest stages proposals through the separate Copperleaf circuit adapter (INK-R94); lesson transfer stages proposals through the chosen product desk's own proposal interface (INK-R140).
     */
     attribute id : DeskId;
     in item statusRequest : String;
