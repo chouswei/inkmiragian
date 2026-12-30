@@ -31,7 +31,7 @@ export type EdgeType = (typeof EDGE_SHAPES)[number][0];
 /** The properties of each label, as declared to MemNet. */
 export const NODE_PROPS: Readonly<Record<NodeLabel, readonly string[]>> = {
   MechDoc: ["name", "sourceSha256", "graphHash", "solidcraftVersion", "cadFormatVersion", "totalDof", "totalMassKg"],
-  MechPart: ["name", "partNumber", "item", "description", "definition", "material", "finish", "revision", "bomType", "quantity", "customProps"],
+  MechPart: ["name", "partNumber", "item", "description", "definition", "material", "surfaceFinish", "revision", "bomType", "quantity", "customProps"],
   MechOcc: ["name", "occPath", "fixed", "dof", "originMm", "massKg", "comMm", "comLocalMm", "inertiaLocalKgMm2", "inertiaWorldKgMm2"],
   MechBody: ["name", "material", "densityGCm3", "massKg", "volumeMm3", "closed"],
   MechJoint: ["name", "jointKind", "axis", "originMm", "jointValues", "suppressed", "inactive", "flip", "jointOffset", "offsetXy", "jointAngle", "couplings"],
@@ -192,7 +192,7 @@ export function buildGraph(docKey: string, r: SolidCraftReplies): MechanismGraph
         description: value(row.description),
         definition: value(row.definition),
         material: value(row.material),
-        finish: value(row.finish),
+        surfaceFinish: value(row.finish), // MemNet GQL reserves the word "finish"
         revision: value(row.revision),
         bomType: value(row.bom_type),
         quantity: value(row.count),

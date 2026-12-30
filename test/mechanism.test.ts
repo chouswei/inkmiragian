@@ -166,6 +166,8 @@ test("VER-48 INK-R78 INK-R80 INK-R81 dry run (the default): hashes, DoF, mass an
 
 test("VER-48 INK-R78 INK-R81 a write stores parts, occurrences, the joint with its solved axis, parameters and BOM data", async (t) => {
   const w = await world(t);
+  (w.config.replies["assembly.bom"].rows[0] as Record<string, unknown>)["finish"] = "anodized";
+  await w.save();
   const r = await w.run({ dryRun: false });
   assert.equal(r.created, w.fake.nodes.length + w.fake.edges.length);
   assert.ok(w.fake.nodes.every((n) => n.props["key"] === "hinge" || n.props["key"]!.startsWith("hinge/")));
@@ -173,6 +175,12 @@ test("VER-48 INK-R78 INK-R81 a write stores parts, occurrences, the joint with i
   assert.equal(j.props["axis"], "[-1,0,0]");
   assert.equal(j.props["jointKind"], "revolute");
   assert.equal(w.fake.node("MechPart", "hinge/part/1")!.props["partNumber"], "LA-1");
+  // MemNet GQL reserves "finish", so the BOM finish is stored as surfaceFinish (INK-R81).
+  assert.equal(w.fake.node("MechPart", "hinge/part/1")!.props["surfaceFinish"], "anodized");
+  for (const q of w.fake.requests) {
+    assert.ok(!q.stdin.includes("n.finish =") && !q.stdin.includes("n.finish AS"), "reserved MemNet property name finish");
+    assert.ok(!q.args.some((a) => a.split(" ").includes("finish")), "reserved MemNet schema field finish");
+  }
   assert.equal(w.fake.node("MechParam", "hinge/param/open_angle")!.props["expression"], "90 deg");
   assert.equal(w.fake.node("MechOcc", "hinge/occ/6")!.props["dof"], "1");
   const doc = w.fake.node("MechDoc", "hinge")!.props;
