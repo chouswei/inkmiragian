@@ -8,7 +8,7 @@ the fallbacks for the `INKMIRAGIAN_` environment variables, the `inkmiragian` co
 `inkmiragian` keychain entries, each with one warning on stderr. The final `inkmiragian` 0.5.0 npm package only forwards
 to `systemiragian`. The SysMLEdge desk id, client id, `botName`, graph view format and service hosts are unchanged.
 
-Traces to the SysMLEdge desk inkmiragian@d2623631 (exported in #50, merged as 78b888e).
+Traces to the SysMLEdge desk inkmiragian@e67d6aa4 (exported in #52, merged as 7a0c83a).
 
 - New read-only `systemiragian view` command and `graph_view` MCP tool (INK-R101 to INK-R110, #48). They draw a desk's working graph: overview, neighbourhood, traversal and outline, with filters by node and edge kind. Offline viewing reads the user's local MemNet.
 - `schematic_digest` uses schematic-digest 0.2.0. Segment and label nodes are keyed by content, not by file position, so inserting a segment before an edited one no longer moves that hand edit to the new segment. A hand edit whose key no longer matches exactly one node is reported stale.
