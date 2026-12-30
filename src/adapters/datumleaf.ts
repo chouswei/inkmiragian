@@ -24,7 +24,7 @@ export function noSync(): Refusal {
  */
 export async function connectDatumleaf(r: ResolvedDesk, o: { sleep?: Sleep } = {}): Promise<DeskClient & { close(): Promise<void> }> {
   const url = new URL(assertSafeUrl(r.link.faceUrl).toString());
-  const client = new Client({ name: "inkmiragian", version: VERSION });
+  const client = new Client({ name: "systemiragian", version: VERSION });
   await client.connect(new StreamableHTTPClientTransport(url));
   return {
     id: "datumleaf",

@@ -211,7 +211,7 @@ test("INK-R41 --help, -h and help print usage on stdout and exit 0, at the top l
     assert.equal(await main(argv, t.i, deps), 0, argv.join(" "));
     assert.equal(t.err.length, 0, `${argv.join(" ")}: nothing on stderr`);
     const text = t.out.join("\n");
-    assert.match(text, /inkmiragian mcp/, argv.join(" "));
+    assert.match(text, /systemiragian mcp/, argv.join(" "));
     assert.match(text, /--help/);
     assert.match(text, /-h/);
     assert.match(text, /datumleaf/);
@@ -223,7 +223,7 @@ test("INK-R41 usageUnchanged: no command, an unknown command and a missing argum
   const deps = depsFor({ account: await accountDeps(await tmp()) });
   const none = io();
   assert.equal(await main([], none.i, deps), 2);
-  assert.match(none.err.join("\n"), /inkmiragian mcp/);
+  assert.match(none.err.join("\n"), /systemiragian mcp/);
   assert.equal(none.out.length, 0);
   const bad = io();
   assert.equal(await main(["bogus"], bad.i, deps), 2);

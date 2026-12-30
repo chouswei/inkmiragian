@@ -116,7 +116,7 @@ export async function openPcbcraft(launch: Launch, projectPath: string, o: { rea
     env: getDefaultEnvironment(),
     stderr: "ignore",
   });
-  const client = new Client({ name: "inkmiragian", version: VERSION });
+  const client = new Client({ name: "systemiragian", version: VERSION });
   let open = true;
   client.onclose = () => {
     open = false;

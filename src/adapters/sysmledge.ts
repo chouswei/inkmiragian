@@ -17,7 +17,7 @@ function mapTransportError(e: unknown): Error {
   if (code === -32602 || /\binvalid params\b/i.test(e instanceof Error ? e.message : "")) {
     return new Refusal("invalidArguments", scrub(e instanceof Error ? e.message : "invalid arguments"));
   }
-  if (code === 401) return new Refusal("tokenExpired", "the desk rejected the credential; run: inkmiragian auth login");
+  if (code === 401) return new Refusal("tokenExpired", "the desk rejected the credential; run: systemiragian auth login");
   if (code === 403) return new Refusal("entitlementDenied", "the account is not entitled to this desk");
   return e instanceof Error ? e : new Error("desk call failed");
 }
@@ -78,7 +78,7 @@ export async function connectSysmledge(r: ResolvedDesk, o: { sleep?: Sleep } = {
   const base = assertSafeUrl(r.link.faceUrl).toString();
   const url = new URL(base.replace(/\/+$/, "") + (base.includes("/mcp") ? "" : "/mcp"));
   const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${r.bearer}` } } });
-  const client = new Client({ name: "inkmiragian", version: VERSION });
+  const client = new Client({ name: "systemiragian", version: VERSION });
   try {
     await client.connect(transport);
   } catch (e) {

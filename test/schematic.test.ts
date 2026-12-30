@@ -152,7 +152,7 @@ test("VER-23 INK-R55 a write reports rowCap; a graph over the cap returns the pa
 test("VER-24 INK-R56 no memnet command; a write with the serve down returns memnetNotRunning unchanged", async (t) => {
   const env = await emptyHome();
   const help = await cli(["--help"], env);
-  assert.doesNotMatch(help.out, /^inkmiragian memnet/m);
+  assert.doesNotMatch(help.out, /^systemiragian memnet/m);
   assert.equal((await cli(["memnet", "up"], env)).code, 2);
   const input = { file: FIXTURE, doc: "demo", dryRun: false };
   const refusal = await refusalOf(input, env);

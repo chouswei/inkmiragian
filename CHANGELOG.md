@@ -2,6 +2,12 @@
 
 ## 0.5.0
 
+Renamed to **SysteMirage**: the package, command and MCP server inkmiragian are now `systemiragian` (release tag
+`systemiragian-v0.5.0`; INK-R111 to INK-R126). Every 0.x release before 1.0.0 keeps the `inkmiragian` command alias and
+the fallbacks for the `INKMIRAGIAN_` environment variables, the `inkmiragian` configuration directory and the
+`inkmiragian` keychain entries, each with one warning on stderr. The final `inkmiragian` 0.5.0 npm package only forwards
+to `systemiragian`. The SysMLEdge desk id, client id, `botName`, graph view format and service hosts are unchanged.
+
 Traces to the SysMLEdge desk inkmiragian@ff9b774 (exported in #43, merged as 39eb35f).
 
 - New `mechanism_digest` MCP tool and `inkmiragian mechanism digest <file>` command (INK-R78 to INK-R85, VER-48 to VER-54, #41). They read a local SolidCraft assembly through headless solidcraft-cli, for tested versions only, into a CAD-independent MemNet mechanism graph: parts, occurrences, joints, degrees of freedom, mass properties and BOM data. A dry run is the default. With staging requested, a proposal is staged on the user's Solidleaf desk, and Save stays with a human.

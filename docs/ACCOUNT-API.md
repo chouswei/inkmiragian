@@ -14,5 +14,5 @@ All calls are https (plain http only to loopback, INK-R22).
 | `GET /v1/entitlements` | `Authorization: Bearer <access token>` | 200 `{account, expiresAt?, desks:[{desk, adapter, faceUrl, projectId?}]}`; 401 bad token; 403 no entitlement |
 
 Each desk must accept the account access token as a Bearer token and enforce per-desk entitlement (INK-R29).
-Until both exist, use the legacy path: `inkmiragian auth login --with-token --desk <name> --face <url>` with the
+Until both exist, use the legacy path: `systemiragian auth login --with-token --desk <name> --face <url>` with the
 desk key on stdin (INK-R30).

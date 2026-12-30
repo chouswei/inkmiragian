@@ -1,13 +1,12 @@
 import { readdir, readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { Refusal } from "./errors.js";
+import { defaultConfigDir, envVar, stderrSay, type Say } from "./rename.js";
 import { writePrivate } from "./store.js";
 
-/** ~/.config/inkmiragian (dir 0700). Metadata only; secrets live in the SecretStore (INK-R16). */
-export function configDir(env: NodeJS.ProcessEnv = process.env): string {
-  if (env.INKMIRAGIAN_CONFIG_DIR) return env.INKMIRAGIAN_CONFIG_DIR;
-  return join(env.XDG_CONFIG_HOME || join(env.HOME || homedir(), ".config"), "inkmiragian");
+/** ~/.config/systemiragian (dir 0700). Metadata only; secrets live in the SecretStore (INK-R16, INK-R115 to INK-R118). */
+export function configDir(env: NodeJS.ProcessEnv = process.env, say: Say = stderrSay): string {
+  return envVar(env, "CONFIG_DIR", say).value ?? defaultConfigDir(env, say);
 }
 
 export const DEFAULT_ACCOUNT_HOST = "https://account.inkmirage.xyz";

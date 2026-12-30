@@ -10,7 +10,7 @@ import type { MechanismGraph } from "./graph.js";
 import type { SolidCraftSession } from "./solidcraft.js";
 
 /** A fresh directory for one export, resolved so that SolidCraft sees the same path. The caller removes it. */
-export const urdfDirectory = async (): Promise<string> => realpath(await mkdtemp(join(tmpdir(), "inkmiragian-urdf-")));
+export const urdfDirectory = async (): Promise<string> => realpath(await mkdtemp(join(tmpdir(), "systemiragian-urdf-")));
 
 export async function crossCheckUrdf(cad: SolidCraftSession, dir: string): Promise<(graph: MechanismGraph) => { summary: string; warnings: string[] }> {
   let urdf: string;

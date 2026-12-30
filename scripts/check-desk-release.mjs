@@ -22,7 +22,7 @@ let text;
 try {
   text = readFileSync(stampPath, "utf8");
 } catch {
-  console.error(`NO_STAMP: cannot read ${stampPath}. Run: inkmiragian desk pull --release ${want}`);
+  console.error(`NO_STAMP: cannot read ${stampPath}. Run: systemiragian desk pull --release ${want}`);
   process.exit(1);
 }
 let rev = "";
@@ -33,11 +33,11 @@ for (const line of text.split(/\r?\n/)) {
   if (m?.[1] === "release") release = m[2];
 }
 if (!release) {
-  console.error(`NO_RELEASE: ${stampPath} names no release (rev ${rev || "?"}). Run: inkmiragian desk pull --release ${want}`);
+  console.error(`NO_RELEASE: ${stampPath} names no release (rev ${rev || "?"}). Run: systemiragian desk pull --release ${want}`);
   process.exit(1);
 }
 if (release !== want) {
-  console.error(`WRONG_RELEASE: ${stampPath} names ${release}, expected ${want}. Run: inkmiragian desk pull --release ${want}`);
+  console.error(`WRONG_RELEASE: ${stampPath} names ${release}, expected ${want}. Run: systemiragian desk pull --release ${want}`);
   process.exit(1);
 }
 console.log(`ok: the desk stamp names release ${release} (rev ${rev})`);

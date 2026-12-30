@@ -6,6 +6,7 @@ import { defaultDeps, operations, type Deps } from "./app.js";
 import { DEFAULT_ACCOUNT_HOST } from "./config.js";
 import { errorBody, Refusal } from "./errors.js";
 import { serveStdio } from "./mcp.js";
+import { envVar } from "./rename.js";
 import { CIRCUIT_OPERATIONS, type CircuitDigestInput } from "./circuit/types.js";
 import { ATELIER_KEY_NAME, ATELIER_TICKET_NAME, connectAtelier } from "./adapters/atelier.js";
 import { buildAtelierScoreSnapshot } from "./atelier-score.js";
@@ -58,18 +59,18 @@ function parse(argv: string[]): Parsed {
   return { pos, flags };
 }
 
-const USAGE = `inkmiragian mcp
-inkmiragian auth login [--host H] | auth login --with-token [--host H | --desk N --face URL [--adapter A] [--project P]] (token on stdin)
-inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
-inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
-inkmiragian stamp verify [files...] [--stamp path]
-inkmiragian view [desk] [--view overview|neighbourhood|traversal|outline] [--from NODE] [--depth N] [--node-kind K]... [--edge-kind K]... [--format html|text|json] [--output NEWFILE | --serve [--port N] [--no-open]] [--source desk|memnet] [--memnet-session S] [--memnet-endpoint URL] [--current] [--root DIR]   (read-only view of a SysMLEdge desk's working graph; needs a fresh pull; writes to stdout, never overwrites a file)
-inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Eagle 6+ / Fusion .sch into a MemNet circuit graph; default is a dry run; --write needs the local serve started by: schematic-digest memnet up)
-inkmiragian mechanism digest <file> --doc D [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--cross-check-urdf] [--stage --project P]   (SolidCraft .sc through headless solidcraft-cli into a MemNet mechanism graph; default is a dry run; --write goes to the local memnet serve, or to --endpoint, a gateway on loopback http or tailnet https whose credential is stored with: auth login --with-token --desk memnet --adapter memnet --face URL; --stage also stages a proposal on your Solidleaf desk, never saved)
-inkmiragian circuit digest <file> --doc D [--operation digest|readBack|previewForwardUpdate|applyForwardUpdate] [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--include-step] [--include-renders] [--stage] [--project P] [--proposal ID] [--export-fabrication DIR]   (native PCBCraft project folder, project.json or .pc through headless pcbcraft-cli into a MemNet circuit graph; default is a dry run; --stage and readBack stage a proposal on your Copperleaf desk, never saved; a preview ends with the command, so apply a saved preview from the MCP server that made it)
-inkmiragian atelier view [--session S] [--port N] [--no-open] [--ticket-stdin]   (local 127.0.0.1-only, read-only graph page of one Atelier session, with a score mode at /score; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp; a read-only Atelier UserTicket is also needed, except for the session shared: store it with: auth login --with-token --desk atelier-ticket --adapter atelier --face https://atelier.inkmirage.xyz/mcp, or give it on stdin with --ticket-stdin)
-inkmiragian help [command] | inkmiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
-tokens: OS keychain, else a 0600 file; INKMIRAGIAN_KEYCHAIN=auto|keychain|file overrides (default auto)
+const USAGE = `systemiragian mcp
+systemiragian auth login [--host H] | auth login --with-token [--host H | --desk N --face URL [--adapter A] [--project P]] (token on stdin)
+systemiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
+systemiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
+systemiragian stamp verify [files...] [--stamp path]
+systemiragian view [desk] [--view overview|neighbourhood|traversal|outline] [--from NODE] [--depth N] [--node-kind K]... [--edge-kind K]... [--format html|text|json] [--output NEWFILE | --serve [--port N] [--no-open]] [--source desk|memnet] [--memnet-session S] [--memnet-endpoint URL] [--current] [--root DIR]   (read-only view of a SysMLEdge desk's working graph; needs a fresh pull; writes to stdout, never overwrites a file)
+systemiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Eagle 6+ / Fusion .sch into a MemNet circuit graph; default is a dry run; --write needs the local serve started by: schematic-digest memnet up)
+systemiragian mechanism digest <file> --doc D [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--cross-check-urdf] [--stage --project P]   (SolidCraft .sc through headless solidcraft-cli into a MemNet mechanism graph; default is a dry run; --write goes to the local memnet serve, or to --endpoint, a gateway on loopback http or tailnet https whose credential is stored with: auth login --with-token --desk memnet --adapter memnet --face URL; --stage also stages a proposal on your Solidleaf desk, never saved)
+systemiragian circuit digest <file> --doc D [--operation digest|readBack|previewForwardUpdate|applyForwardUpdate] [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--include-step] [--include-renders] [--stage] [--project P] [--proposal ID] [--export-fabrication DIR]   (native PCBCraft project folder, project.json or .pc through headless pcbcraft-cli into a MemNet circuit graph; default is a dry run; --stage and readBack stage a proposal on your Copperleaf desk, never saved; a preview ends with the command, so apply a saved preview from the MCP server that made it)
+systemiragian atelier view [--session S] [--port N] [--no-open] [--ticket-stdin]   (local 127.0.0.1-only, read-only graph page of one Atelier session, with a score mode at /score; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp; a read-only Atelier UserTicket is also needed, except for the session shared: store it with: auth login --with-token --desk atelier-ticket --adapter atelier --face https://atelier.inkmirage.xyz/mcp, or give it on stdin with --ticket-stdin)
+systemiragian help [command] | systemiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
+tokens: OS keychain, else a 0600 file; SYSTEMIRAGIAN_KEYCHAIN=auto|keychain|file overrides (default auto)
 desks: sysmledge (read and sync), datumleaf (public, read only, 13 read tools incl. neighbors, traverse, path, guide: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs; circuit digest has its own proposal-only copperleaf link), solidleaf (mechanism digest proposals only)`;
 
 /** INK-R41: --help, -h or help anywhere a flag may be (not as the value of another flag). */
@@ -362,8 +363,8 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
       if ([...flags.keys()].some((k) => !["session", "port", "no-open", "ticket-stdin"].includes(k))) {
         throw new Refusal("usage", "atelier view takes only --session, --port, --no-open and --ticket-stdin; a key or ticket is never an argument");
       }
-      const sessionName = flag("session") ?? deps.env.INKMIRAGIAN_ATELIER_SESSION;
-      if (!sessionName) throw new Refusal("usage", "atelier view needs --session <name> (or INKMIRAGIAN_ATELIER_SESSION)");
+      const sessionName = flag("session") ?? envVar(deps.env, "ATELIER_SESSION", io.err).value; // INK-R115, INK-R116
+      if (!sessionName) throw new Refusal("usage", "atelier view needs --session <name> (or SYSTEMIRAGIAN_ATELIER_SESSION)");
       const port = flag("port") === undefined ? 0 : Number(flag("port"));
       if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Refusal("usage", "--port must be 0 to 65535");
       const piped = flags.get("ticket-stdin") === true ? (await io.stdin()).trim() : undefined;

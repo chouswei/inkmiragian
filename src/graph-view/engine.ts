@@ -1,5 +1,5 @@
 /**
- * INK-R110: the one view engine behind `inkmiragian view`, `graph_view` and CI checks. It checks the input and the
+ * INK-R110: the one view engine behind `systemiragian view`, `graph_view` and CI checks. It checks the input and the
  * stamp, selects the source, reads the graph, applies the view kind, depth and filters, and emits html, text or json.
  * It writes nothing (INK-R103).
  */
@@ -79,11 +79,11 @@ function checkInput(input: GraphViewInput): Asked {
 async function checkStamp(fs: ClientFs): Promise<DeskStamp> {
   const raw = await fs.read(STAMP_PATH);
   const stamp = raw ? parseStamp(raw.toString("utf8")) : null;
-  if (!stamp) throw new GraphViewRefusal("stampMissing", `no complete stamp at ${STAMP_PATH}; pull the desk first: inkmiragian desk pull <desk> --all`);
-  if (stamp.files.length === 0) throw new GraphViewRefusal("legacyStamp", `${STAMP_PATH} is a legacy single-file stamp; pull again to write a stamp that lists its files: inkmiragian desk pull <desk> --all`);
+  if (!stamp) throw new GraphViewRefusal("stampMissing", `no complete stamp at ${STAMP_PATH}; pull the desk first: systemiragian desk pull <desk> --all`);
+  if (stamp.files.length === 0) throw new GraphViewRefusal("legacyStamp", `${STAMP_PATH} is a legacy single-file stamp; pull again to write a stamp that lists its files: systemiragian desk pull <desk> --all`);
   for (const f of stamp.files) assertSafeFile(f.path);
   const checked = await stampVerify(fs, undefined, STAMP_PATH);
-  if (!checked.ok) throw new GraphViewRefusal("stalePull", `the pull recorded in ${STAMP_PATH} is stale (${checked.message}); restore the file or pull again: inkmiragian desk pull <desk> --all`);
+  if (!checked.ok) throw new GraphViewRefusal("stalePull", `the pull recorded in ${STAMP_PATH} is stale (${checked.message}); restore the file or pull again: systemiragian desk pull <desk> --all`);
   return stamp;
 }
 
@@ -92,7 +92,7 @@ async function pickDesk(deps: GraphViewDeps, asked: string | undefined, projectI
   const desks = await deps.desks();
   if (asked !== undefined) {
     const hit = desks.find((d) => d.desk === asked);
-    if (!hit) throw new Refusal("noSuchDesk", `no linked desk "${asked}"; see: inkmiragian desk list`);
+    if (!hit) throw new Refusal("noSuchDesk", `no linked desk "${asked}"; see: systemiragian desk list`);
     if (hit.adapter !== "sysmledge") throw usage(`desk "${asked}" has no working graph to view; only a SysMLEdge desk does`);
     if (hit.projectId && hit.projectId !== projectId) throw usage(`desk "${asked}" is linked to another project than ${STAMP_PATH} records`);
     return hit.desk;
@@ -100,7 +100,7 @@ async function pickDesk(deps: GraphViewDeps, asked: string | undefined, projectI
   const sysml = desks.filter((d) => d.adapter === "sysmledge");
   const hit = sysml.find((d) => d.projectId === projectId) ?? (sysml.length === 1 && !sysml[0]!.projectId ? sysml[0] : undefined);
   if (!hit) {
-    throw new GraphViewRefusal("graphSourceMissing", `no linked SysMLEdge desk for the project in ${STAMP_PATH}; link the desk (inkmiragian auth login), or view from your MemNet session that holds its graph (--source memnet --memnet-session <id>)`);
+    throw new GraphViewRefusal("graphSourceMissing", `no linked SysMLEdge desk for the project in ${STAMP_PATH}; link the desk (systemiragian auth login), or view from your MemNet session that holds its graph (--source memnet --memnet-session <id>)`);
   }
   return hit.desk;
 }

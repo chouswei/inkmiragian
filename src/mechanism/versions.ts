@@ -1,6 +1,6 @@
 /**
- * INK-R79: the SolidCraft versions this inkmiragian release was tested with (SolidCraftTestedVersions).
- * Only a tested inkmiragian release changes these lists: no tool input, flag or environment variable reaches them.
+ * INK-R79: the SolidCraft versions this systemiragian release was tested with (SolidCraftTestedVersions).
+ * Only a tested systemiragian release changes these lists: no tool input, flag or environment variable reaches them.
  * Matching is exact, never a range.
  */
 export interface TestedVersions {

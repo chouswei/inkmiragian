@@ -200,27 +200,27 @@ test("INK-R16 keychain backend: the secret goes through stdin, never argv; a mis
   assert.equal(said.length, 1);
   assert.match(said[0]!, /0600/);
   assert.ok(said[0]!.includes(join(dir, "secrets")));
-  assert.match(said[0]!, /INKMIRAGIAN_KEYCHAIN/);
+  assert.match(said[0]!, /SYSTEMIRAGIAN_KEYCHAIN/);
   await fb.set("account:h", "TOKEN-VALUE-XYZ");
   assert.ok(!said[0]!.includes("TOKEN-VALUE-XYZ"));
   assert.equal(await fb.get("account:h"), "TOKEN-VALUE-XYZ");
   assert.equal((await stat(join(dir, "secrets", "account_h.secret"))).mode & 0o777, 0o600);
   assert.equal((await stat(join(dir, "secrets"))).mode & 0o777, 0o700);
-  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "auto" }, noKc, "linux", () => {})).kind, "file");
+  assert.equal((await openStore(dir, { SYSTEMIRAGIAN_KEYCHAIN: "auto" }, noKc, "linux", () => {})).kind, "file");
   assert.equal((await openStore(dir, {}, exec, "freebsd", () => {})).kind, "file");
   const none: string[] = [];
   assert.equal((await openStore(dir, {}, exec, "linux", (l) => none.push(l))).kind, "keychain");
   assert.equal(none.length, 0);
   await assert.rejects(
-    openStore(dir, { INKMIRAGIAN_KEYCHAIN: "keychain" }, noKc, "linux", () => {}),
-    (e: unknown) => e instanceof Refusal && e.code === "noKeychain" && /INKMIRAGIAN_KEYCHAIN/.test(e.message),
+    openStore(dir, { SYSTEMIRAGIAN_KEYCHAIN: "keychain" }, noKc, "linux", () => {}),
+    (e: unknown) => e instanceof Refusal && e.code === "noKeychain" && /SYSTEMIRAGIAN_KEYCHAIN/.test(e.message),
   );
-  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "keychain" }, exec, "linux")).kind, "keychain");
+  assert.equal((await openStore(dir, { SYSTEMIRAGIAN_KEYCHAIN: "keychain" }, exec, "linux")).kind, "keychain");
   const quiet: string[] = [];
-  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "file" }, exec, "linux", (l) => quiet.push(l))).kind, "file");
-  assert.equal((await openStore(dir, { INKMIRAGIAN_KEYCHAIN: "off" }, exec, "linux", (l) => quiet.push(l))).kind, "file");
+  assert.equal((await openStore(dir, { SYSTEMIRAGIAN_KEYCHAIN: "file" }, exec, "linux", (l) => quiet.push(l))).kind, "file");
+  assert.equal((await openStore(dir, { SYSTEMIRAGIAN_KEYCHAIN: "off" }, exec, "linux", (l) => quiet.push(l))).kind, "file");
   assert.equal(quiet.length, 0);
-  await assert.rejects(openStore(dir, { INKMIRAGIAN_KEYCHAIN: "bogus" }, exec, "linux"), (e: unknown) => e instanceof Refusal && e.code === "usage");
+  await assert.rejects(openStore(dir, { SYSTEMIRAGIAN_KEYCHAIN: "bogus" }, exec, "linux"), (e: unknown) => e instanceof Refusal && e.code === "usage");
 });
 
 test("INK-R16/R17 macOS and Windows keychain stores put the secret on stdin, never argv", async () => {
@@ -242,7 +242,8 @@ test("INK-R16/R17 macOS and Windows keychain stores put the secret on stdin, nev
     if (cmd === "security") return { code: 0, stdout: "" };
     const set = /\$h='([0-9a-f]+)'/.exec(stdin ?? "");
     if (set) mem.set("win", set[1]!);
-    if ((stdin ?? "").includes("[InkCred]::Get")) return { code: 0, stdout: mem.get("win") ?? "" };
+    if ((stdin ?? "").includes("[InkCred]::Get('")) return { code: 0, stdout: mem.get("win") ?? "-" };
+    if ((stdin ?? "").includes("[InkCred]::Del('")) return { code: 0, stdout: "ok" };
     return { code: 0, stdout: "" };
   };
   const mac = new MacKeychainStore(exec);

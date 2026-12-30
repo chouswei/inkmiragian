@@ -37,7 +37,7 @@ function noTicket(): AtelierError {
     "denied",
     "no read-only Atelier UserTicket for this session",
     "no_ticket",
-    `store one with: inkmiragian auth login --with-token --desk atelier-ticket --adapter atelier --face ${ATELIER_FACE_URL} (ticket on stdin), or pipe it to atelier view --ticket-stdin`,
+    `store one with: systemiragian auth login --with-token --desk atelier-ticket --adapter atelier --face ${ATELIER_FACE_URL} (ticket on stdin), or pipe it to atelier view --ticket-stdin`,
   );
 }
 
@@ -51,12 +51,12 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
  */
 export async function connectAtelier(store: SecretStore, o: { faceUrl?: string; ticket?: string; session?: string } = {}): Promise<AtelierReader> {
   const key = (await store.get(ATELIER_KEY_NAME))?.trim();
-  if (!key) throw new Refusal("notLoggedIn", "no Atelier key stored; run: inkmiragian auth login --with-token --desk atelier --adapter atelier --face " + ATELIER_FACE_URL);
+  if (!key) throw new Refusal("notLoggedIn", "no Atelier key stored; run: systemiragian auth login --with-token --desk atelier --adapter atelier --face " + ATELIER_FACE_URL);
   const ticket = (o.ticket ?? (await store.get(ATELIER_TICKET_NAME)))?.trim();
   if (o.session !== undefined && o.session !== SHARED_SESSION && !ticket) throw noTicket();
   const clean = (s: string): string => scrub(s, [key, ticket]);
   const url = new URL(assertSafeUrl(o.faceUrl ?? ATELIER_FACE_URL).toString());
-  const client = new Client({ name: "inkmiragian", version: VERSION });
+  const client = new Client({ name: "systemiragian", version: VERSION });
   try {
     await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${key}` } } }));
   } catch (e) {

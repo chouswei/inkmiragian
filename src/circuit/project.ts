@@ -57,7 +57,7 @@ export function assertProjectFormat(format: unknown): string {
   if (Number.isNaN(n)) throw new Refusal("unknownFormatVersion", "the project names no PCBCraft project format");
   if (n < PROJECT_FORMAT_MIN) throw new Refusal("unknownFormatVersion", `project format pcbcraft-project/${n} is older than the tested ones; save the project with PCBCraft 0.4.0 and try again`);
   if (n > PROJECT_FORMAT_MAX || (PROJECT_FORMATS_SKIPPED as readonly number[]).includes(n)) {
-    throw new Refusal("unknownFormatVersion", `project format pcbcraft-project/${n} is not on the tested list of this inkmiragian release`);
+    throw new Refusal("unknownFormatVersion", `project format pcbcraft-project/${n} is not on the tested list of this systemiragian release`);
   }
   return `pcbcraft-project/${n}`;
 }
