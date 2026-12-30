@@ -46,7 +46,7 @@ refuse `notReadOnly` before any connection. `desk status|diff|pull` on it refuse
 nothing. Face: https://datumleaf.inkmirage.xyz/mcp (a linked desk named `datumleaf` uses its own face URL; there is no env override).
 A Datumleaf argument error (a JSON-RPC invalid params error, a plain-text error reply, or a JSON error such as `invalid_arguments`) comes
 back as an `invalidArguments` refusal with the desk's own message, credentials redacted, instead of "unreadable reply" (INK-R42).
-Endleaf and Copperleaf stay interface stubs.
+The Endleaf and Copperleaf desk adapters stay interface stubs; `circuit digest` has its own Copperleaf link (below).
 
 Atelier desk for humans (INK-R43 to R47): `systemiragian atelier view --session <name>` serves a read-only graph of one Atelier session
 (rows, links, and references to SysMLEdge desk revs, proposals and Datumleaf parts, with a stale badge when the target has moved) on
@@ -216,7 +216,9 @@ without your files. Every node key starts with `--doc`. Nothing runs unless aske
   rules of the mechanism digest above.
 - **Copperleaf (INK-R92 to INK-R94).** `--operation readBack` stages what changed since the last saved circuit, with
   mismatches such as board-only edits. Proposals only, with your own desk key
-  (`auth login --with-token --desk copperleaf --adapter copperleaf --face <url> --project <id>`). Copperleaf is not
+  (`auth login --with-token --desk copperleaf --adapter copperleaf --face <url> --project <id>`). The link is MCP over
+  HTTPS on the public web to the `--face` URL you give (no default host), with that key as the Bearer credential
+  (INK-R127); plain http is accepted for loopback only (INK-R22). Copperleaf is not
   deployed yet, so the calls used (`rev_status`, `read_circuit_digest`, `read_circuit_proposal`,
   `stage_digest_proposal`) are tested against a stub only and may change.
 - **Update PCB (INK-R95).** `previewForwardUpdate` stages PCBCraft's own preview; `applyForwardUpdate` applies it only

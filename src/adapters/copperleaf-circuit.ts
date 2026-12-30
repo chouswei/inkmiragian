@@ -3,7 +3,12 @@
  * baseline, reads the human Save state of a circuit proposal and stages proposals, with the user's own desk key, and
  * calls nothing else: it has no save, commit or merge operation. The generic Copperleaf adapter stays a stub.
  *
- * Copperleaf has no published circuit interface yet, so these calls over MCP on HTTPS are an assumption to confirm:
+ * INK-R127 (VER-92): Copperleaf is reached over the public web by MCP over HTTPS to the URL the user configured (no
+ * host is built in), with the user's own desk key as the Bearer credential. As INK-R22 says, plain http is allowed to
+ * loopback only, and any other http URL refuses insecureUrl before a request is sent. The key is in no result or error:
+ * every reply body and error text is redacted here, escaped and URL-encoded writings of the key included (redact.ts).
+ *
+ * Copperleaf has no published circuit interface yet, so the tool calls below are an assumption to confirm:
  * `rev_status {projectId}` → `{rev}`; `read_circuit_digest {projectId, docKey}` → `{currentRev, savedProposals?
  * (human-saved, oldest first), deskElements?, pendingProposals?}`; `read_circuit_proposal {projectId, proposalId}` → `{proposalId, humanSaved,
  * superseded, proposal}`; `stage_digest_proposal` (CopperleafCircuitProposal) → `{proposalId}` or `staleBase`.
@@ -14,6 +19,7 @@ import type { ResolvedDesk } from "../account.js";
 import type { CircuitFinding, CircuitSnapshots, CopperleafCircuitProposal, Snapshot } from "../circuit/types.js";
 import { assertSafeUrl } from "../config.js";
 import { Refusal, scrub } from "../errors.js";
+import { redactText, redactValue } from "../redact.js";
 import { VERSION } from "../version.js";
 
 export interface PendingProposal {
@@ -55,8 +61,10 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object"
 export function circuitStage(call: CopperleafCall, close: () => Promise<void>, secrets: string[] = []): CopperleafCircuitStage {
   const ask = async (name: CopperleafTool, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
     const r = await call(name, args);
-    if (!r.isError) return r.body;
-    const code = scrub(String(r.body["code"] ?? "error"), secrets).slice(0, 60);
+    // A reply that echoes the key must not carry it into a result, a proposal or MemNet (INK-R127, VER-92).
+    const body = obj(redactValue(r.body, secrets));
+    if (!r.isError) return body;
+    const code = scrub(String(body["code"] ?? "error")).slice(0, 60);
     if (code === "staleBase") throw new Refusal("staleDeskBase", "the Copperleaf desk moved past the base revision of this digest; nothing on the desk was changed");
     if (code === "unauthorized" || code === "roleDenied") throw new Refusal("entitlementDenied", `Copperleaf refused ${name}: ${code}`);
     throw new Error(`Copperleaf ${name} refused: ${code}`);
@@ -104,6 +112,7 @@ export function circuitStage(call: CopperleafCall, close: () => Promise<void>, s
 }
 
 export async function connectCopperleafCircuit(r: ResolvedDesk): Promise<CopperleafCircuitStage> {
+  // Checked again here, not only at login: the stored link file can be edited (INK-R22, INK-R127).
   const base = assertSafeUrl(r.link.faceUrl).toString().replace(/\/+$/, "");
   const url = new URL(base.endsWith("/mcp") ? base : `${base}/mcp`);
   const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${r.bearer}` }, redirect: "error" } });
@@ -112,7 +121,13 @@ export async function connectCopperleafCircuit(r: ResolvedDesk): Promise<Copperl
     const code = (e as { code?: unknown } | null)?.code;
     if (code === 401) return new Refusal("tokenExpired", "Copperleaf rejected the credential; store the desk key again");
     if (code === 403) return new Refusal("entitlementDenied", "this key may not use the Copperleaf project");
-    return new Error(`Copperleaf call failed: ${scrub(e instanceof Error ? e.message : String(e), [r.bearer]).slice(0, 200)}`);
+    // A parse error quotes the start of the reply, which could be part of an echoed key that no scrub matches (VER-92).
+    if (e instanceof SyntaxError) return new Error("Copperleaf call failed: unreadable reply");
+    const message = e instanceof Error ? e.message : String(e);
+    // fetch names the position and code of a key character that no HTTP header can carry (VER-92).
+    if (e instanceof TypeError && message.includes("ByteString")) return new Error("Copperleaf call failed: the desk key cannot be sent in an HTTP header; store the desk key again");
+    // Redacted before it is cut, so that no part of the key is left at the cut.
+    return new Error(`Copperleaf call failed: ${scrub(redactText(message, [r.bearer])).slice(0, 200)}`);
   };
   try {
     await client.connect(transport);
@@ -126,12 +141,20 @@ export async function connectCopperleafCircuit(r: ResolvedDesk): Promise<Copperl
     } catch (e) {
       throw failed(e);
     }
-    const text = (reply.content as Array<{ text?: string }> | undefined)?.[0]?.text ?? "";
+    const raw = (reply.content as Array<{ text?: string }> | undefined)?.[0]?.text ?? "";
+    // Parsed first: a replacement in the raw text misses escapes and can break the JSON. circuitStage redacts the body.
     try {
-      return { isError: reply.isError === true, body: obj(JSON.parse(text)) };
+      return { isError: reply.isError === true, body: obj(JSON.parse(raw)) };
     } catch {
       throw new Error(`Copperleaf ${name}: unreadable reply`);
     }
   };
-  return circuitStage(call, () => client.close(), [r.bearer]);
+  const close = async (): Promise<void> => {
+    try {
+      await client.close();
+    } catch (e) {
+      throw failed(e);
+    }
+  };
+  return circuitStage(call, close, [r.bearer]);
 }
