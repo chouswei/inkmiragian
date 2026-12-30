@@ -15,7 +15,7 @@ package SystemiragianRename {
     attribute cliName : String = "systemiragian";
     attribute legacyCliName : String = "inkmiragian";
     attribute mcpServerName : String = "systemiragian";
-    attribute repository : String = "https://github.com/chouswei/systemiragian";
+    attribute repository : String = "https://github.com/sysci-labs/systemiragian";
     attribute firstVersion : String = "0.5.0";
     attribute modelDesk : String = "inkmiragian";
   }
@@ -23,8 +23,8 @@ package SystemiragianRename {
   requirement <'INK-R111'> RenamedProduct : InkReq {
     subject client : RenamedLocalDesk;
     attribute requirementId : String = "INK-R111";
-    doc /* The SysteMirage local desk, formerly inkmiragian, SHALL be published as the npm package systemiragian from the GitHub repository chouswei/systemiragian, with systemiragian 0.5.0 as its first release. */
-    doc /* Reason: The brand is written SysteMirage in prose; domains, packages, commands and identifiers are lowercase. Systemiragian 0.5.0 declares repository and bugs URLs under chouswei/systemiragian and replaces inkmiragian as the package to install. The existing git tag v0.5.0 marks the earlier unpublished build at 43f1f8a and stays unchanged; the renamed release is tagged systemiragian-v0.5.0. */
+    doc /* The SysteMirage local desk, formerly inkmiragian, SHALL be published as the npm package systemiragian from the GitHub repository sysci-labs/systemiragian, with systemiragian 0.5.0 as its first release. */
+    doc /* Reason: The brand is written SysteMirage in prose; domains, packages, commands and identifiers are lowercase. Systemiragian 0.5.0 declares repository and bugs URLs under sysci-labs/systemiragian and replaces inkmiragian as the package to install. The existing git tag v0.5.0 marks the earlier unpublished build at 43f1f8a and stays unchanged; the renamed release is tagged systemiragian-v0.5.0. */
     :>> method = InkmiragianInterfaces::VerificationMethod::inspection;
     :>> verifiedBy = ("VER-76");
     :>> group = "rename";
@@ -190,7 +190,7 @@ package SystemiragianRenameVerification {
     objective {
       verify RenamedProduct;
     }
-    doc /* Pack systemiragian and inspect package.json and package-lock.json for name systemiragian, version 0.5.0, the SysteMirage description and repository metadata under chouswei/systemiragian. */
+    doc /* Pack systemiragian and inspect package.json and package-lock.json for name systemiragian, version 0.5.0, the SysteMirage description and repository metadata under sysci-labs/systemiragian. */
   }
 
   verification def <'VER-77'> VerifyRenamedCli {
