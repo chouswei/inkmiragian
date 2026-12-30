@@ -315,6 +315,57 @@ test("VER-96 INK-R131 ordinary words are kept, and a secret across the 280th cha
   assert.equal(s.sentences()[2], MARK);
 });
 
+test("VER-96 INK-R131 labelled, quoted and URL-style secrets with no key shape are replaced", async (t) => {
+  const s = await stubServer(t);
+  const { tool } = await setup({ url: s.url });
+  const cases: Array<[string, string]> = [
+    ["password: hunterhunter", `password: ${MARK}`],
+    ["my password is correcthorse", `my password is ${MARK}`],
+    ["api_key: abcdefghijklmnop", `api_key: ${MARK}`],
+    ['password="correct horse battery"', `password="${MARK}"`],
+    ["password='correct horse battery'", `password='${MARK}'`],
+    ['{"password": "ab\\"cdefgh"}', `{"password": "${MARK}"}`],
+    ["user:hunter2pw@10.0.0.5 refused", `${MARK}@10.0.0.5 refused`],
+    ["login (bob:hunter2pw@host.example) failed", `login (${MARK}@host.example) failed`],
+    ["redis://bob:p@ss#word@db.example failed", `redis://${MARK}@db.example failed`],
+  ];
+  for (const [input, want] of cases) {
+    await tool({ sentence: input });
+    assert.equal(s.sentences().at(-1), want, input);
+  }
+});
+
+test("VER-96 INK-R131 a key prefix inside an ordinary identifier is left alone", async (t) => {
+  const s = await stubServer(t);
+  const { tool } = await setup({ url: s.url });
+  const plain = "parse_test_results, the generator_config and response_test_helper return nothing";
+  await tool({ sentence: plain });
+  assert.equal(s.sentences()[0], plain);
+});
+
+test("VER-96 INK-R131 redaction of the longest hostile input stays fast", async () => {
+  // Loaded here so that the other tests still run, and fail one by one, without src/feedback.ts.
+  const { INPUT_LIMIT, redactSentence } = await import("../src/feedback.js");
+  for (const unit of ["//a:", "(a:", "eyJ", "eyJaaaa", "key:", 'key="', "ticket is ", "password: ", "Bearer+", "//", "%2525", "\\\\"]) {
+    const input = unit.repeat(Math.ceil(INPUT_LIMIT / unit.length)).slice(0, INPUT_LIMIT);
+    const start = performance.now();
+    redactSentence(input);
+    const ms = performance.now() - start;
+    assert.ok(ms < 5000, `${JSON.stringify(unit)} took ${Math.round(ms)} ms`);
+  }
+});
+
+test("VER-96 INK-R131 VER-100 an expiring sign-in is renewed, and the old and new tokens are all replaced", async (t) => {
+  const s = await stubServer(t);
+  const { account, dir, tool } = await setup({ url: s.url });
+  await saveProfile(dir, { host: "https://account.example", account: "alice@example.test", expiresAt: new Date(Date.now() - 1000).toISOString(), desks: [] });
+  const fresh = { access_token: "opaquerenewedaccessvalue", refresh_token: "opaquerenewedrefreshvalue", expires_in: 3600 };
+  account.fetch = async () => new Response(JSON.stringify(fresh), { headers: { "content-type": "application/json" } });
+  await tool({ sentence: `saw ${ACCESS} ${REFRESH} ${fresh.access_token} ${fresh.refresh_token}` });
+  assert.equal(s.hits[0]!.headers.authorization, `Bearer ${fresh.access_token}`);
+  assert.equal(s.sentences()[0], `saw ${MARK} ${MARK} ${MARK} ${MARK}`);
+});
+
 test("VER-97 VER-99 VER-100 INK-R136 the account credential goes only in the Authorization header; no account id or product field; one request, no redirect followed", async (t) => {
   const other = await stubServer(t);
   const s = await stubServer(t);

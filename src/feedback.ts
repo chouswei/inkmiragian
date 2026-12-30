@@ -74,23 +74,28 @@ function decode(layer: Layer): Layer | null {
 
 /** Each pattern is (kept)(secret): only the second group is replaced. `only` narrows loose patterns. */
 const PATTERNS: Array<{ re: RegExp; only?: (secret: string) => boolean }> = [
-  // Known key prefixes.
-  { re: /()((?:gh[pousr]_|github_pat_|glpat-|atb_|ato_|atc_|atk_|se_live_|se_test_|xox[abprs]-)[A-Za-z0-9_.-]{6,})/g },
+  // Known key prefixes. Not after a letter or digit, so "parse_test_results" stays.
+  { re: /(^|[^A-Za-z0-9])((?:gh[pousr]_|github_pat_|glpat-|atb_|ato_|atc_|atk_|se_live_|se_test_|xox[abprs]-)[A-Za-z0-9_.-]{6,})/g },
   { re: /(^|[^A-Za-z0-9])(sk-[A-Za-z0-9_-]{8,})/g },
   { re: /()(npm_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,})/g },
-  { re: /()(eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)*)/g },
+  // JSON web tokens; one start per run keeps this linear.
+  { re: /(^|[^A-Za-z0-9_-])(eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)*)/g },
   // Authorization header values, to the end of the line.
   { re: /((?:authorization|x-access-token|private-token|x-api-key)["']?\s*[:=]\s*)([^\r\n}]+)/gi },
   // Bearer and Basic values; an ordinary word ("Bearer authentication") is left alone.
   { re: /((?:Bearer|Basic)(?:\s|\+)+)([A-Za-z0-9._~+/=-]{8,})/gi, only: (s) => s.length >= 20 || !/^[A-Za-z][a-z]*\.?$/.test(s) },
-  // URL credentials: user info before the @, also with a slash in the password, and scheme-less user:password@host.
+  // URL credentials: user info before the @, also with / # or @ in the password, and scheme-less user:password@host.
+  // The lengths are bounded so that no input makes the matching quadratic.
   { re: /(\/\/)([^\s/?#]+)(?=@)/g },
-  { re: /(\/\/)([^\s/:@]+:(?!\d{1,5}(?:[/?#\s]|$))[^\s@]+)(?=@)/g },
-  { re: /(^|\s)([A-Za-z0-9._-]+:[^\s@/]+)(?=@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}|@localhost)/g },
-  // Named values: key=..., "token":"...", "ticket 1a2b3c4d...".
-  { re: /((?:token|secret|password|passwd|pwd|ticket|signature|sig|key)["']?\s*=\s*["']?)([^\s&"',;]{4,})/gi },
-  { re: /((?:token|secret|password|passwd|pwd|ticket|signature|key)["']\s*:\s*["'])([^"'\r\n]{4,})/gi },
-  { re: /((?:token|secret|password|passwd|ticket|key)(?:\s*:\s*|\s+(?:is\s+)?))((?=[^\s,;]*\d)[^\s,;]{8,})/gi },
+  { re: /(\/\/)([^\s/:@]+:(?!\d{1,5}(?:[/?#\s]|$))\S{1,512})(?=@)/g },
+  { re: /(^|[\s("\x27`<[=])([A-Za-z0-9._-]{1,128}:[^\s@/]{1,256})(?=@[A-Za-z0-9[])/g },
+  // Named values. A quoted value is replaced whole; key=... and label: ... need no digit.
+  { re: /((?:token|secret|password|passwd|pwd|ticket|signature|key)["\x27]?\s*[:=]\s*")((?:\\.|[^"\\\r\n]){4,})(?=")/gi },
+  { re: /((?:token|secret|password|passwd|pwd|ticket|signature|key)["\x27]?\s*[:=]\s*\x27)([^\x27\r\n]{4,})(?=\x27)/gi },
+  { re: /((?:token|secret|password|passwd|pwd|ticket|signature|sig|key)["\x27]?\s*=\s*["\x27]?)([^\s&"\x27,;]{4,})/gi },
+  { re: /((?:token|secret|password|passwd|pwd|ticket|key):\s*)([^\s,;"\x27]{8,})/gi },
+  { re: /((?:password|passwd|pwd)(?::\s*|\s+is\s+))([^\s,;"\x27]{4,})/gi },
+  { re: /((?:token|secret|ticket|key)(?:\s+:\s*|\s+(?:is\s+)?))((?=[^\s,;]{0,256}\d)[^\s,;]{8,})/gi },
   // Unprefixed keys and tickets: long hex, or long text mixing lower case, upper case and digits.
   { re: /()([0-9a-fA-F]{32,})/g },
   { re: /()([A-Za-z0-9_+=-]{24,})/g, only: (s) => /[a-z]/.test(s) && /[A-Z]/.test(s) && /\d/.test(s) },
