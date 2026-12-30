@@ -234,10 +234,16 @@ package InkmiragianMechanismRequirements {
     doc /* mechanism_digest SHALL support writing to an authenticated tailnet MemNet endpoint in addition to local loopback, using a Bearer credential from KeyStore over TLS for non-loopback hosts and refusing unauthenticated or public remote endpoints. */
     doc /* Reason: lets any user run inkmiragian beside CAD on their PC while agents query the user's MemNet graph over the tailnet without touching CAD files. */
     requirement noOnlineMemNet {
-      doc /* mechanism_digest, and circuit_digest using these transport rules (INK-R91), SHALL write only to the user's own graph on the user's PC or to the user's own MemNet over an authenticated tailnet, and SHALL refuse before connecting when the target is the online MemNet, whether that target is given over the tailnet, loopback or the public web. Being on the tailnet or holding a valid credential SHALL NOT make the online MemNet an allowed target. */
+      doc /* Before using any MemNet, for a read or a write, systemiragian SHALL confirm that the target is the user's own graph by both the host allowlist check and the graph id check. The user's own-graph id and host allowlist SHALL be values configured by the user, with no default. This applies to mechanism_digest, circuit_digest (INK-R91), schematic_digest, graph_view (INK-R108) and lesson storage and transfer (INK-R139, INK-R140). If either check fails, systemiragian SHALL refuse with a code and send no graph content, lesson or write, and SHALL open no session and change no graph. The online MemNet fails either check and is refused, whether it is named over the tailnet, loopback or the public web. Being on the tailnet or holding a valid credential SHALL NOT make a target the user's own graph. */
+      requirement hostAllowlist {
+        doc /* Before opening any connection to a MemNet, systemiragian SHALL check the target host against the user's configured allowlist of their own MemNet hosts; the allowlist MAY contain only loopback hosts and the user's own tailnet hosts. A host that is not on the allowlist, or an unset or empty allowlist, SHALL fail this check, and systemiragian SHALL refuse without connecting to or sending anything to that host. */
+      }
+      requirement graphIdCheck {
+        doc /* On a host that passed the host allowlist check, systemiragian SHALL read the target graph's id with a read-only request before any write and before any other read of the graph. That id SHALL match the user's configured own-graph id. A different, missing or unreadable target id, or an unset own-graph id, SHALL fail this check even when the host is on the allowlist. */
+      }
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
-    :>> verifiedBy = ("VER-52");
+    :>> verifiedBy = ("VER-52", "VER-105", "VER-106");
     :>> group = "mechanism-digest";
   }
 
@@ -427,7 +433,23 @@ package InkmiragianMechanismVerification {
     objective {
       verify TailnetMemNetWrite;
     }
-    doc /* Test MemNet write against loopback 127.0.0.1, an authenticated tailnet HTTPS endpoint, an unauthenticated tailnet endpoint, and a public remote URL: confirm first two succeed and last two refuse with unauthenticatedEndpoint / nonTailnetRemoteHost. */
+    doc /* Test MemNet write against loopback 127.0.0.1, an authenticated tailnet HTTPS endpoint, an unauthenticated tailnet endpoint, and a public remote URL: confirm first two succeed and last two refuse with unauthenticatedEndpoint / nonTailnetRemoteHost. For the first two, put each host on the user's configured allowlist and serve the user's configured own-graph id. */
+  }
+
+  verification def <'VER-105'> VerifyMemNetGraphIdCheck {
+    subject endpoint : TailnetMemNetEndpoint;
+    objective {
+      verify TailnetMemNetWrite;
+    }
+    doc /* Configure an own-graph id and put the test host on the user's host allowlist. For each of mechanism_digest, circuit_digest, schematic_digest, offline graph_view, lesson storage and lesson transfer: serve a different graph id from that allowed host and confirm that the host check passes but the operation refuses, and that the host receives only the read-only graph id request, with no graph content, lesson, write or new session. Repeat with a missing graph id and with no configured own-graph id: confirm the same refusal. Serve the configured own-graph id: confirm the operation proceeds. */
+  }
+
+  verification def <'VER-106'> VerifyMemNetHostAllowlist {
+    subject endpoint : TailnetMemNetEndpoint;
+    objective {
+      verify TailnetMemNetWrite;
+    }
+    doc /* Configure an own-graph id. For each of mechanism_digest, circuit_digest, schematic_digest, offline graph_view, lesson storage and lesson transfer: use a loopback host and an authenticated tailnet HTTPS host that are not on the user's host allowlist, each serving the configured own-graph id, and confirm that the graph id check would pass but the operation refuses before opening a connection, with nothing sent to either host. Repeat with an unset and an empty allowlist: confirm the same refusal. Add an allowed loopback host and then the user's own tailnet host to the allowlist: confirm each operation proceeds when both checks pass. Point each operation at a mock online MemNet, which is not on the allowlist and serves a different graph id: confirm refusal and nothing sent. */
   }
 
   verification def <'VER-53'> VerifySolidleafStageAndConflict {
