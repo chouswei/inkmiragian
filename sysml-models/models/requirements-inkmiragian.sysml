@@ -18,7 +18,11 @@ package InkmiragianRequirements {
 
   /* ---------- Product shape ---------- */
   requirement <'INK-R01'> LocalDesk : InkReq {
-    doc /* inkmiragian SHALL be a local desk on the customer's machine that links online InkMirage desks through one core and one adapter per desk. */
+    doc /* systemiragian shall let the user, working with agents on their PC, exchange local hardware and software work with their online desks as reviewed changes matching the model, and send every gap found in local work back to the relevant desk model as a proposal or a flagged difference, with all online desk writes limited to proposals that only a human can save. */
+    requirement detailedBehaviour {
+      doc /* inkmiragian SHALL be a local desk on the customer's machine that links online InkMirage desks through one core and one adapter per desk. */
+    }
+    doc /* Reason: Derived from inkmirage-platform@426cfa56 SM-R-4, a step of the platform root SM-R-1. Local hardware tools: INK-R48, INK-R78 and INK-R86. Desk listing, status, differences, pull and stamp verification: INK-R05 to INK-R10. Reviewed pull requests, proposals and human Save: INK-R12, INK-R13, INK-R84, INK-R85 and INK-R94. Gaps returned from local work: INK-R92 to INK-R94. The existing limits on what is sent to desks still apply (INK-R17, INK-R21). */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "shape";
   }
   requirement <'INK-R02'> StdioMcp : InkReq {
@@ -716,4 +720,28 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-47"); :>> group = "atelier-view";
   }
 
+  requirement <'INK-R139'> LocalValidatedResultsAndLessons : InkReq {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    attribute requirementId : String = "INK-R139";
+    doc /* systemiragian shall let the user store the validated results and lessons of each pass in their own local MemNet graph and retrieve them unchanged at the start of every step of the next pass, together with the results and lessons of earlier passes. */
+    doc /* Reason: Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Existing digests keep design graphs in the user's MemNet (INK-R48, INK-R49, INK-R78, INK-R83 and INK-R91), and graph_view reads that graph offline (INK-R108); none of those requirements keeps validated results and lessons or serves them to the next pass. The user's local MemNet stays on the user's PC, and credentials remain excluded (INK-R17). */
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-103");
+    :>> group = "local-graph";
+  }
+
+}
+
+
+package SystemiragianLocalLessonsVerification {
+  private import InkmiragianInterfaces::*;
+  private import InkmiragianRequirements::*;
+
+  verification def <'VER-103'> VerifyLocalValidatedResultsAndLessons {
+    subject client : McpToolSet;
+    objective {
+      verify LocalValidatedResultsAndLessons;
+    }
+    doc /* At the end of a first pass, store a validated result and a lesson in the user's local MemNet. End the systemiragian process and start it again. Store a different validated result and lesson for a second pass. At the start of the idea, model, hardware and software, and validation steps of the next pass, retrieve the stored content and confirm that all four entries are returned unchanged, each linked to its pass. Confirm that storing them sends nothing to an online desk and exposes no credential. */
+  }
 }
