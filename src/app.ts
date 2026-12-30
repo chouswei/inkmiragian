@@ -4,8 +4,10 @@ import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
 import { heldSecrets, knownDesks, resolveDesk, type AccountDeps, type ResolvedDesk } from "./account.js";
 import { connectByAdapter, READ_ONLY_BY_ADAPTER, type Connect } from "./adapters/index.js";
+import { connectSolidleaf, type SolidleafStage } from "./adapters/solidleaf.js";
+import { digestMechanism, type MechanismDeps, type MechanismDigestInput } from "./mechanism/digest.js";
 import { noSync } from "./adapters/datumleaf.js";
-import { configDir } from "./config.js";
+import { configDir, loadLegacyLinks } from "./config.js";
 import { assertSafeFile, deskDiff, deskStatus, pull, stampVerify, type ClientFs, type DeskClient, type PullOpts, type Runner } from "./core.js";
 import { Refusal, scrub } from "./errors.js";
 import { assertRelayAllowed, relayCall } from "./relay.js";
@@ -22,6 +24,8 @@ export interface Deps {
   run: Runner;
   connect: Connect;
   account: AccountDeps;
+  /** Test seams of mechanism_digest (INK-R79, INK-R83); no tool input, flag or variable reaches them. */
+  mechanism?: Partial<Pick<MechanismDeps, "launch" | "tested" | "servePort" | "fetch">>;
 }
 
 export async function defaultDeps(cwd = process.cwd(), env: NodeJS.ProcessEnv = process.env, say: (l: string) => void = (l) => process.stderr.write(l + "\n")): Promise<Deps> {
@@ -85,6 +89,25 @@ function syncOnly(r: ResolvedDesk): void {
   if (r.link.adapter === "datumleaf") throw noSync();
 }
 
+/** INK-R83: the MemNet credential for one origin, kept like a desk key under a link with adapter `memnet`. */
+async function memnetCredential(account: AccountDeps, origin: string): Promise<string | null> {
+  for (const l of await loadLegacyLinks(account.dir)) {
+    if (l.adapter === "memnet" && new URL(l.faceUrl).origin === origin) return account.store.get(`desk:${l.desk}`);
+  }
+  return null;
+}
+
+/** INK-R84: the user's own Solidleaf link for a project: the one naming it, else the only one naming none. */
+async function solidleafClient(account: AccountDeps, projectId: string): Promise<SolidleafStage> {
+  const links = (await knownDesks(account)).filter((k) => k.link.adapter === "solidleaf");
+  const open = links.filter((k) => !k.link.projectId);
+  const hit = links.find((k) => k.link.projectId === projectId) ?? (open.length === 1 ? open[0] : undefined);
+  if (!hit) {
+    throw new Refusal("noSuchDesk", "no linked Solidleaf desk for that project; store your desk key with: inkmiragian auth login --with-token --desk solidleaf --adapter solidleaf --face <url> --project <id> (key on stdin)");
+  }
+  return connectSolidleaf(await resolveDesk(account, hit.link.desk));
+}
+
 /** INK-R05: one row per linked desk, never a token or key. */
 export interface DeskRow {
   desk: string;
@@ -135,6 +158,15 @@ export function operations(deps: Deps) {
     },
     // INK-R48, INK-R58: a thin call to the schematic-digest package; no desk, account or credential.
     schematicDigest: (input: DigestInput) => digestSchematic(input, { env: deps.env }),
+    // INK-R78: the thin call to the mechanism module (src/mechanism/).
+    mechanismDigest: (input: MechanismDigestInput) =>
+      digestMechanism(input, {
+        ...deps.mechanism,
+        env: deps.env,
+        stateDir: deps.account.dir,
+        credential: (origin) => memnetCredential(deps.account, origin),
+        solidleaf: (projectId) => solidleafClient(deps.account, projectId),
+      }),
     heldSecrets: () => heldSecrets(deps.account),
   };
 }
