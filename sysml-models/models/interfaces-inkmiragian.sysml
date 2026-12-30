@@ -7,7 +7,7 @@
 package InkmiragianInterfaces {
   private import ScalarValues::*;
 
-  enum def DeskId { enum sysmledge; enum endleaf; enum copperleaf; enum datumleaf; }  /* datumleaf: read-only parts dictionary, no export, no stamp (INK-R40) */
+  enum def DeskId { enum sysmledge; enum endleaf; enum copperleaf; enum datumleaf; enum solidleaf; }  /* datumleaf: read-only parts dictionary, no export, no stamp (INK-R40) */
   enum def SyncState { enum inSync; enum drifted; enum noFile; enum localEdit; }
   enum def VerificationMethod { enum test; enum inspection; enum analysisMethod; enum demonstration; }
   enum def RefusalCode {
@@ -91,8 +91,8 @@ package InkmiragianInterfaces {
 
   part def McpToolSet {
     doc /*
-      Exactly seven tools (INK-R05 to INK-R11, INK-R48). No tool for login, token, propose or
-      merge exists (INK-R12, INK-R17).
+      Exactly eight tools (INK-R05 to INK-R11, INK-R48, INK-R78). No tool for login, token, save, commit or
+      merge exists (INK-R12, INK-R17). Only mechanism_digest writes to an online desk, by staging proposals as INK-R84 and INK-R85 allow under the user's own desk key.
     */
     perform action desksList : DesksList;
     perform action deskStatus : DeskStatus;
@@ -101,8 +101,9 @@ package InkmiragianInterfaces {
     perform action stampVerify : StampVerify;
     perform action deskCall : DeskCall;
     perform action schematicDigest : SchematicDigest;
-    attribute mutatingTools : String[1..*] = ("desk_pull", "schematic_digest");  /* schematic_digest mutates only when dryRun is false (INK-R28) */
-    attribute toolNames : String[7] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest");
+    perform action mechanismDigest : InkmiragianMechanismInterfaces::MechanismDigest;
+    attribute mutatingTools : String[1..*] = ("desk_pull", "schematic_digest", "mechanism_digest");  /* schematic_digest and mechanism_digest mutate only when dryRun is false (INK-R28) */
+    attribute toolNames : String[8] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest");
   }
 
   /* ---- CLI (thin over the same core) ---- */
@@ -114,10 +115,11 @@ package InkmiragianInterfaces {
       inkmiragian stamp verify [files...] [--stamp path]
       inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI, with a score mode; INK-R43, INK-R59)
       inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Fusion/Eagle .sch to the MemNet circuit graph on the local memnet serve; INK-R48, INK-R49)
+      inkmiragian mechanism digest <file>   (SolidCraft .sc to the MemNet mechanism graph and optional Solidleaf proposal; INK-R78 to INK-R85)
       inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
       Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
     */
-    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "atelier view", "schematic digest", "--help", "-h", "help");
+    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "atelier view", "schematic digest", "mechanism digest", "--help", "-h", "help");
     attribute exitOk : Integer = 0;
     attribute exitDriftedOrRefused : Integer = 1;
     attribute exitUsage : Integer = 2;
@@ -128,7 +130,7 @@ package InkmiragianInterfaces {
     doc /*
       id, stampPath(), appliedPath(file), status(file) -> {projectId, rev, fileSha256},
       exportFile(file) -> bytes, optional diff(file), readOnlyCalls() -> allowlist for desk_call.
-      There is no propose operation in v1 (INK-R12).
+      This generic adapter port has no propose, save, commit or merge operation (INK-R12); mechanism_digest stages proposals through the separate Solidleaf adapter (INK-R84, INK-R85).
     */
     attribute id : DeskId;
     in item statusRequest : String;

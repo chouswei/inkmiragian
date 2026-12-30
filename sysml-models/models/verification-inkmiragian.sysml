@@ -17,11 +17,11 @@ package InkmiragianVerification {
 
   part verifications {
     part ver01 : VerificationCase { :>> id = "VER-01"; :>> exam = false; :>> covers = ("INK-R01","INK-R12","INK-R25","INK-R34","INK-R36");
-      :>> steps = "Inspect: seven tools only (including schematic_digest, INK-R48), no propose, GUI placeholder read-only, TS Node 22 packaging, every code file cites an INK-R id."; }
+      :>> steps = "Inspect: eight tools only (including schematic_digest, INK-R48, and mechanism_digest, INK-R78), no desk_propose, GUI placeholder read-only, TS Node 22 packaging, every code file cites an INK-R id. Confirm that no tool or CLI command saves, commits or merges on any online desk; the only online desk write is staging proposals as INK-R84 and INK-R85 allow under the user's own desk key, and the human-gated Save remains with the desk (INK-R12)."; }
     part ver02 : VerificationCase { :>> id = "VER-02"; :>> exam = true; :>> covers = ("INK-R14","INK-R15","INK-R16","INK-R29");
       :>> steps = "Against a stub account: login shows code and URL and blocks until approval; status, switch, refresh, logout (revoke seen server side, local copy gone); --with-token via stdin."; }
     part ver03 : VerificationCase { :>> id = "VER-03"; :>> exam = true; :>> covers = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R23","INK-R28","INK-R38");
-      :>> steps = "MCP client over stdio: desks_list, desk_status, desk_diff, desk_pull of several files, and --all (which leaves out proposals/), on an unstamped repo gives branch, commit of exactly the changed applied files and the stamp, PR step; tool annotations checked. desk_call checks the allowlist before connecting and retries temporarily_unavailable with backoff."; }
+      :>> steps = "MCP client over stdio: desks_list, desk_status, desk_diff, desk_pull of several files, and --all (which leaves out proposals/), on an unstamped repo gives branch, commit of exactly the changed applied files and the stamp, PR step; tool annotations checked, including desk_pull as mutating and schematic_digest and mechanism_digest as mutating only when dryRun is false. desk_call checks the allowlist before connecting and retries temporarily_unavailable with backoff."; }
     part ver04 : VerificationCase { :>> id = "VER-04"; :>> exam = true; :>> covers = ("INK-R02");
       :>> steps = "Install into a clean prefix as a customer would; stdio server starts and opens no port."; }
     part ver05 : VerificationCase { :>> id = "VER-05"; :>> exam = true; :>> covers = ("INK-R04","INK-R26");
@@ -33,7 +33,7 @@ package InkmiragianVerification {
     part ver08 : VerificationCase { :>> id = "VER-08"; :>> exam = true; :>> covers = ("INK-R09","INK-R10");
       :>> steps = "Tamper the applied file: stamp_verify fails (DRIFT). Local edit and dirty tree make desk_pull refuse; nothing written."; }
     part ver09 : VerificationCase { :>> id = "VER-09"; :>> exam = true; :>> covers = ("INK-R11","INK-R12","INK-R23");
-      :>> steps = "desk_call: allowlisted read passes; a mutating or unknown call is refused notReadOnly; no propose tool listed."; }
+      :>> steps = "desk_call: allowlisted read passes; a mutating or unknown call is refused notReadOnly; no desk_propose listed; mechanism_digest against an online desk stub stages a proposal using the user's own desk key (INK-R84, INK-R85) and performs no other online desk write; the desk revision remains unchanged until a human saves it on the desk (INK-R12)."; }
     part ver10 : VerificationCase { :>> id = "VER-10"; :>> exam = true; :>> covers = ("INK-R16","INK-R22","INK-R30");
       :>> steps = "Secrets in the OS keychain; no usable keychain falls back to a token file mode 0600 in dir 0700 with one stderr notice; INKMIRAGIAN_KEYCHAIN=keychain refuses noKeychain, and =file uses the file with no notice; plain http to a non-loopback host refused; legacy key via --with-token works."; }
     part ver11 : VerificationCase { :>> id = "VER-11"; :>> exam = false; :>> covers = ("INK-R10","INK-R18","INK-R19");
@@ -57,7 +57,7 @@ package InkmiragianVerification {
     part ver20 : VerificationCase { :>> id = "VER-20"; :>> exam = false; :>> covers = ("INK-R44","INK-R45","INK-R47");
       :>> steps = "With fixture Atelier rows referencing a moved desk rev, a proposal and a moved Datumleaf partId@atSeq: atelier view builds atelierRow, deskRev, proposal and datumleafPart nodes with edges, flags moved desk rev and part seq as stale=true with currentRef, and exposes no write controls (v1 single-session read-only). Not yet in exam G."; }
     part ver21 : VerificationCase { :>> id = "VER-21"; :>> exam = false; :>> covers = ("INK-R48","INK-R58");
-      :>> steps = "Dry-run schematic_digest on the synthetic two-sheet fixture: the MCP server lists seven tools including schematic_digest; the result equals the result of the schematic-digest package library call on the same input; a non-XML file returns the package refusal; no connection to MemNet is made. Inspect the repo and package for synthetic fixtures only."; }
+      :>> steps = "Dry-run schematic_digest on the synthetic two-sheet fixture: the MCP server lists eight tools including schematic_digest and mechanism_digest; the result equals the result of the schematic-digest package library call on the same input; a non-XML file returns the package refusal; no connection to MemNet is made. Inspect the repo and package for synthetic fixtures only."; }
     part ver22 : VerificationCase { :>> id = "VER-22"; :>> exam = false; :>> covers = ("INK-R48","INK-R49","INK-R51");
       :>> steps = "With dryRun false, schematic_digest returns the same result as the schematic-digest package library call, including write counts on a re-import; package refusals pass through unchanged; no session id in output or logs. The write, re-import and prune behaviour itself is verified in the schematic-digest package."; }
     part ver23 : VerificationCase { :>> id = "VER-23"; :>> exam = false; :>> covers = ("INK-R55");
