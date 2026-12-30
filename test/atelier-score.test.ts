@@ -77,11 +77,11 @@ test("VER-27 INK-R59 INK-R60 INK-R61 INK-R64 a fixture session rebuilds into mea
   assert.deepEqual(sym.boundaries, [{ boundaryId: "B1", name: "api", heldPartIds: ["P4", "P5"], afterMovement: 1, reviewResult: "pass" }]);
   assert.deepEqual(sym.notes.find((n) => n.partId === "P2")!.testGateRowIds, [h("gate")]);
   assert.deepEqual(sym.reviews.map((r) => [r.scope, r.boundaryId, r.result]), [["boundary", "B1", "pass"]]);
-  assert.deepEqual(sym.digests, [{ rowId: h("digest"), movement: 0 }]);
+  assert.deepEqual(sym.digests.map((d) => [d.rowId, d.movement]), [[h("digest"), 0]]);
   assert.equal(sym.nowMovement, 1);
   assert.equal(sym.progressCounts, "1 of 6 parts done, 2 running, 1 blocked");
   assert.equal(sym.progressMismatch, false);
-  assert.equal(sym.closed, true);
+  assert.deepEqual([sym.closeState, sym.closed], ["awaitingMerge", false]);
   assert.deepEqual(s.unplaced, [{ rowId: h("t7"), reason: "task row states no movement" }]);
   assert.deepEqual(s.needsYou.map((n) => [n.rowId, n.kind]), [[h("block6"), "ownerBlocker"], [h("handoff"), "saveWaiting"], [h("close"), "pendingClose"]]);
 });
@@ -110,7 +110,7 @@ test("VER-29 INK-R60 a named boundary holds two consumers with no pass until its
 test("VER-30 INK-R61 a solo job with an ask, a task and a done row is one line, not a multi-staff score", () => {
   const s = score(FULL.filter((r) => [h("lintask"), h("brief"), h("solodone")].includes(r.h)));
   assert.deepEqual(s.symphonies, []);
-  assert.deepEqual(s.soloLines, [{ rowIds: [h("lintask"), h("brief"), h("solodone")], label: "lint-fix: tidy lint", noteState: "done" }]);
+  assert.deepEqual(s.soloLines.map((l) => [l.rowIds, l.label, l.noteState]), [[[h("lintask"), h("brief"), h("solodone")], "lint-fix: tidy lint", "done"]]);
   assert.deepEqual(s.unplaced, []);
 });
 
@@ -189,7 +189,10 @@ class El {
   get firstChild(): El | undefined {
     return this.children[0];
   }
-  classList = { add: (c: string): void => void (this.className += ` ${c}`) };
+  classList = {
+    add: (c: string): void => void (this.className += ` ${c}`),
+    remove: (c: string): void => void (this.className = this.className.split(" ").filter((x) => x !== c).join(" ")),
+  };
   appendChild(c: El): El {
     this.children.push(c);
     return c;
@@ -239,13 +242,13 @@ async function render(snapshot: AtelierScoreSnapshot, narrow: boolean) {
 test("VER-31 INK-R62 on a phone the systems stack with jump chips that move to the chosen movement", async () => {
   const page = await render(score(FULL), true);
   assert.equal(page.byClass("flag").length, 0);
-  const chips = page.main.all().filter((e) => e.tag === "button");
+  const chips = page.main.all().filter((e) => e.className === "chip");
   assert.deepEqual(chips.map((c) => c.textContent), ["M0", "M1 · now", "M2", "End"]);
   const systems = page.byClass("score");
   assert.equal(systems.length, 4);
   chips[2]!.listeners.click!();
   assert.deepEqual(systems.map((s) => s.scrolled), [0, 0, 1, 0]);
-  assert.match(systems[2]!.textContent, /Movement 2.*P4.*waiting/);
+  assert.match(systems[2]!.textContent, /Movement 2.*P4.*waiting/s);
   assert.match(SCORE_HTML, /name="viewport" content="width=device-width/);
   assert.match(SCORE_HTML, /@media \(max-width:700px\)/);
 });
@@ -256,7 +259,7 @@ test("VER-31 INK-R60 INK-R62 on a wide screen one system reads left to right and
   assert.equal(page.byClass("score").length, 1);
   assert.deepEqual(page.byClass("head").map((e) => /^(Opening|Movement \d+|End)/.exec(e.textContent)?.[0]), ["Movement 0", "Movement 1", "Movement 2", "End"]);
   const text = page.main.textContent;
-  for (const want of ["Needs you · 3", "playing · inferred from current movement", "B1 · pass", "1 of 6 parts done, 2 running, 1 blocked", "close · fine", "lint-fix: tidy lint", "task row states no movement"]) {
+  for (const want of ["Needs you · 3", "playing · inferred from current movement", "B1 · pass", "1 of 6 parts done, 2 running, 1 blocked", "awaiting merge", "lint-fix: tidy lint", "task row states no movement"]) {
     assert.ok(text.includes(want), want);
   }
   const unreviewed = await render(score(BASE), false);

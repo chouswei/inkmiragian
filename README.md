@@ -47,6 +47,11 @@ rebuilt from its rows as a score (movements as measures, a staff per role and pa
 solo jobs as one line each, a "Needs you" line, and any row it cannot place listed as unplaced with the reason. A `playing` note
 is inferred from the current movement and labelled so. The page refreshes by GET polling of `/api/score`.
 
+On both pages each item is one short line, and the whole row text opens on demand (INK-R70, INK-R76). The score reads
+`awaiting merge` while the close row is pending and `closed` only once it records a merge or close (INK-R72), and fits phone and
+desktop widths without scrolling sideways (INK-R73). The graph is grouped by movement, draws depends-on edges in red and shows
+the chosen node in an inspector (INK-R75 to R77).
+
 MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Seven tools: `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes to the repo, and only on a new `desk-pull/<rev>` branch plus a PR),
 `stamp_verify`, `desk_call` (allowlisted read-only relay), `schematic_digest` (writes only to your local memnet serve, and only with `dryRun: false`). There is no propose, login, token or merge tool.

@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { POLL_JS } from "./atelier-page-poll.js";
 import { SCORE_HTML } from "./atelier-score-page.js";
+import { clip, movementIn, partRef, segmentValue, summarize } from "./atelier-text.js";
 import type { AtelierScoreSnapshot } from "./atelier-score.js";
 import { createAtelierSession, type AtelierRefusal, type AtelierSession } from "./atelier-session.js";
 import { Refusal, scrub } from "./errors.js";
@@ -16,11 +17,15 @@ export interface GraphNode {
   nodeId: string;
   kind: GraphNodeKind;
   label: string;
+  /** INK-R76: the row's kind, shown once as a chip, and a human title. INK-R75: the movement the row states. */
+  rowKind?: string;
+  title?: string;
+  movement?: number;
+  /** INK-R76: the whole row (scrubbed) for the inspector. */
+  rawText?: string;
   stale: boolean;
   staleReason?: string;
   currentRef?: string;
-  /** Extra, display only: the row's text (scrubbed) for the inspector. */
-  detail?: string;
 }
 export interface GraphEdge {
   sourceId: string;
@@ -120,6 +125,14 @@ function scrubDeep<T>(v: T, secrets: Iterable<string | null | undefined>): T {
   return v;
 }
 
+/** INK-R76: the part the row is about and what it says, else the symphony and movement it names. */
+function titleOf(kind: string, text: string): string {
+  const movement = movementIn(segmentValue(text, "movement"));
+  const said = [partRef(text), summarize(kind, text)].filter(Boolean).join(" · ");
+  const where = [segmentValue(text, "symphony"), movement === undefined ? undefined : `Movement ${movement}`].filter(Boolean).join(" · ");
+  return clip(said || where || "(no text)", 100);
+}
+
 /**
  * INK-R44, R45, R46, R66 to R69. Builds the snapshot from the session's rows (Atelier changes and read); desk_status for desk
  * revs; Datumleaf resolve_part and get_history for part seqs. Every string is scrubbed (INK-R17).
@@ -140,8 +153,9 @@ export async function buildAtelierGraphSnapshot(deps: ViewDeps, sessionName: str
     edges.push(e);
   };
   for (const [h, r] of rows) {
-    const first = r.text.split("\n")[0]!.slice(0, 90);
-    nodes.set(h, { nodeId: h, kind: "atelierRow", label: `${r.kind ? r.kind + " | " : ""}${first}`, stale: false, detail: r.text.slice(0, 4000) });
+    const title = titleOf(r.kind, r.text);
+    const movement = movementIn(segmentValue(r.text, "movement"));
+    nodes.set(h, { nodeId: h, kind: "atelierRow", label: title, rowKind: r.kind || "row", title, ...(movement !== undefined ? { movement } : {}), rawText: r.text, stale: false });
   }
   // INK-R69: edges come from the links read returned.
   for (const [h, r] of rows) for (const l of r.links) if (nodes.has(l.to)) addEdge({ sourceId: h, targetId: l.to, kind: "atelierLink", relation: l.type || "link" });
@@ -153,7 +167,7 @@ export async function buildAtelierGraphSnapshot(deps: ViewDeps, sessionName: str
     for (const d of refs.deskRevs) {
       const id = `desk:${d.projectId}@${d.rev}`;
       if (!nodes.has(id)) {
-        const node: GraphNode = { nodeId: id, kind: "deskRev", label: `${d.projectId}@${d.rev}`, stale: false };
+        const node: GraphNode = { nodeId: id, kind: "deskRev", label: `${d.projectId}@${d.rev}`, rowKind: "desk rev", title: `${d.projectId}@${d.rev}`, stale: false };
         try {
           const cur = await lookup(deps, `desk:${d.projectId}`, () => deps.deskRev(d.projectId));
           if (cur && !cur.startsWith(d.rev) && !d.rev.startsWith(cur)) Object.assign(node, { stale: true, staleReason: "the desk moved to a different rev", currentRef: `${d.projectId}@${cur}` });
@@ -166,13 +180,13 @@ export async function buildAtelierGraphSnapshot(deps: ViewDeps, sessionName: str
     }
     for (const p of refs.proposals) {
       const id = `proposal:${p}`;
-      if (!nodes.has(id)) nodes.set(id, { nodeId: id, kind: "proposal", label: p, stale: false });
+      if (!nodes.has(id)) nodes.set(id, { nodeId: id, kind: "proposal", label: p, rowKind: "proposal", title: p, stale: false });
       addEdge({ sourceId: h, targetId: id, kind: "refsProposal" });
     }
     for (const p of refs.parts) {
       const id = `part:${p.partId}@${p.atSeq}`;
       if (!nodes.has(id)) {
-        const node: GraphNode = { nodeId: id, kind: "datumleafPart", label: `${p.partId}@${p.atSeq}`, stale: false };
+        const node: GraphNode = { nodeId: id, kind: "datumleafPart", label: `${p.partId}@${p.atSeq}`, rowKind: "part", title: `${p.partId}@${p.atSeq}`, stale: false };
         let head: number | null = null;
         const mpn = p.partId.includes(".") ? p.partId.split(".").slice(1).join(".") : p.partId;
         const calls: Array<[typeof DATUM_TOOLS[number], Record<string, unknown>]> = [
@@ -198,43 +212,125 @@ export async function buildAtelierGraphSnapshot(deps: ViewDeps, sessionName: str
   return scrubDeep(snap, held);
 }
 
-/** INK-R43: a self-contained read-only page. No form, no button that writes, no CDN, nothing stored in the browser. */
+/**
+ * INK-R43: a self-contained read-only page. No form, no button that writes, no CDN, nothing stored in the browser.
+ * INK-R75: nodes are grouped by movement in bands that wrap to the canvas width, edges are curves and depends-on stands out.
+ * INK-R76: each node is one kind chip and a wrapped title. INK-R77: on a phone the inspector is a dismissible bottom sheet.
+ */
 export const VIEW_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Atelier desk (read-only)</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-body{margin:0;font:14px system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;color:#1b1f24}
-header{padding:8px 12px;border-bottom:1px solid #d0d7de;display:flex;gap:12px;align-items:center}
+*{box-sizing:border-box}
+body{margin:0;font:14px system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;color:#1b1f24;background:#fff}
+header{padding:8px 12px;border-bottom:1px solid #d0d7de;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+header>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.seg{display:inline-flex;border:1px solid #8c959f;border-radius:18px;overflow:hidden}
+.seg a{padding:6px 14px;color:#1b1f24;text-decoration:none}
+.seg a.on{background:#1b1f24;color:#fff;font-weight:bold}
+button{font:inherit;color:#1b1f24;background:#f6f8fa;border:1px solid #8c959f;border-radius:6px;padding:4px 12px}
+#lg{display:flex;flex-wrap:wrap;gap:4px 12px}
+#lg span{white-space:nowrap}
+.k{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.ln{display:inline-block;width:22px;border-top:1px solid #8c959f;vertical-align:middle;margin-right:4px}
+.ln.dep{border-top:3px solid #cf222e}
 main{flex:1;display:flex;min-height:0}
-#g{flex:1;overflow:auto;background:#f6f8fa}
-aside{width:340px;border-left:1px solid #d0d7de;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-word}
-.k{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px}
-.n{cursor:pointer}.n text{font-size:11px}.badge{fill:#bc4c00;font-weight:bold}
+#g{flex:1;min-width:0;overflow:auto;scrollbar-gutter:stable;background:#f6f8fa}
+#g svg{display:block}
+aside{width:340px;border-left:1px solid #d0d7de;padding:12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#fff}
+#x{display:none;float:right}
+.n{cursor:pointer}.n text{font-size:12px;fill:#1b1f24}.n .chip{font-size:11px;font-weight:bold}
+.grp{font-size:12px;font-weight:bold;fill:#424a53}
+@media (max-width:700px){
+aside{display:none;position:fixed;left:0;right:0;bottom:0;width:auto;max-height:55vh;border-left:0;border-top:2px solid #1b1f24;border-radius:12px 12px 0 0}
+aside.open{display:block}
+#x{display:block}
+}
 </style></head><body>
-<header><strong id="t">Atelier desk</strong><span>read-only</span><a href="/score">Score view</a><button id="r" type="button">Refresh</button><span id="s"></span>
+<header><strong id="t">Atelier desk</strong><span>read-only</span><nav class="seg"><a href="/score">Score</a><a class="on" aria-current="page" href="/">Graph</a></nav><button id="r" type="button">Refresh</button><span id="s"></span>
 <span id="lg"></span></header>
-<main><div id="g"></div><aside id="d">Click a node.</aside></main>
+<main><div id="g"></div><aside id="d"><button id="x" type="button">Close</button><div id="dt">Click a node.</div></aside></main>
 <script>
 (function(){
 ${POLL_JS}
-var COL={atelierRow:"#2f81f7",deskRev:"#8250df",proposal:"#2da44e",datumleafPart:"#d29922"};
+var COL={atelierRow:"#0969da",deskRev:"#8250df",proposal:"#1a7f37",datumleafPart:"#9a6700"};
+var DEP="#cf222e";
 var NS="http://www.w3.org/2000/svg";
+var snap=null;
 function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function text(p,x,y,cls,s){var t=el("text",{x:x,y:y,"class":cls},p);t.textContent=s;return t}
 var lg=document.getElementById("lg");
-Object.keys(COL).forEach(function(k){var i=document.createElement("span");i.className="k";i.style.background=COL[k];lg.appendChild(i);lg.appendChild(document.createTextNode(k))});
-function show(n){var d=document.getElementById("d");d.textContent=n.kind+"\\n"+n.label+(n.stale?"\\n\\nSTALE: "+(n.staleReason||"")+(n.currentRef?"\\ncurrent: "+n.currentRef:""):"")+(n.detail?"\\n\\n"+n.detail:"")+"\\n\\nid: "+n.nodeId}
+function key(cls,color,name){var i=document.createElement("span"),m=document.createElement("span");m.className=cls;if(color)m.setAttribute("style","background:"+color);i.appendChild(m);i.appendChild(document.createTextNode(name));lg.appendChild(i)}
+Object.keys(COL).forEach(function(k){key("k",COL[k],k)});
+key("ln dep","","depends-on (arrow to what is needed)");key("ln","","other link");
+function isDep(e){return e.relation==="depends-on"||e.relation==="dep"}
+function show(n){
+ document.getElementById("dt").textContent=(n.rowKind||n.kind)+"\\n"+(n.title||n.label)+"\\n"+(n.movement!==undefined?"\\nmovement: "+n.movement:"")+"\\nid: "+n.nodeId+(n.stale?"\\n\\nSTALE: "+(n.staleReason||"")+(n.currentRef?"\\ncurrent: "+n.currentRef:""):"")+(n.rawText?"\\n\\n"+n.rawText:"");
+ document.getElementById("d").className="open";
+}
+function wrap(s,size){
+ var out=[],line="";
+ String(s).split(" ").forEach(function(w){
+  while(w.length>size){if(line){out.push(line);line=""}out.push(w.slice(0,size));w=w.slice(size)}
+  if(line&&line.length+1+w.length>size){out.push(line);line=w}else line=line?line+" "+w:w;
+ });
+ if(line)out.push(line);
+ return out;
+}
+function groups(nodes){
+ var by={},order=[];
+ nodes.forEach(function(n){
+  var k=n.kind!=="atelierRow"?"r":n.movement!==undefined?"m"+n.movement:"s";
+  if(!by[k]){by[k]={name:k==="r"?"References":k==="s"?"Session":"Movement "+n.movement,rank:k==="s"?-1:k==="r"?1e6:n.movement,nodes:[]};order.push(by[k])}
+  by[k].nodes.push(n);
+ });
+ return order.sort(function(a,b){return a.rank-b.rank});
+}
 function draw(s){
+ snap=s;
  document.getElementById("t").textContent="Atelier desk: "+s.sessionName;
  var g=document.getElementById("g");g.textContent="";
- var by={};s.nodes.forEach(function(n){(by[n.kind]=by[n.kind]||[]).push(n)});
- var kinds=Object.keys(COL),pos={},H=0;
- kinds.forEach(function(k,c){(by[k]||[]).forEach(function(n,i){pos[n.nodeId]={x:30+c*260,y:30+i*34};H=Math.max(H,60+i*34)})});
- var svg=el("svg",{width:30+kinds.length*260,height:Math.max(H,200)},g);
- s.edges.forEach(function(e){var a=pos[e.sourceId],b=pos[e.targetId];if(a&&b)el("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:"#8c959f","stroke-width":1},svg)});
- s.nodes.forEach(function(n){var p=pos[n.nodeId],q=el("g",{"class":"n"},svg);
-  el("circle",{cx:p.x,cy:p.y,r:7,fill:COL[n.kind]||"#999",stroke:n.stale?"#bc4c00":"#fff","stroke-width":n.stale?3:1},q);
-  var t=el("text",{x:p.x+11,y:p.y+4},q);t.textContent=(n.stale?"\\u26A0 ":"")+n.label.slice(0,34);
-  q.addEventListener("click",function(){show(n)})});
+ var W=Math.max(g.clientWidth||900,240),pad=12,gap=W<600?16:28;
+ var cols=Math.max(2,Math.min(6,Math.floor((W-2*pad+gap)/(200+gap))));
+ var bw=Math.floor((W-2*pad-(cols-1)*gap)/cols),size=Math.max(10,Math.floor((bw-14)/7));
+ var pos={},labels=[],y=pad;
+ groups(s.nodes).forEach(function(grp,band){
+  labels.push({y:y+12,name:grp.name});y+=26;
+  // A short band starts further right, so single-node bands do not stack into one column.
+  var shift=grp.nodes.length<cols?band%(cols-grp.nodes.length+1):0,row=0;
+  var lines=grp.nodes.map(function(n){return wrap((n.stale?"\\u26A0 ":"")+(n.title||n.label),size)});
+  for(var i=0;i<grp.nodes.length;i+=cols){
+   var h=0;
+   grp.nodes.slice(i,i+cols).forEach(function(n,c){
+    var t=lines[i+c],bh=30+t.length*15;h=Math.max(h,bh);
+    pos[n.nodeId]={x:pad+(c+shift)*(bw+gap),y:y,w:bw,h:bh,lines:t,row:row};
+   });
+   y+=h+gap+12;row++;
+  }
+  y+=4;
+ });
+ var svg=el("svg",{width:W,height:Math.max(y,200)},g);
+ var defs=el("defs",{},svg),mark=el("marker",{id:"arrow",viewBox:"0 0 8 8",refX:7,refY:4,markerWidth:7,markerHeight:7,markerUnits:"userSpaceOnUse",orient:"auto-start-reverse"},defs);
+ el("path",{d:"M0 0L8 4L0 8z",fill:DEP},mark);
+ s.edges.forEach(function(e,i){
+  var a=pos[e.sourceId],b=pos[e.targetId];if(!a||!b)return;
+  var down=b.y>a.y,same=b.y===a.y,bend=(i%5-2)*5;
+  var x1=a.x+a.w/2+bend,x2=b.x+b.w/2+bend,y1=same||!down?a.y:a.y+a.h,y2=same||down?b.y:b.y+b.h;
+  var lift=same?-(gap+i%4*4):(y2-y1)/2;
+  var p=el("path",{d:"M"+x1+" "+y1+" C"+(x1+bend*3)+" "+(y1+lift)+" "+(x2-bend*3)+" "+(same?y2+lift:y2-lift)+" "+x2+" "+y2,fill:"none",stroke:isDep(e)?DEP:"#8c959f","stroke-width":isDep(e)?2.5:1,"class":isDep(e)?"edge dep":"edge"},svg);
+  if(isDep(e))p.setAttribute("marker-end","url(#arrow)");
+ });
+ labels.forEach(function(l){text(svg,pad,l.y,"grp",l.name)});
+ s.nodes.forEach(function(n){
+  var p=pos[n.nodeId],color=COL[n.kind]||"#57606a",q=el("g",{"class":"n",tabindex:0,"data-node":n.nodeId},svg);
+  el("rect",{x:p.x,y:p.y,width:p.w,height:p.h,rx:8,fill:"#fff",stroke:n.stale?"#bc4c00":color,"stroke-width":n.stale?3:1.5},q);
+  var kind=String(n.rowKind||n.kind).slice(0,size);
+  el("rect",{x:p.x+6,y:p.y+5,width:Math.min(kind.length*7+10,p.w-12),height:17,rx:8,fill:"#eaeef2",stroke:color},q);
+  text(q,p.x+11,p.y+17,"chip",kind);
+  p.lines.forEach(function(line,i){text(q,p.x+7,p.y+37+i*15,"title",line)});
+  q.addEventListener("click",function(){show(n)});
+  q.addEventListener("keydown",function(ev){if(ev.key==="Enter")show(n)});
+ });
  document.getElementById("s").textContent=s.nodes.length+" nodes, "+s.edges.length+" edges, "+s.nodes.filter(function(n){return n.stale}).length+" stale"+(s.partial?" · partial: "+(s.partialReason||"not every row is shown"):"");
 }
 var last="";
@@ -245,6 +341,8 @@ var load=poller("/api/graph",function(j,t){
  if(!j.refusal||j.lastRev!==undefined)draw(j);
  if(j.refusal)s.textContent=refusalText(j.refusal);
 },function(e){last="";document.getElementById("s").textContent=String(e)});
+document.getElementById("x").addEventListener("click",function(){document.getElementById("d").className="";document.getElementById("dt").textContent="Click a node."});
+if(window.addEventListener){var width=window.innerWidth;window.addEventListener("resize",function(){if(snap&&window.innerWidth!==width){width=window.innerWidth;var note=document.getElementById("s").textContent;draw(snap);document.getElementById("s").textContent=note}})}
 document.getElementById("r").addEventListener("click",load);load();setInterval(load,20000);
 })();
 </script></body></html>`;
