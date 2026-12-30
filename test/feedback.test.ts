@@ -221,20 +221,43 @@ test("VER-95 INK-R130 INK-R132 there is no default server: unconfigured sends no
   assert.equal(calls, 0);
 });
 
-test("VER-95 INK-R132 unreachable, refused or unreadable: a plain not-sent message and no report on the PC", async (t) => {
+test("VER-95 INK-R132 unreachable or refused: a plain message and no report on the PC", async (t) => {
   const down = await setup({ url: "http://127.0.0.1:1/feedback" });
   const before = await snapshot(down.dir);
   const r = await down.tool({ sentence: "lighthouse sentence" });
-  assert.deepEqual([r.isError, r.text], [true, "Not sent: the feedback server could not be reached or its reply could not be read; nothing was stored."]);
+  assert.deepEqual([r.isError, r.text], [true, "Delivery unconfirmed: the feedback server connection failed or its reply could not be read; the sentence may have been received."]);
   assert.deepEqual(await snapshot(down.dir), before);
-  for (const answer of [{ status: 500 }, { status: 401 }, { status: 403 }, { body: "<html>" }, { body: "{}" }, { body: JSON.stringify({ text: "x".repeat(5000) }) }]) {
-    const s = await stubServer(t, () => answer);
+  for (const status of [500, 401, 403]) {
+    const s = await stubServer(t, () => ({ status }));
     const { tool, cli } = await setup({ url: s.url });
     const x = await tool({ sentence: "lighthouse sentence" });
-    assert.equal(x.isError, true, JSON.stringify(answer).slice(0, 80));
+    assert.equal(x.isError, true);
     assert.match(x.text, /^Not sent: [^\n]*nothing was stored\.$/);
     assert.ok(!x.text.includes("lighthouse"));
     assert.equal((await cli(["feedback", "lighthouse sentence"])).out, x.text);
+  }
+});
+
+test("VER-95 INK-R132 a timeout or an unreadable reply says the sentence may have been received", async () => {
+  const failures: Array<typeof fetch> = [
+    (async () => { throw new DOMException("timed out", "TimeoutError"); }) as typeof fetch,
+    (async () => { throw new DOMException("aborted", "AbortError"); }) as typeof fetch,
+    (async () => ({ status: 200, json: async () => { throw new DOMException("timed out", "TimeoutError"); } }) as unknown as Response) as typeof fetch,
+    (async () => { throw new TypeError("connection reset"); }) as typeof fetch,
+  ];
+  for (const body of ["<html>", "{}", "null", JSON.stringify({ text: "" }), JSON.stringify({ text: "x".repeat(5000) })]) {
+    failures.push((async () => new Response(body, { status: 200 })) as typeof fetch);
+  }
+  for (const failure of failures) {
+    const s = await setup({ url: "https://feedback.example/r", fetch: failure });
+    const before = await snapshot(s.dir);
+    const x = await s.tool({ sentence: `lighthouse ${ACCESS}` });
+    assert.equal(x.isError, true);
+    assert.match(x.text, /^Delivery unconfirmed: [^\n]*the sentence may have been received\.$/);
+    assert.ok(!/nothing was stored|lighthouse/.test(x.text) && !x.text.includes(ACCESS));
+    const c = await s.cli(["feedback", "lighthouse"]);
+    assert.deepEqual([c.code, c.out], [1, x.text]);
+    assert.deepEqual(await snapshot(s.dir), before);
   }
 });
 
@@ -313,6 +336,18 @@ test("VER-96 INK-R131 ordinary words are kept, and a secret across the 280th cha
   for (let i = 0; i < 12; i++) deep = deep.replaceAll("%", "%25");
   await tool({ sentence: `saw ${deep}` });
   assert.equal(s.sentences()[2], MARK);
+});
+
+test("VER-96 INK-R131 form-encoded stored credentials and labelled secrets are replaced", async () => {
+  const { redactSentence } = await import("../src/feedback.js");
+  const secret = 'plain words/"secret"\\value';
+  const form = new URLSearchParams({ k: secret }).toString().slice(2);
+  assert.ok(form.includes("+") && form.includes("%"));
+  assert.equal(redactSentence(`saw ${form} here`, [secret]), `saw ${MARK} here`);
+  assert.equal(redactSentence(`saw ${secret} here`, [secret]), `saw ${MARK} here`);
+  const labelled = new URLSearchParams({ note: "password is correcthorse" }).toString();
+  assert.equal(redactSentence(labelled), `note=password+is+${MARK}`);
+  assert.equal(redactSentence("saw abcd here", ["abcd"]), `saw ${MARK} here`);
 });
 
 test("VER-96 INK-R131 labelled, quoted and URL-style secrets with no key shape are replaced", async (t) => {

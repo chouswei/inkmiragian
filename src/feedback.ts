@@ -1,10 +1,11 @@
 /**
  * report_feedback and `systemiragian feedback` (INK-R128 to INK-R132): one redacted sentence, sent over HTTPS to
  * systemiragian's own feedback server with the account credential in the Authorization header. Nothing is stored or
- * logged here (INK-R134, INK-R138). The redaction is self-contained: it also reads JSON-escaped and percent-encoded text.
+ * logged here (INK-R134, INK-R138). Shared redaction also reads JSON-escaped and percent-encoded text.
  */
 import { accountCredential, storedSecrets, type AccountDeps } from "./account.js";
 import { assertSafeUrl } from "./config.js";
+import { redactEncoded, type RedactSpan as Span } from "./redact.js";
 
 /** The full URL of the feedback endpoint. There is no default: unset means nothing is sent. */
 export const FEEDBACK_URL_ENV = "SYSTEMIRAGIAN_FEEDBACK_URL";
@@ -13,64 +14,6 @@ export const SENTENCE_LIMIT = 280;
 export const INPUT_LIMIT = 65536;
 export const MARKER = "[redacted]";
 const REPLY_LIMIT = 1000;
-const MAX_DECODES = 8;
-
-/** A text decoded from the sentence; character i came from sentence[from[i], to[i]). */
-interface Layer {
-  text: string;
-  from: number[];
-  to: number[];
-}
-type Span = [number, number];
-
-const ESCAPE = /\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})|\\([nrtbf])|\\([^A-Za-z0-9\s])|((?:%[0-9a-fA-F]{2})+)/g;
-const CONTROL: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" };
-
-/** One round of JSON-style unescaping and percent-decoding; null when nothing is left to decode. */
-function decode(layer: Layer): Layer | null {
-  const out: Layer = { text: "", from: [], to: [] };
-  let done = 0;
-  let changed = false;
-  const copy = (end: number): void => {
-    for (; done < end; done++) {
-      out.text += layer.text[done];
-      out.from.push(layer.from[done]!);
-      out.to.push(layer.to[done]!);
-    }
-  };
-  /** `chars` replaces text[start, end). */
-  const put = (chars: string, start: number, end: number): void => {
-    for (let i = 0; i < chars.length; i++) {
-      out.text += chars[i];
-      out.from.push(layer.from[start]!);
-      out.to.push(layer.to[end - 1]!);
-    }
-    done = end;
-    changed = true;
-  };
-  for (const m of layer.text.matchAll(ESCAPE)) {
-    const [whole, u, x, control, literal, percent] = m;
-    copy(m.index);
-    if (percent === undefined) {
-      const hex = u ?? x;
-      put(hex !== undefined ? String.fromCharCode(parseInt(hex, 16)) : control !== undefined ? CONTROL[control]! : literal!, m.index, m.index + whole.length);
-      continue;
-    }
-    const bytes = percent.match(/[0-9a-fA-F]{2}/g)!.map((h) => parseInt(h, 16));
-    for (let i = 0; i < bytes.length; ) {
-      const b = bytes[i]!;
-      const n = b < 0x80 ? 1 : b >= 0xf0 ? 4 : b >= 0xe0 ? 3 : 2;
-      // An invalid UTF-8 sequence becomes one replacement character per byte; the ASCII around it still decodes.
-      const ch = Buffer.from(bytes.slice(i, i + n)).toString("utf8");
-      const used = ch.includes("\ufffd") ? 1 : n;
-      put(used === n ? ch : "\ufffd", m.index + i * 3, m.index + (i + used) * 3);
-      i += used;
-    }
-  }
-  if (!changed) return null;
-  copy(layer.text.length);
-  return out;
-}
 
 /** Each pattern is (kept)(secret): only the second group is replaced. `only` narrows loose patterns. */
 const PATTERNS: Array<{ re: RegExp; only?: (secret: string) => boolean }> = [
@@ -101,12 +44,6 @@ const PATTERNS: Array<{ re: RegExp; only?: (secret: string) => boolean }> = [
   { re: /()([A-Za-z0-9_+=-]{24,})/g, only: (s) => /[a-z]/.test(s) && /[A-Z]/.test(s) && /\d/.test(s) },
 ];
 
-function exactSpans(text: string, secrets: readonly string[]): Span[] {
-  const spans: Span[] = [];
-  for (const s of secrets) for (let i = text.indexOf(s); i >= 0; i = text.indexOf(s, i + 1)) spans.push([i, i + s.length]);
-  return spans;
-}
-
 function patternSpans(text: string): Span[] {
   const spans: Span[] = [];
   for (const { re, only } of PATTERNS) {
@@ -118,35 +55,12 @@ function patternSpans(text: string): Span[] {
   return spans;
 }
 
-/** Finds in every decoding of `text` and replaces the matching ranges of `text` itself. */
-function redactWith(text: string, find: (decoded: string) => Span[]): string {
-  let layer: Layer | null = { text, from: Array.from({ length: text.length }, (_, i) => i), to: Array.from({ length: text.length }, (_, i) => i + 1) };
-  const spans: Span[] = [];
-  for (let round = 0; layer; round++) {
-    // Encoded deeper than we read: none of it can be trusted.
-    if (round > MAX_DECODES) return MARKER;
-    for (const [s, e] of find(layer.text)) spans.push([layer.from[s]!, layer.to[e - 1]!]);
-    layer = decode(layer);
-  }
-  spans.sort((a, b) => a[0] - b[0]);
-  let out = "";
-  let done = 0;
-  for (let i = 0; i < spans.length; ) {
-    const start = spans[i]![0];
-    let end = spans[i]![1];
-    for (i++; i < spans.length && spans[i]![0] <= end; i++) end = Math.max(end, spans[i]![1]);
-    out += text.slice(done, start) + MARKER;
-    done = end;
-  }
-  return out + text.slice(done);
-}
-
 const usable = (secrets: Iterable<string>): string[] => [...new Set([...secrets].map((s) => s.trim()).filter((s) => s.length >= 4))];
 
 /** INK-R131: every key, token, ticket, Authorization value, URL credential and stored credential becomes MARKER. */
 export function redactSentence(text: string, secrets: Iterable<string> = []): string {
   const held = usable(secrets);
-  return redactWith(text, (t) => [...exactSpans(t, held), ...patternSpans(t)]);
+  return redactEncoded(text, held, patternSpans);
 }
 
 export interface FeedbackDeps {
@@ -164,6 +78,8 @@ export interface FeedbackOutcome {
 }
 
 export const notSent = (why: string, exit: 1 | 2 = 1): FeedbackOutcome => ({ sent: false, exit, text: `Not sent: ${why}; nothing was stored.` });
+/** INK-R132: once a request has started, the server may have received it even without a readable reply. */
+const uncertain = (why: string): FeedbackOutcome => ({ sent: false, exit: 1, text: `Delivery unconfirmed: ${why}; the sentence may have been received.` });
 const SIGN_IN = "run: systemiragian auth login";
 
 export async function reportFeedback(sentence: string, deps: FeedbackDeps): Promise<FeedbackOutcome> {
@@ -202,10 +118,11 @@ export async function reportFeedback(sentence: string, deps: FeedbackDeps): Prom
     if (r.status === 401 || r.status === 403) return notSent(`the feedback server refused the account sign-in (${SIGN_IN})`);
     if (r.status !== 200) return notSent(`the feedback server answered ${r.status}`);
     const { text } = (await r.json()) as { text?: unknown };
-    if (typeof text !== "string" || !text.trim() || text.length > REPLY_LIMIT) return notSent("the feedback server gave no readable reply");
+    if (typeof text !== "string" || !text.trim() || text.length > REPLY_LIMIT) return uncertain("the feedback server gave no readable reply");
     // INK-R132: unchanged, except that it stays one line and never repeats a stored credential.
-    return { sent: true, exit: 0, text: redactWith(text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " "), (t) => exactSpans(t, held)) };
-  } catch {
-    return notSent("the feedback server could not be reached or its reply could not be read");
+    return { sent: true, exit: 0, text: redactEncoded(text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " "), held) };
+  } catch (e) {
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) return uncertain("the feedback server timed out");
+    return uncertain("the feedback server connection failed or its reply could not be read");
   }
 }
