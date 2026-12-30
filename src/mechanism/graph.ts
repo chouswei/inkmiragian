@@ -112,9 +112,10 @@ export function graphHash(g: Pick<MechanismGraph, "nodes" | "edges">): string {
 /**
  * Degrees of freedom of the whole mechanism. SolidCraft gives, per occurrence, the independent values that still move
  * it, so bodies joined to each other share values: each joined group of moving occurrences counts its largest number
- * once. Exact for chains, single loops and separate mechanisms; a lower bound for branched trees.
+ * once. Exact for chains, single loops and separate mechanisms; a lower bound for branched trees, so `shared` says
+ * that some group held more than one moving occurrence and the caller warns (INK-R81).
  */
-function totalDof(dof: Map<number, number>, links: Array<[number, number]>): number {
+function totalDof(dof: Map<number, number>, links: Array<[number, number]>): { total: number; shared: boolean } {
   const parent = new Map<number, number>([...dof].filter(([, d]) => d > 0).map(([o]) => [o, o]));
   const find = (x: number): number => {
     const p = parent.get(x)!;
@@ -126,7 +127,7 @@ function totalDof(dof: Map<number, number>, links: Array<[number, number]>): num
   for (const [a, b] of links) if (parent.has(a) && parent.has(b)) parent.set(find(a), find(b));
   const best = new Map<number, number>();
   for (const o of parent.keys()) best.set(find(o), Math.max(best.get(find(o)) ?? 0, dof.get(o)!));
-  return [...best.values()].reduce((s, d) => s + d, 0);
+  return { total: [...best.values()].reduce((s, d) => s + d, 0), shared: best.size < parent.size };
 }
 
 export function buildGraph(docKey: string, r: SolidCraftReplies): MechanismGraph {
@@ -307,5 +308,7 @@ export function buildGraph(docKey: string, r: SolidCraftReplies): MechanismGraph
   }
 
   if (new Set(nodes.map((n) => n.key)).size !== nodes.length) throw bad("duplicate id");
-  return { nodes, edges: [...edges.values()], totalDof: totalDof(new Map([...dof].filter(([o]) => occKey.has(o))), moving), totalMass: round(totalMass), warnings };
+  const freedom = totalDof(new Map([...dof].filter(([o]) => occKey.has(o))), moving);
+  if (freedom.shared) warnings.push("totalDof counts each joined group once: it is a lower bound if the mechanism branches");
+  return { nodes, edges: [...edges.values()], totalDof: freedom.total, totalMass: round(totalMass), warnings };
 }
