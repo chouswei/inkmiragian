@@ -57,6 +57,13 @@ package InkmiragianMechanismInterfaces {
     enum saveForbidden;
   }
 
+  attribute def SolidleafIntakeRefusal {
+    doc /* Error reply from Solidleaf refusing a staging proposal (INK-R97, INK-R99). */
+    attribute code : String;
+    attribute 'message' : String[0..1] { doc /* Server's reason text for the refusal. */ }
+    attribute conflictingElements : String[0..*];
+  }
+
   enum def MemNetTransportMode {
     doc /* Allowed transports for MemNet writes: local loopback or authenticated tailnet (INK-R83). */
     enum loopbackHttp;
@@ -115,6 +122,7 @@ package InkmiragianMechanismInterfaces {
     attribute canonicalGraphHash : String;
     attribute solidcraftVersion : String;
     attribute cadFormatVersion : String;
+    attribute digestSchemaVersion : String = "1";
     attribute humanSaveRequired : Boolean = true;
   }
 
@@ -249,6 +257,67 @@ package InkmiragianMechanismRequirements {
     :>> verifiedBy = ("VER-54");
     :>> group = "mechanism-digest";
   }
+
+  requirement <'INK-R97'> SolidleafUnmappedRefusalReason : InkReq {
+    subject proposal : SolidleafDigestProposal;
+    attribute requirementId : String = "INK-R97";
+    doc /* When Solidleaf refuses a staging proposal with an error code that SolidleafAdapter does not map, mechanism_digest SHALL show both the server's error code and the server's reason text from the reply's message field in the user-facing result of the MCP tool and the CLI command. */
+    doc /* Reason: A code alone does not tell the user why Solidleaf refused, for example which version combination is untested. */
+    requirement protectRefusalDetails {
+      doc /* inkmiragian SHALL remove credentials from the displayed refusal, as required by INK-R78. */
+    }
+    requirement missingRefusalReason {
+      doc /* When the refusal reply carries no reason text, mechanism_digest SHALL show the error code. */
+    }
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-63");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R98'> SolidleafStagingBeforeMemNet : InkReq {
+    subject digester : MechanismDigest;
+    attribute requirementId : String = "INK-R98";
+    doc /* When a non-dry run requests Solidleaf staging, mechanism_digest SHALL stage the proposal on Solidleaf before making any change to MemNet, including opening a new MemNet session. */
+    doc /* Reason: The Solidleaf proposal is built from the CAD digest and does not depend on a MemNet write; staging first avoids leaving local changes that would need to be rolled back, including pruned nodes and edges. */
+    requirement writeOnAcceptance {
+      doc /* mechanism_digest SHALL write the MemNet graph only after Solidleaf accepts the staging proposal, when Solidleaf staging is requested. */
+    }
+    requirement noMemNetChangeOnRefusal {
+      doc /* When Solidleaf refuses the staging proposal, with any error code including untestedVersion, or when staging fails without an acceptance, mechanism_digest SHALL leave MemNet and its recorded session unchanged. */
+    }
+    requirement localOnlyRun {
+      doc /* When a non-dry run does not request Solidleaf staging, mechanism_digest SHALL write the MemNet graph without contacting Solidleaf. */
+    }
+    requirement memNetFailureAfterStaging {
+      doc /* When Solidleaf accepts the proposal and the subsequent MemNet write fails, mechanism_digest SHALL report the MemNet failure together with the id of the proposal that remains staged on Solidleaf. */
+    }
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-64");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R99'> SolidleafVersionCompatibility : InkReq {
+    subject desk : InkmiragianMechanismDeploy::SolidleafDeskService;
+    attribute requirementId : String = "INK-R99";
+    doc /* Solidleaf SHALL refuse a staging proposal with untestedVersion when the combination of its solidcraftVersion, cadFormatVersion and effective digestSchemaVersion is untested. */
+    doc /* Reason: Solidleaf accepts only combinations of SolidCraft, CAD format and digest schema that have been tested together. */
+    requirement missingDigestSchemaDefault {
+      doc /* When a received proposal omits digestSchemaVersion, Solidleaf SHALL treat digestSchemaVersion as "1". */
+    }
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-65");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R100'> ExplicitDigestSchemaVersion : InkReq {
+    subject proposal : SolidleafDigestProposal;
+    attribute requirementId : String = "INK-R100";
+    doc /* mechanism_digest SHALL include digestSchemaVersion explicitly as the string "1" in every proposal it stages on Solidleaf. */
+    doc /* Reason: Sending the schema version makes the compatibility check independent of the server's default for omitted values. */
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-65");
+    :>> group = "mechanism-digest";
+  }
 }
 
 package InkmiragianMechanismBehaviour {
@@ -262,14 +331,18 @@ package InkmiragianMechanismBehaviour {
     action queryHeadlessMcp;
     action optionalUrdfCrossCheck;
     action buildMechanismGraph;
+    action stageSolidleafProposal {
+      doc /* Optional: stages the proposal only on a non-dry run with stageToSolidleaf true. Only acceptance continues to writeMemNetGraph; skipped when staging is not requested (INK-R98). */
+    }
     action writeMemNetGraph;
-    action stageSolidleafProposal;
     first hashSourceFiles then checkPinnedSolidCraft;
     first checkPinnedSolidCraft then queryHeadlessMcp;
     first queryHeadlessMcp then optionalUrdfCrossCheck;
     first optionalUrdfCrossCheck then buildMechanismGraph;
-    first buildMechanismGraph then writeMemNetGraph;
-    first writeMemNetGraph then stageSolidleafProposal;
+    /* Dry runs end after local graph building. Staging is skipped when stageToSolidleaf is false.
+       A refusal or failure of stageSolidleafProposal ends the run before writeMemNetGraph (INK-R98). */
+    first buildMechanismGraph then stageSolidleafProposal;
+    first stageSolidleafProposal then writeMemNetGraph;
   }
 }
 
@@ -289,8 +362,9 @@ package InkmiragianMechanismDeploy {
   }
 
   part def SolidleafDeskService :> Node {
-    doc /* Online Solidleaf mechanism working-graph desk at solidleaf.inkmirage.xyz; accepts staged proposals only from inkmiragian (INK-R84, INK-R85). */
+    doc /* Online Solidleaf mechanism working-graph desk at solidleaf.inkmirage.xyz; accepts staged proposals only from inkmiragian (INK-R84, INK-R85, INK-R99). */
     attribute hostName : String = "solidleaf.inkmirage.xyz";
+    attribute defaultDigestSchemaVersion : String = "1" { doc /* Used by Solidleaf only when a received proposal omits digestSchemaVersion (INK-R99). */ }
   }
 
   part def ToSolidCraftLocal :> Link {
@@ -369,6 +443,31 @@ package InkmiragianMechanismVerification {
     doc /* Inspect SolidleafAdapter, SolidleafStagePort and McpToolSet: confirm no saveDesk or merge operation is callable from mechanism_digest or inkmiragian. */
   }
 
+  verification def <'VER-63'> VerifySolidleafUnmappedRefusalReason {
+    subject proposal : SolidleafDigestProposal;
+    objective {
+      verify SolidleafUnmappedRefusalReason;
+    }
+    doc /* Make a mock Solidleaf desk refuse staging with unmapped code untestedVersion and a reason message naming the received and allowed versions, and repeat with another unmapped code and a different reason: confirm both the MCP tool and the CLI show each code together with its reason text. Repeat with a refusal that has no reason: confirm the code is shown. Include a test credential in the reason: confirm it is removed from the result. Confirm mapped refusals still report staleDeskBase, concurrentDeskConflict and entitlementDenied. */
+  }
+
+  verification def <'VER-64'> VerifySolidleafStagingBeforeMemNet {
+    subject digester : MechanismDigest;
+    objective {
+      verify SolidleafStagingBeforeMemNet;
+    }
+    doc /* Run a non-dry mechanism_digest with stageToSolidleaf true against a mock Solidleaf desk and record call order: confirm staging precedes any MemNet session creation or graph write. Refuse with untestedVersion, staleBase and another unmapped code, and simulate a staging transport failure, each on a new document and on an existing document with changed content and prune true: confirm MemNet sessions, nodes, edges and recorded sessions are unchanged. Accept staging: confirm MemNet is written afterward. Run without stageToSolidleaf: confirm MemNet is written and Solidleaf is not contacted. Run dryRun true: confirm neither is contacted for a write. Accept staging and fail the MemNet write: confirm the result reports the failure and the staged proposal id. */
+  }
+
+  verification def <'VER-65'> VerifySolidleafVersionCompatibility {
+    subject proposal : SolidleafDigestProposal;
+    objective {
+      verify SolidleafVersionCompatibility;
+      verify ExplicitDigestSchemaVersion;
+    }
+    doc /* Capture the proposal sent by mechanism_digest: confirm digestSchemaVersion is the string 1. Inspect the Solidleaf intake contract or run its test environment with a tested combination: confirm acceptance. Change each of solidcraftVersion, cadFormatVersion and digestSchemaVersion separately to an untested combination: confirm untestedVersion refusal with a reason message. Send a legacy proposal without digestSchemaVersion: confirm it is evaluated as digest schema 1. */
+  }
+
   part mechanismVerificationPlan {
     part ver48 : VerificationCase { :>> id = "VER-48"; :>> exam = false; :>> covers = ("INK-R78", "INK-R81");
       :>> steps = "Run mechanism_digest dryRun true on hinge .sc fixture: confirm zero writes, sourceSha256, canonicalGraphHash, solved axis, DoF, mass, parameters and BOM counts, no geometry or credentials."; }
@@ -384,6 +483,12 @@ package InkmiragianMechanismVerification {
       :>> steps = "Stage digest to mock Solidleaf desk on current and stale revs: confirm proposal creation on current rev and conflict refusal preserving user annotations on stale rev."; }
     part ver54 : VerificationCase { :>> id = "VER-54"; :>> exam = false; :>> covers = ("INK-R85");
       :>> steps = "Inspect SolidleafAdapter and tool registry: confirm zero Save or merge operations exist in inkmiragian."; }
+    part ver63 : VerificationCase { :>> id = "VER-63"; :>> exam = false; :>> covers = ("INK-R97");
+      :>> steps = "Make a mock Solidleaf desk refuse staging with unmapped code untestedVersion and a reason message naming the received and allowed versions, and repeat with another unmapped code and a different reason: confirm both the MCP tool and the CLI show each code together with its reason text. Repeat with a refusal that has no reason: confirm the code is shown. Include a test credential in the reason: confirm it is removed from the result. Confirm mapped refusals still report staleDeskBase, concurrentDeskConflict and entitlementDenied."; }
+    part ver64 : VerificationCase { :>> id = "VER-64"; :>> exam = false; :>> covers = ("INK-R98");
+      :>> steps = "Run a non-dry mechanism_digest with stageToSolidleaf true against a mock Solidleaf desk and record call order: confirm staging precedes any MemNet session creation or graph write. Refuse with untestedVersion, staleBase and another unmapped code, and simulate a staging transport failure, each on a new document and on an existing document with changed content and prune true: confirm MemNet sessions, nodes, edges and recorded sessions are unchanged. Accept staging: confirm MemNet is written afterward. Run without stageToSolidleaf: confirm MemNet is written and Solidleaf is not contacted. Run dryRun true: confirm neither is contacted for a write. Accept staging and fail the MemNet write: confirm the result reports the failure and the staged proposal id."; }
+    part ver65 : VerificationCase { :>> id = "VER-65"; :>> exam = false; :>> covers = ("INK-R99", "INK-R100");
+      :>> steps = "Capture the proposal sent by mechanism_digest: confirm digestSchemaVersion is the string 1. Inspect the Solidleaf intake contract or run its test environment with a tested combination: confirm acceptance. Change each of solidcraftVersion, cadFormatVersion and digestSchemaVersion separately to an untested combination: confirm untestedVersion refusal with a reason message. Send a legacy proposal without digestSchemaVersion: confirm it is evaluated as digest schema 1."; }
   }
 }
 
@@ -412,10 +517,10 @@ package InkmiragianMechanismSystem {
 
   part inkmiragianMechanismSlice {
     part mechanismDigester : MechanismDigester {
-      :>> satisfies = ("INK-R78", "INK-R79", "INK-R80", "INK-R81", "INK-R82", "INK-R83", "INK-R84", "INK-R85");
+      :>> satisfies = ("INK-R78", "INK-R79", "INK-R80", "INK-R81", "INK-R82", "INK-R83", "INK-R84", "INK-R85", "INK-R97", "INK-R98", "INK-R100");
     }
     part solidleafAdapter : SolidleafAdapter {
-      :>> satisfies = ("INK-R84", "INK-R85");
+      :>> satisfies = ("INK-R84", "INK-R85", "INK-R97", "INK-R99", "INK-R100");
     }
   }
 }
