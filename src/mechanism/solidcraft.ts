@@ -78,7 +78,7 @@ export async function openSolidCraft(launch: SolidCraftLaunch, file: string, tes
     env: getDefaultEnvironment(), // no token or key of this process reaches the child
     stderr: "ignore",
   });
-  const client = new Client({ name: "inkmiragian", version: VERSION });
+  const client = new Client({ name: "systemiragian", version: VERSION });
   try {
     await client.connect(transport);
   } catch (e) {

@@ -1,6 +1,6 @@
 /**
  * INK-R86, INK-R88, INK-R89, INK-R93, INK-R94: the shapes and tested allowlists of circuit_digest. The allowlists
- * change only with a tested inkmiragian release (INK-R88).
+ * change only with a tested systemiragian release (INK-R88).
  */
 export const CIRCUIT_OPERATIONS = ["digest", "readBack", "previewForwardUpdate", "applyForwardUpdate"] as const;
 export type CircuitOperation = (typeof CIRCUIT_OPERATIONS)[number];

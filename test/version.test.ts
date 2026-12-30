@@ -53,7 +53,7 @@ test("the MCP server handshake reports the package.json version", async () => {
   const c = new Client({ name: "t", version: "0" });
   await c.connect(a);
   try {
-    assert.deepEqual(c.getServerVersion(), { name: "inkmiragian", version: want });
+    assert.deepEqual(c.getServerVersion(), { name: "systemiragian", version: want });
   } finally {
     await c.close();
   }
@@ -68,7 +68,7 @@ test("the SysMLEdge and Datumleaf adapters send the package.json version in thei
     const dl = await connectDatumleaf({ link: { desk: "datumleaf", adapter: "datumleaf", faceUrl: face.url }, bearer: "", kind: "builtin" });
     await dl.close();
     assert.equal(face.seen.length, 2, JSON.stringify(face.seen));
-    for (const info of face.seen) assert.deepEqual(info, { name: "inkmiragian", version: want });
+    for (const info of face.seen) assert.deepEqual(info, { name: "systemiragian", version: want });
   } finally {
     await face.close();
   }

@@ -89,7 +89,7 @@ test("INK-R02 INK-R32 INK-R04 the real stdio server lists eight tools and opens 
     command: process.execPath,
     args: ["--import", "tsx", join(ROOT, "src/bin.ts"), "mcp"],
     cwd: ROOT,
-    env: { PATH: process.env.PATH ?? "", HOME: cfg, INKMIRAGIAN_CONFIG_DIR: cfg, INKMIRAGIAN_KEYCHAIN: "off" },
+    env: { PATH: process.env.PATH ?? "", HOME: cfg, SYSTEMIRAGIAN_CONFIG_DIR: cfg, SYSTEMIRAGIAN_KEYCHAIN: "off" },
   });
   const c = new Client({ name: "t", version: "0" });
   await c.connect(transport);

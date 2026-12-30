@@ -60,7 +60,7 @@ async function readTokens(d: AccountDeps, slug: string): Promise<Tokens | null> 
 
 async function entitlements(d: AccountDeps, host: string, accessToken: string): Promise<{ account: string; desks: DeskLink[]; expiresAt: string | null }> {
   const r = await d.fetch(`${assertSafeUrl(host).origin}/v1/entitlements`, { headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" } });
-  if (r.status === 401) throw new Refusal("tokenExpired", "the account rejected the token; run: inkmiragian auth login");
+  if (r.status === 401) throw new Refusal("tokenExpired", "the account rejected the token; run: systemiragian auth login");
   if (r.status === 403) throw new Refusal("entitlementDenied", "the account has no desk entitlement");
   if (r.status !== 200) throw new Refusal("notLoggedIn", `the account service answered ${r.status}`);
   const b = (await r.json()) as { account?: unknown; desks?: unknown; expiresAt?: unknown };
@@ -144,11 +144,11 @@ async function current(d: AccountDeps): Promise<{ slug: string; profile: Account
 /** INK-R15: renew the access token with the refresh token. */
 export async function refresh(d: AccountDeps): Promise<AccountProfile> {
   const c = await current(d);
-  if (!c) throw new Refusal("notLoggedIn", "not signed in; run: inkmiragian auth login");
-  if (!c.tokens.refreshToken) throw new Refusal("tokenExpired", "no refresh token (headless login); run: inkmiragian auth login");
+  if (!c) throw new Refusal("notLoggedIn", "not signed in; run: systemiragian auth login");
+  if (!c.tokens.refreshToken) throw new Refusal("tokenExpired", "no refresh token (headless login); run: systemiragian auth login");
   const r = await post(d, c.profile.host, "/oauth/token", { grant_type: "refresh_token", refresh_token: c.tokens.refreshToken, client_id: CLIENT_ID });
   const access = str(r.body.access_token);
-  if (r.status !== 200 || !access) throw new Refusal("tokenExpired", "the refresh token was rejected; run: inkmiragian auth login");
+  if (r.status !== 200 || !access) throw new Refusal("tokenExpired", "the refresh token was rejected; run: systemiragian auth login");
   return persist(d, c.profile.host, { accessToken: access, refreshToken: str(r.body.refresh_token) ?? c.tokens.refreshToken }, Number(r.body.expires_in) || null);
 }
 
@@ -199,7 +199,7 @@ export async function switchAccount(d: AccountDeps, hostIn?: string): Promise<{ 
   const available = await listProfiles(d.dir);
   if (!hostIn) return { current: (await currentSlug(d.dir)) ?? "", available };
   const slug = hostSlug(assertSafeUrl(hostIn).origin);
-  if (!available.includes(slug)) throw new Refusal("notLoggedIn", `no sign-in for ${slug}; run: inkmiragian auth login --host ${hostIn}`);
+  if (!available.includes(slug)) throw new Refusal("notLoggedIn", `no sign-in for ${slug}; run: systemiragian auth login --host ${hostIn}`);
   await setCurrent(d.dir, slug);
   return { current: slug, available };
 }
@@ -230,23 +230,23 @@ export async function resolveDesk(d: AccountDeps, name: string, opts: { forceRef
   const all = await knownDesks(d);
   const hit = all.find((x) => x.link.desk === name);
   const linked = all.filter((x) => x.kind !== "builtin");
-  if (!hit) throw new Refusal(linked.length === 0 ? "notLoggedIn" : "noSuchDesk", linked.length === 0 ? "not signed in; run: inkmiragian auth login" : `no linked desk "${name}"`);
+  if (!hit) throw new Refusal(linked.length === 0 ? "notLoggedIn" : "noSuchDesk", linked.length === 0 ? "not signed in; run: systemiragian auth login" : `no linked desk "${name}"`);
   // INK-R40 noCredential: a Datumleaf desk gets no account token, desk key or credential, so none is read.
   if (hit.link.adapter === "datumleaf") return { link: hit.link, bearer: "", kind: hit.kind };
   if (hit.kind === "builtin") throw new Refusal("noSuchDesk", `no linked desk "${name}"`);
   if (hit.kind === "legacy") {
     const key = await d.store.get(`desk:${name}`);
-    if (!key) throw new Refusal("notLoggedIn", `desk "${name}" has no stored key; run: inkmiragian auth login --with-token --desk ${name}`);
+    if (!key) throw new Refusal("notLoggedIn", `desk "${name}" has no stored key; run: systemiragian auth login --with-token --desk ${name}`);
     return { link: hit.link, bearer: key, kind: "legacy" };
   }
   let c = await current(d);
-  if (!c) throw new Refusal("notLoggedIn", "not signed in; run: inkmiragian auth login");
+  if (!c) throw new Refusal("notLoggedIn", "not signed in; run: systemiragian auth login");
   if (opts.forceRefresh || Date.parse(c.profile.expiresAt) - 60_000 <= d.now()) {
     if (c.tokens.refreshToken) {
       await refresh(d);
       c = (await current(d))!;
     } else if (Date.parse(c.profile.expiresAt) <= d.now()) {
-      throw new Refusal("tokenExpired", "the access token expired; run: inkmiragian auth login");
+      throw new Refusal("tokenExpired", "the access token expired; run: systemiragian auth login");
     }
   }
   return { link: hit.link, bearer: c.tokens.accessToken, kind: "account" };

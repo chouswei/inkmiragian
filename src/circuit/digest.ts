@@ -1,5 +1,5 @@
 /**
- * INK-R86 to INK-R96: the core of circuit_digest and `inkmiragian circuit digest`. Order: check versions, hash,
+ * INK-R86 to INK-R96: the core of circuit_digest and `systemiragian circuit digest`. Order: check versions, hash,
  * export through a read-only PCBCraft session, build the graph, check the files did not change, read the Copperleaf
  * baseline, write MemNet, stage a proposal. A PCBCraft project is written only by the desk-gated update (INK-R95).
  */
@@ -172,7 +172,7 @@ interface Local {
 
 /** Everything read from the user's PC: exports, renders, check, and the proof that the files stayed the same. */
 async function readLocal(input: CircuitDigestInput, launch: Launch, version: string, project: NativeProject, session: PcbcraftSession): Promise<Local> {
-  const temp = await mkdtemp(join(tmpdir(), "inkmiragian-circuit-"));
+  const temp = await mkdtemp(join(tmpdir(), "systemiragian-circuit-"));
   try {
     const exports = await exportAll(session, project);
     const graphInput: GraphInput = { docKey: input.docKey, project, pcbcraftVersion: version, schematic: exports.schematic, board: exports.board, boms: exports.boms };

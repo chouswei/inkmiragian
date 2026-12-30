@@ -40,7 +40,7 @@ export async function connectSolidleaf(r: ResolvedDesk): Promise<SolidleafStage>
   const base = assertSafeUrl(r.link.faceUrl).toString().replace(/\/+$/, "");
   const url = new URL(base.endsWith("/mcp") ? base : `${base}/mcp`);
   const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${r.bearer}` }, redirect: "error" } });
-  const client = new Client({ name: "inkmiragian", version: VERSION });
+  const client = new Client({ name: "systemiragian", version: VERSION });
   const transportError = (e: unknown): Error => {
     const code = (e as { code?: unknown } | null)?.code;
     if (code === 401) return new Refusal("tokenExpired", "Solidleaf rejected the credential; store the desk key again");

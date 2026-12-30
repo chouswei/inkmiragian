@@ -1,12 +1,15 @@
 {
-  "name": "inkmiragian",
+  "name": "systemiragian",
   "version": "0.5.0",
-  "description": "InkMirage local desk: agent-first MCP server and CLI linking the online InkMirage desks to the customer's own repo",
+  "description": "SysteMirage local desk: agent-first MCP server and CLI linking the online SysteMirage desks to the customer's own repo",
   "private": false,
   "type": "module",
   "license": "Apache-2.0",
   "engines": { "node": ">=22" },
-  "bin": { "inkmiragian": "dist/bin.js" },
+  "repository": { "type": "git", "url": "git+https://github.com/sysci-labs/systemiragian.git" },
+  "bugs": { "url": "https://github.com/sysci-labs/systemiragian/issues" },
+  "homepage": "https://github.com/sysci-labs/systemiragian#readme",
+  "bin": { "systemiragian": "dist/bin.js", "inkmiragian": "dist/bin.js" },
   "files": ["dist", "scripts/check-desk-stamp.mjs", "scripts/check-desk-release.mjs","stamp-verify", "NOTICE.md"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

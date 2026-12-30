@@ -1,4 +1,4 @@
-# AGENTS.md — inkmiragian
+# AGENTS.md — systemiragian (SysteMirage local desk, formerly inkmiragian)
 
 Model first. The live SysMLEdge desk `inkmiragian` is the model source; `sysml-models/models/*.sysml` is its synced copy and is never hand-edited. Order of work: stage the change on the desk, validate it, get the owner's Save, then open the export PR, then open the code PR.
 

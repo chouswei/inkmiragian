@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // INK-R10, INK-R19. CI check: every applied file the stamp (sysml-models/.desk-rev) lists must have the sha256 it records.
 // No desk key, no token, no network, no dependency: plain Node. It proves the files equal the stamp, not that the
-// stamp is the desk's latest rev (CI has no key); freshness comes from `inkmiragian desk status` on a customer machine.
+// stamp is the desk's latest rev (CI has no key); freshness comes from `systemiragian desk status` on a customer machine.
 // Ported from SysMLEdge scripts/check-desk-stamp.mjs (see NOTICE.md).
 // usage: node check-desk-stamp.mjs [--stamp path] [applied files...]
 //   No file named: check every `file:` line of the stamp. Files named: check those (each must be listed).
@@ -26,7 +26,7 @@ let stampText;
 try {
   stampText = readFileSync(stampPath, "utf8");
 } catch {
-  console.error(`NO_STAMP: cannot read ${stampPath}. Run: inkmiragian desk pull`);
+  console.error(`NO_STAMP: cannot read ${stampPath}. Run: systemiragian desk pull`);
   process.exit(1);
 }
 const kv = {};
@@ -65,7 +65,7 @@ for (const file of paths) {
   }
   const actual = createHash("sha256").update(data).digest("hex");
   if (actual !== want) {
-    console.error(`DRIFT: ${file} sha256 ${actual} != stamp ${want} (rev ${kv.rev}). Run: inkmiragian desk pull`);
+    console.error(`DRIFT: ${file} sha256 ${actual} != stamp ${want} (rev ${kv.rev}). Run: systemiragian desk pull`);
     bad++;
   } else console.log(`ok: ${file} matches the desk stamp (rev ${kv.rev})`);
 }

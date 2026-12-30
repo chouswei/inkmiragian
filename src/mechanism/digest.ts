@@ -1,5 +1,5 @@
 /**
- * INK-R78 to INK-R84, INK-R98, INK-R100: the one core behind the mechanism_digest tool and `inkmiragian mechanism digest`.
+ * INK-R78 to INK-R84, INK-R98, INK-R100: the one core behind the mechanism_digest tool and `systemiragian mechanism digest`.
  * hash the files → check the pinned versions → query headless SolidCraft → optional URDF cross-check → build the
  * graph → if asked, stage a Solidleaf proposal → write MemNet. When staging is asked for, MemNet is changed (a new
  * session included) only after Solidleaf accepts. dryRun (default) writes nowhere and does not contact Solidleaf.

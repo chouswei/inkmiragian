@@ -39,7 +39,7 @@ export interface Deps {
 }
 
 export async function defaultDeps(cwd = process.cwd(), env: NodeJS.ProcessEnv = process.env, say: (l: string) => void = (l) => process.stderr.write(l + "\n")): Promise<Deps> {
-  const dir = configDir(env);
+  const dir = configDir(env, say);
   const root = resolve(cwd);
   return {
     env,
@@ -114,7 +114,7 @@ async function solidleafClient(account: AccountDeps, projectId: string): Promise
   const open = links.filter((k) => !k.link.projectId);
   const hit = links.find((k) => k.link.projectId === projectId) ?? (open.length === 1 ? open[0] : undefined);
   if (!hit) {
-    throw new Refusal("noSuchDesk", "no linked Solidleaf desk for that project; store your desk key with: inkmiragian auth login --with-token --desk solidleaf --adapter solidleaf --face <url> --project <id> (key on stdin)");
+    throw new Refusal("noSuchDesk", "no linked Solidleaf desk for that project; store your desk key with: systemiragian auth login --with-token --desk solidleaf --adapter solidleaf --face <url> --project <id> (key on stdin)");
   }
   return connectSolidleaf(await resolveDesk(account, hit.link.desk));
 }
@@ -132,7 +132,7 @@ async function copperleafClient(account: AccountDeps, projectId: string | undefi
       : (links.find((k) => k.link.projectId === projectId) ?? (open.length === 1 ? open[0] : undefined));
   const project = projectId ?? hit?.link.projectId;
   if (!hit || !project) {
-    throw new Refusal("noSuchDesk", "no linked Copperleaf desk for that project; store your desk key with: inkmiragian auth login --with-token --desk copperleaf --adapter copperleaf --face <url> --project <id> (key on stdin)");
+    throw new Refusal("noSuchDesk", "no linked Copperleaf desk for that project; store your desk key with: systemiragian auth login --with-token --desk copperleaf --adapter copperleaf --face <url> --project <id> (key on stdin)");
   }
   return { stage: await connectCopperleafCircuit(await resolveDesk(account, hit.link.desk)), projectId: project };
 }

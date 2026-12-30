@@ -47,7 +47,7 @@ svg.links{position:absolute;left:0;top:0;pointer-events:none}
 .list div{margin-top:4px;overflow-wrap:anywhere}
 @media (max-width:700px){header,main{padding-left:12px;padding-right:12px}.cell{padding:6px}h2{font-size:28px}}
 </style></head><body>
-<header><h1>Atelier</h1><span class="dim" id="name">inkmiragian desk</span><span>score, read-only</span><nav class="seg"><a class="on" aria-current="page" href="/score">Score</a><a href="/">Graph</a></nav><nav id="tabs" class="seg"></nav><span class="age" id="age"></span></header>
+<header><h1>Atelier</h1><span class="dim" id="name">SysteMirage desk</span><span>score, read-only</span><nav class="seg"><a class="on" aria-current="page" href="/score">Score</a><a href="/">Graph</a></nav><nav id="tabs" class="seg"></nav><span class="age" id="age"></span></header>
 <main><div id="msg" class="flag"></div><div id="m"></div></main>
 <script>
 (function(){
@@ -195,7 +195,7 @@ function draw(s){
   var a=h("a","",name,tabs);a.href="#"+id;pills.push({id:id,a:a});
   a.addEventListener("click",function(){chosenTab=id;mark()});
  }
- document.getElementById("name").textContent="inkmiragian desk · session "+s.sessionName;
+ document.getElementById("name").textContent="SysteMirage desk · session "+s.sessionName;
  var needs=h("div","needs",undefined,m);
  h("b","",s.needsYou.length?"Needs you · "+s.needsYou.length:"Nothing needs you",needs);
  var what={pendingClose:"waits for your merge",ownerBlocker:"blocker reported to you",saveWaiting:"model Save waits for you"};

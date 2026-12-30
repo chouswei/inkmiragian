@@ -11,7 +11,7 @@ export type GraphViewSource = (typeof VIEW_SOURCES)[number];
 /** INK-R109: a change that removes or renames a JSON field must change this. */
 export const FORMAT_VERSION = "inkmiragian-graph-view/1";
 
-/** The same input for `inkmiragian view` and `graph_view` (INK-R101). No field holds a credential. */
+/** The same input for `systemiragian view` and `graph_view` (INK-R101). No field holds a credential. */
 export interface GraphViewInput {
   rootDirectory?: string;
   desk?: string;

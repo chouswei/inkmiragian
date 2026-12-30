@@ -1,6 +1,9 @@
 #!/usr/bin/env node
+// INK-R112, INK-R113: the one entry point of systemiragian and of its deprecated alias inkmiragian.
 import { main } from "./cli.js";
+import { announceAlias } from "./rename.js";
 
+announceAlias(process.argv[1]);
 const code = await main(process.argv.slice(2), {
   out: (l) => process.stdout.write(l + "\n"),
   err: (l) => process.stderr.write(l + "\n"),

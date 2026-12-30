@@ -99,7 +99,7 @@ export const INPUT_SCHEMAS = {
       exportFabricationTo: z.string().min(1).max(LIMITS.file).optional().describe("new local directory for fabrication files; they need human review and are never uploaded"),
     })
     .strict(),
-  // INK-R101: the same input as `inkmiragian view`. View, source and format are strings so the engine refuses a wrong one with its own code.
+  // INK-R101: the same input as `systemiragian view`. View, source and format are strings so the engine refuses a wrong one with its own code.
   graph_view: z
     .object({
       rootDirectory: z.string().min(1).max(LIMITS.file).optional().describe("repo directory holding sysml-models/.desk-rev; default the working directory"),
@@ -119,7 +119,7 @@ export const INPUT_SCHEMAS = {
 } as const;
 
 export function buildServer(ops: Operations): McpServer {
-  const server = new McpServer({ name: "inkmiragian", version: VERSION });
+  const server = new McpServer({ name: "systemiragian", version: VERSION });
   const reply = (run: () => Promise<unknown>, more: string[] = []) => async () => {
     let secrets: string[] = more;
     try {
@@ -172,7 +172,7 @@ export function buildServer(ops: Operations): McpServer {
   );
   server.registerTool(
     "desk_call",
-    { description: "Relay one read-only call to a linked desk's own MCP tool (allowlist per desk, checked before any connection). inkmiragian adds the desk credential, except for Datumleaf, which is public and gets none; never put repo, git or key details in the arguments.", inputSchema: INPUT_SCHEMAS.desk_call, annotations: RO },
+    { description: "Relay one read-only call to a linked desk's own MCP tool (allowlist per desk, checked before any connection). systemiragian adds the desk credential, except for Datumleaf, which is public and gets none; never put repo, git or key details in the arguments.", inputSchema: INPUT_SCHEMAS.desk_call, annotations: RO },
     async (a: { desk: string; tool: string; argsJson?: string }) => reply(() => ops.deskCall(a.desk, a.tool, a.argsJson ?? "{}"))(),
   );
   server.registerTool(

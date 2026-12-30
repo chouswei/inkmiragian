@@ -30,7 +30,7 @@ export function renderText(doc: GraphViewDocument): string {
       ? containmentOrder(doc.nodes, doc.edges)
       : doc.nodes.map((node) => ({ node, level: 0 }));
   return [
-    "inkmiragian graph view",
+    "SysteMirage graph view",
     ...header(doc),
     "",
     `nodes (${doc.nodes.length}):`,
@@ -85,7 +85,7 @@ export function renderHtml(doc: GraphViewDocument): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>inkmiragian graph view</title>
+<title>SysteMirage graph view</title>
 <style>
 body{margin:0;padding:16px;background:#0f1216;color:#e6e9ef;font:13px/1.5 system-ui,sans-serif}
 h1{font-size:15px;margin:0 0 8px}
@@ -98,7 +98,7 @@ svg{display:block;overflow:visible;padding-top:30px}
 </style>
 </head>
 <body>
-<h1>inkmiragian graph view (read only)</h1>
+<h1>SysteMirage graph view (read only)</h1>
 <pre>${xml(header(doc)[0]!)}
 ${header(doc).slice(1).map(xml).join("\n")}
 nodes: ${doc.nodes.length}, edges: ${doc.edges.length}</pre>

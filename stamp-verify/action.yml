@@ -1,6 +1,6 @@
-# INK-R19: reusable composite Action. Usage:  uses: chouswei/inkmiragian/stamp-verify@v1
+# INK-R19: reusable composite Action. Usage:  uses: sysci-labs/systemiragian/stamp-verify@v1
 # Needs no token, no secret and no network; it runs one Node script that ships with the action.
-name: inkmiragian stamp verify
+name: systemiragian stamp verify
 description: Fail when an applied desk file no longer matches its sysml-models/.desk-rev stamp (no key, no network).
 inputs:
   files:

@@ -130,7 +130,7 @@ export async function openTransport(endpointUrl: string | undefined, deps: Trans
   if (url.pathname === "/") url.pathname = "/gateway";
   const bearer = await deps.credential(url.origin);
   if (!local && !bearer) {
-    throw new Refusal("unauthenticatedEndpoint", `no credential is stored for ${url.origin}; store it with: inkmiragian auth login --with-token --desk memnet --adapter memnet --face ${url.href} (token on stdin)`);
+    throw new Refusal("unauthenticatedEndpoint", `no credential is stored for ${url.origin}; store it with: systemiragian auth login --with-token --desk memnet --adapter memnet --face ${url.href} (token on stdin)`);
   }
   return gatewayTransport(url, bearer, deps.fetch ?? fetch);
 }
