@@ -14,7 +14,7 @@ package SystemiragianFeedbackInterfaces {
   }
 
   attribute def ReportFeedbackReply {
-    doc /* One line of text: the account service reply verbatim, such as "Sent. Thanks." or the daily limit with its reset time, or a plain not-sent message (INK-R128). */
+    doc /* One line of text: the account service reply verbatim, such as "Sent. Thanks." or the daily limit with its reset time, a plain not-sent message, or a message that the sentence may have been received when sending timed out or the reply could not be read (INK-R128, INK-R132). */
     attribute text : String;
   }
 
@@ -80,7 +80,11 @@ package SystemiragianFeedbackRequirements {
   requirement <'INK-R132'> ReportFeedbackReply : InkReq {
     subject tool : ReportFeedback;
     attribute requirementId : String = "INK-R132";
-    doc /* report_feedback SHALL return the account service reply text unchanged, and when the report cannot be sent SHALL return a plain message saying it was not sent and that nothing was stored. */
+    doc /* report_feedback SHALL return the account service reply text unchanged, and when the report cannot be sent or is refused SHALL return a plain message saying it was not sent and that nothing was stored. */
+    requirement uncertainDelivery {
+      doc /* When sending the feedback times out or the reply cannot be read, report_feedback and systemiragian feedback SHALL return one line saying that the sentence may have been received, and SHALL NOT say that nothing was stored. */
+      doc /* Reason: The feedback server may have received the sentence even though systemiragian got no readable reply. */
+    }
     doc /* Reason: Same reply as Endleaf and Atelier. A reply never contains a key, token or report id. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-95");
@@ -115,7 +119,7 @@ package SystemiragianFeedbackVerification {
       verify ReportFeedbackDestination;
       verify ReportFeedbackReply;
     }
-    doc /* Send a report through a mock systemiragian feedback server and a mock account service: confirm the sentence arrives over HTTPS at the systemiragian feedback server, is forwarded to /feedback/report and is stored in the account service queue under systemiragian, and that the reply text is returned unchanged, including "Sent. Thanks." and the daily limit reply. Make the route unreachable: confirm a plain not-sent message and no report stored on the user's PC. Confirm the installed package contains no account service client credential. */
+    doc /* Send a report through a mock systemiragian feedback server and a mock account service: confirm the sentence arrives over HTTPS at the systemiragian feedback server, is forwarded to /feedback/report and is stored in the account service queue under systemiragian, and that the reply text is returned unchanged, including "Sent. Thanks." and the daily limit reply. Make the route unreachable: confirm a plain not-sent message and no report stored on the user's PC. Make sending time out, and separately make the server return an unreadable reply: confirm a one-line message saying the sentence may have been received, without saying that nothing was stored, and no report stored on the user's PC. Confirm the installed package contains no account service client credential. */
   }
 
   verification def <'VER-96'> VerifyReportFeedbackNoSecrets {

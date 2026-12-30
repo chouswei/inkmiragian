@@ -127,8 +127,8 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
-    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49), and, for mechanism_digest and circuit_digest, the user loopback or authenticated tailnet MemNet endpoint (INK-R83, INK-R91). */
-    doc /* Reason: updated 2026-12-28 (t469s2200) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. */
+    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49), and, for mechanism_digest and circuit_digest, the user loopback or authenticated tailnet MemNet endpoint (INK-R83, INK-R91), and, for report_feedback and systemiragian feedback, the systemiragian feedback server set by the SYSTEMIRAGIAN_FEEDBACK_URL configuration, which has no default (INK-R115, INK-R130). */
+    doc /* Reason: updated 2026-12-28 (owner decision) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
   }
 
@@ -156,7 +156,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "tools";
   }
   requirement <'INK-R28'> MutatingAnnotation : InkReq {
-    doc /* desk_pull SHALL be annotated mutating in MCP tool annotations; schematic_digest SHALL be annotated mutating only when dryRun is false (INK-R48); mechanism_digest SHALL be annotated mutating only when dryRun is false (INK-R78); circuit_digest SHALL be annotated mutating only when dryRun is false (INK-R86); all other tools read-only. */
+    doc /* desk_pull SHALL be annotated mutating in MCP tool annotations; schematic_digest SHALL be annotated mutating only when dryRun is false (INK-R48); mechanism_digest SHALL be annotated mutating only when dryRun is false (INK-R78); circuit_digest SHALL be annotated mutating only when dryRun is false (INK-R86); report_feedback SHALL be annotated mutating (INK-R128); all other tools read-only. */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-03"); :>> group = "tools";
   }
   requirement <'INK-R33'> Idempotent : InkReq {

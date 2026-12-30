@@ -103,7 +103,7 @@ package InkmiragianInterfaces {
     perform action schematicDigest : SchematicDigest;
     perform action mechanismDigest : InkmiragianMechanismInterfaces::MechanismDigest;
     perform action circuitDigest : InkmiragianCircuitInterfaces::CircuitDigest;
-    attribute mutatingTools : String[1..*] = ("desk_pull", "schematic_digest", "mechanism_digest", "circuit_digest");  /* schematic_digest, mechanism_digest and circuit_digest mutate only when dryRun is false (INK-R28) */
+    attribute mutatingTools : String[1..*] = ("desk_pull", "schematic_digest", "mechanism_digest", "circuit_digest", "report_feedback");  /* schematic_digest, mechanism_digest and circuit_digest mutate only when dryRun is false (INK-R28) */
     attribute toolNames : String[9] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest", "circuit_digest");
   }
 
