@@ -114,9 +114,9 @@ test("VER-76 INK-R111 the packed package is systemiragian 0.5.0 with the new met
   assert.equal(pkg.name, "systemiragian");
   assert.equal(pkg.version, "0.5.0");
   assert.match(pkg.description, /^SysteMirage /);
-  assert.equal(pkg.repository.url, "git+https://github.com/chouswei/systemiragian.git");
-  assert.equal(pkg.bugs.url, "https://github.com/chouswei/systemiragian/issues");
-  assert.equal(pkg.homepage, "https://github.com/chouswei/systemiragian#readme");
+  assert.equal(pkg.repository.url, "git+https://github.com/sysci-labs/systemiragian.git");
+  assert.equal(pkg.bugs.url, "https://github.com/sysci-labs/systemiragian/issues");
+  assert.equal(pkg.homepage, "https://github.com/sysci-labs/systemiragian#readme");
   for (const f of ["package.json", "dist/bin.js", "dist/rename.js", "NOTICE.md", "scripts/check-desk-stamp.mjs"]) assert.ok(packed.includes(f), f);
   assert.ok(!packed.some((f) => f.startsWith("packages/")), "the stub is not inside the package");
   const lock = await readJson<{ name: string; version: string; packages: Record<string, { name: string; version: string; bin: Record<string, string> }> }>("package-lock.json");
@@ -449,7 +449,7 @@ test("VER-86 INK-R121 the inkmiragian stub package: exact dependency, one comman
   assert.deepEqual([pkg.name, pkg.version, pkg.private, pkg.type, pkg.license, pkg.engines.node], ["inkmiragian", "0.5.0", false, "module", "Apache-2.0", ">=22"]);
   assert.deepEqual(pkg.bin, { inkmiragian: "bin.js" });
   assert.deepEqual(pkg.dependencies, { systemiragian: "0.5.0" });
-  assert.match(pkg.repository.url, /chouswei\/systemiragian/);
+  assert.match(pkg.repository.url, /sysci-labs\/systemiragian/);
   assert.match(pkg.description, /Deprecated.*install systemiragian/);
   assert.deepEqual(stubPacked.sort(), ["LICENSE", "README.md", "bin.js", "package.json"]);
   assert.match(await readFile(join(stub, "bin.js"), "utf8"), /^#!\/usr\/bin\/env node\n/);

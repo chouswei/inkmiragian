@@ -1,7 +1,7 @@
 # inkmiragian is now systemiragian
 
 This package is deprecated. The SysteMirage local desk is published as
-[`systemiragian`](https://github.com/chouswei/systemiragian). `inkmiragian` 0.5.0 is the last version of this name: it
+[`systemiragian`](https://github.com/sysci-labs/systemiragian). `inkmiragian` 0.5.0 is the last version of this name: it
 depends on exactly `systemiragian` 0.5.0 and only forwards the `inkmiragian` command to it.
 
 ## Move to systemiragian

@@ -6,9 +6,9 @@
   "type": "module",
   "license": "Apache-2.0",
   "engines": { "node": ">=22" },
-  "repository": { "type": "git", "url": "git+https://github.com/chouswei/systemiragian.git" },
-  "bugs": { "url": "https://github.com/chouswei/systemiragian/issues" },
-  "homepage": "https://github.com/chouswei/systemiragian#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/sysci-labs/systemiragian.git" },
+  "bugs": { "url": "https://github.com/sysci-labs/systemiragian/issues" },
+  "homepage": "https://github.com/sysci-labs/systemiragian#readme",
   "bin": { "systemiragian": "dist/bin.js", "inkmiragian": "dist/bin.js" },
   "files": ["dist", "scripts/check-desk-stamp.mjs", "scripts/check-desk-release.mjs","stamp-verify", "NOTICE.md"],
   "scripts": {

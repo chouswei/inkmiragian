@@ -17,4 +17,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Checks every file the stamp lists. To check only some: with: { files: "sysml-models/models/Root.sysml" }
-      - uses: chouswei/systemiragian/stamp-verify@v1
+      - uses: sysci-labs/systemiragian/stamp-verify@v1

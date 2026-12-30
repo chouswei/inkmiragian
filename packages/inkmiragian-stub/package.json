@@ -9,7 +9,7 @@
   "bin": { "inkmiragian": "bin.js" },
   "files": ["bin.js"],
   "dependencies": { "systemiragian": "0.5.0" },
-  "repository": { "type": "git", "url": "git+https://github.com/chouswei/systemiragian.git", "directory": "packages/inkmiragian-stub" },
-  "bugs": { "url": "https://github.com/chouswei/systemiragian/issues" },
-  "homepage": "https://github.com/chouswei/systemiragian#readme"
+  "repository": { "type": "git", "url": "git+https://github.com/sysci-labs/systemiragian.git", "directory": "packages/inkmiragian-stub" },
+  "bugs": { "url": "https://github.com/sysci-labs/systemiragian/issues" },
+  "homepage": "https://github.com/sysci-labs/systemiragian#readme"
 }
