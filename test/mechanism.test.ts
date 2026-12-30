@@ -25,7 +25,7 @@ import { zipStore } from "../src/zip.js";
 import { fakeMemNet, type FakeMemNet } from "./fake-memnet.js";
 import { accountDeps, depsFor, tmp } from "./helpers.js";
 
-/** VER-48 to VER-54: mechanism_digest (INK-R78 to INK-R85) against stub SolidCraft, MemNet and Solidleaf servers. */
+/** VER-48 to VER-54, VER-63 to VER-65: mechanism_digest (INK-R78 to INK-R85, INK-R97, INK-R98, INK-R100) against stub SolidCraft, MemNet and Solidleaf servers. */
 const STUB = join(dirname(fileURLToPath(import.meta.url)), "stub-solidcraft.mjs");
 const MASS = 0.007237698894803733;
 const BEARER = "mn_live_mechanismTestCredential000";
@@ -310,7 +310,13 @@ test("VER-52 INK-R83 unauthenticated or public endpoints are refused before Soli
 
 /** A stand-in Solidleaf face (MCP over HTTP on 127.0.0.1): a revision, a user's note, and a log of every tool call. */
 async function solidleaf(t: TestContext) {
-  const state = { rev: "rev-1", notes: ["written by the user"], advanceAfterStatus: false, calls: [] as string[], proposals: [] as Array<Record<string, unknown>> };
+  const state = { rev: "rev-1", notes: ["written by the user"], advanceAfterStatus: false, calls: [] as string[], proposals: [] as Array<Record<string, unknown>>,
+    /** Answers staging with this refusal, or with this raw reply. */
+    refuse: undefined as Record<string, unknown> | undefined,
+    reply: undefined as string | undefined,
+    /** Drops the connection on the staging request. */
+    drop: false,
+    onStage: () => {} };
   const make = (): McpServer => {
     const s = new McpServer({ name: "stub-solidleaf", version: "0" });
     const out = (o: unknown, isError = false) => ({ content: [{ type: "text" as const, text: JSON.stringify(o) }], isError });
@@ -328,12 +334,16 @@ async function solidleaf(t: TestContext) {
       canonicalGraphHash: z.string(),
       solidcraftVersion: z.string(),
       cadFormatVersion: z.string(),
+      digestSchemaVersion: z.unknown(),
       humanSaveRequired: z.boolean(),
       nodes: z.array(z.any()),
       edges: z.array(z.any()),
     };
     s.registerTool("stage_digest_proposal", { inputSchema: shape }, async (a: Record<string, unknown>) => {
       state.calls.push("stage_digest_proposal");
+      state.onStage();
+      if (state.refuse) return out(state.refuse, true);
+      if (state.reply !== undefined) return { content: [{ type: "text" as const, text: state.reply }] };
       if (a["baseRev"] !== state.rev) return out({ code: "staleBase", conflictingElements: ["hinge/joint/1"] }, true);
       state.proposals.push(a);
       return out({ proposalId: "prop-1", baseRev: state.rev });
@@ -351,6 +361,10 @@ async function solidleaf(t: TestContext) {
     res.on("close", () => void transport.close());
     await make().connect(transport);
     const raw = Buffer.concat(chunks).toString("utf8");
+    if (state.drop && raw.includes("stage_digest_proposal")) {
+      state.calls.push("stage_digest_proposal");
+      return void req.socket.destroy();
+    }
     await transport.handleRequest(req, res, raw ? JSON.parse(raw) : undefined);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -383,7 +397,8 @@ test("VER-53 INK-R84 INK-R85 a desk that moved on is reported as a conflict and 
   face.state.advanceAfterStatus = true;
   const e = await refused(w.run(STAGE), "staleDeskBase");
   assert.match(e.message, /hinge\/joint\/1/);
-  assert.match(e.message, /the MemNet graph was written/);
+  assert.doesNotMatch(e.message, /MemNet/);
+  assert.equal(w.fake.requests.length, 0, "INK-R98: a refused staging never reaches MemNet");
   assert.equal(face.state.proposals.length, 0);
   assert.deepEqual(face.state.notes, ["written by the user"]);
 });
@@ -445,4 +460,126 @@ test("VER-01 VER-03 INK-R04 INK-R78 the tool and `mechanism digest` give the sam
   assert.ok((JSON.parse(written.out) as MechanismDigestResult).created > 0);
   // INK-R79: no input overrides the tested versions, and no input takes a credential.
   for (const extra of ["tested", "bearer", "launch"]) assert.equal(INPUT_SCHEMAS.mechanism_digest.safeParse({ filePath: w.file, docKey: "hinge", [extra]: "x" }).success, false);
+});
+
+/** The MCP tool and the CLI command on the same staging run; both error bodies. */
+async function surfaces(t: TestContext, w: World) {
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await buildServer(operations(w.deps)).connect(b);
+  const c = new Client({ name: "t", version: "0" });
+  await c.connect(a);
+  t.after(() => c.close());
+  return async (): Promise<Array<{ code: string; message: string }>> => {
+    const tool = (await c.callTool({ name: "mechanism_digest", arguments: { filePath: w.file, docKey: "hinge", ...STAGE } })) as { isError?: boolean; content: Array<{ text: string }> };
+    assert.ok(tool.isError, tool.content[0]!.text);
+    const out: string[] = [];
+    const exit = await main(["mechanism", "digest", w.file, "--doc", "hinge", "--write", "--stage", "--project", "proj-1"], { out: (l) => out.push(l), err: (l) => out.push(l), stdin: async () => "" }, w.deps);
+    assert.equal(exit, 1, out.join("\n"));
+    return [tool.content[0]!.text, out.join("\n")].map((x) => JSON.parse(x) as { code: string; message: string });
+  };
+}
+
+test("VER-63 INK-R97 an unmapped refusal shows the server's code and reason in the tool and the CLI, without the key", async (t) => {
+  const w = await world(t);
+  const face = await solidleaf(t);
+  await link(w, face.url);
+  const run = await surfaces(t, w);
+  const cases: Array<[Record<string, unknown>, string]> = [
+    [{ code: "untestedVersion", message: "received 0.77.0 / solidcraft/107 / 2; allowed 0.77.0 / solidcraft/107 / 1" }, "untestedVersion: received 0.77.0 / solidcraft/107 / 2; allowed 0.77.0 / solidcraft/107 / 1"],
+    [{ code: "projectFrozen", message: "the project is frozen\nfor review" }, "projectFrozen: the project is frozen for review"],
+    [{ code: "badKey", message: `key ${DESK_KEY} is over quota` }, "badKey: key [redacted] is over quota"],
+    [{ code: "quietRefusal" }, "quietRefusal"],
+  ];
+  for (const [refuse, shown] of cases) {
+    face.state.refuse = refuse;
+    for (const body of await run()) {
+      assert.equal(body.code, "error");
+      assert.equal(body.message, `Solidleaf stage_digest_proposal refused: ${shown}`);
+    }
+  }
+  for (const [server, code] of [["staleBase", "staleDeskBase"], ["concurrentConflict", "concurrentDeskConflict"], ["unauthorized", "entitlementDenied"], ["roleDenied", "entitlementDenied"]] as const) {
+    face.state.refuse = { code: server, message: "server words" };
+    for (const body of await run()) assert.equal(body.code, code, body.message);
+  }
+});
+
+const memnet = async (w: World) =>
+  structuredClone({ sessions: [...w.fake.sessions], nodes: w.fake.nodes, edges: w.fake.edges, kept: await readFile(join(w.dir, "mechanism-sessions.json"), "utf8").catch(() => null) });
+
+test("VER-64 INK-R98 a refused or failed staging leaves MemNet and its recorded session unchanged", async (t) => {
+  const w = await world(t);
+  const face = await solidleaf(t);
+  await link(w, face.url);
+  const failures: Array<[Partial<typeof face.state>, RegExp]> = [
+    [{ refuse: { code: "untestedVersion", message: "no" } }, /untestedVersion/],
+    [{ refuse: { code: "staleBase" } }, /moved past the base revision/],
+    [{ refuse: { code: "projectFrozen" } }, /projectFrozen/],
+    [{ drop: true }, /Solidleaf call failed/],
+    [{ reply: "not json" }, /unreadable reply/],
+    [{ reply: "{}" }, /no proposal id/],
+  ];
+  const clear = () => Object.assign(face.state, { refuse: undefined, reply: undefined, drop: false });
+  const check = async (input: Partial<MechanismDigestInput>) => {
+    for (const [fault, expected] of failures) {
+      Object.assign(clear(), fault);
+      const before = await memnet(w);
+      const requests = w.fake.requests.length;
+      const calls = face.state.calls.length;
+      await assert.rejects(w.run({ ...STAGE, ...input }), expected);
+      assert.ok(face.state.calls.slice(calls).includes("stage_digest_proposal"), String(expected));
+      assert.equal(w.fake.requests.length, requests, String(expected));
+      assert.deepEqual(await memnet(w), before, String(expected));
+    }
+    clear();
+  };
+  await check({}); // a new document: no session is opened
+  w.config.replies["joint.list"].joints.push(joint(2, "Latch", 6, 2));
+  await w.save();
+  await w.run({ dryRun: false });
+  w.config.replies["joint.list"].joints.pop();
+  await w.save();
+  await check({ prune: true }); // an existing document with changed content
+});
+
+test("VER-64 INK-R98 MemNet is written only after acceptance; without staging Solidleaf is not contacted", async (t) => {
+  const w = await world(t);
+  const face = await solidleaf(t);
+  await link(w, face.url);
+  await w.run({ ...STAGE, dryRun: true });
+  assert.equal(w.fake.requests.length, 0);
+  await w.run({ dryRun: false, docKey: "direct" });
+  assert.deepEqual(face.state.calls, []);
+  assert.ok(w.writes() > 0);
+  const before = w.fake.requests.length;
+  let atStage = -1;
+  face.state.onStage = () => (atStage = w.fake.requests.length);
+  const r = await w.run(STAGE);
+  assert.equal(atStage, before, "nothing reached MemNet before staging");
+  assert.equal(w.fake.requests[before]!.args.slice(0, 2).join(" "), "session open");
+  assert.ok(r.created > 0);
+  assert.ok(w.fake.node("MechDoc", "hinge"));
+  assert.equal(r.stagedProposalId, "prop-1");
+});
+
+test("VER-64 INK-R98 a MemNet failure after acceptance is reported with the staged proposal id", async (t) => {
+  const w = await world(t);
+  const face = await solidleaf(t);
+  await link(w, face.url);
+  w.fake.defaultCap = 5;
+  w.fake.ceiling = undefined;
+  const e = await refused(w.run(STAGE), "graphExceedsCap");
+  assert.match(e.message, /MemNet write failed; proposal prop-1 remains staged on Solidleaf/);
+  // An unreachable MemNet is met only after staging.
+  w.deps.mechanism!.servePort = 1;
+  const down = await refused(w.run(STAGE), "memnetUnavailable");
+  assert.match(down.message, /proposal prop-1 remains staged/);
+  assert.equal(face.state.proposals.length, 2);
+});
+
+test("VER-65 INK-R100 the proposal carries digestSchemaVersion as the string 1", async (t) => {
+  const w = await world(t);
+  const face = await solidleaf(t);
+  await link(w, face.url);
+  await w.run(STAGE);
+  assert.strictEqual(face.state.proposals[0]!["digestSchemaVersion"], "1");
 });

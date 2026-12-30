@@ -5,7 +5,8 @@
  *
  * Solidleaf is not deployed yet, so these two calls over MCP on HTTPS are an assumption to confirm against it:
  * `rev_status {projectId}` → `{rev}`, and `stage_digest_proposal` (SolidleafDigestProposal plus the graph) →
- * `{proposalId, baseRev}`, refused with `staleBase` or `concurrentConflict` and `conflictingElements`.
+ * `{proposalId, baseRev}`, refused with a `code`, an optional `message` (the server's reason, INK-R97) and
+ * `conflictingElements`; `staleBase` and `concurrentConflict` are the conflict codes.
  */
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -22,6 +23,8 @@ export interface SolidleafDigestProposal {
   canonicalGraphHash: string;
   solidcraftVersion: string;
   cadFormatVersion: string;
+  /** INK-R100: always sent. */
+  digestSchemaVersion: "1";
   humanSaveRequired: true;
 }
 
@@ -31,7 +34,7 @@ export interface SolidleafStage {
   close(): Promise<void>;
 }
 
-const clean = (v: unknown, secrets: string[]): string => scrub(String(v ?? ""), secrets).replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 300);
+const clean = (v: unknown, secrets: string[], max = 300): string => scrub(String(v ?? ""), secrets).replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, max);
 
 export async function connectSolidleaf(r: ResolvedDesk): Promise<SolidleafStage> {
   const base = assertSafeUrl(r.link.faceUrl).toString().replace(/\/+$/, "");
@@ -70,7 +73,9 @@ export async function connectSolidleaf(r: ResolvedDesk): Promise<SolidleafStage>
     if (code === "staleBase") throw new Refusal("staleDeskBase", `the Solidleaf desk moved past the base revision of this digest${what}`);
     if (code === "concurrentConflict") throw new Refusal("concurrentDeskConflict", `someone changed the same elements on the Solidleaf desk${what}`);
     if (code === "unauthorized" || code === "roleDenied") throw new Refusal("entitlementDenied", `Solidleaf refused ${name}: ${code}`);
-    throw new Error(`Solidleaf ${name} refused: ${clean(code, [r.bearer])}`);
+    // INK-R97: an unmapped code is shown with the server's reason, both without credentials.
+    const reason = typeof body.message === "string" ? clean(body.message, [r.bearer], 1000).trim() : "";
+    throw new Error(`Solidleaf ${name} refused: ${clean(code, [r.bearer])}${reason ? `: ${reason}` : ""}`);
   };
   return {
     async baseRev(projectId) {
