@@ -63,8 +63,12 @@ package SystemiragianRename {
   requirement <'INK-R115'> RenamedEnvironment : InkReq {
     subject client : RenamedLocalDesk;
     attribute requirementId : String = "INK-R115";
-    doc /* systemiragian SHALL read SYSTEMIRAGIAN_CONFIG_DIR, SYSTEMIRAGIAN_KEYCHAIN and SYSTEMIRAGIAN_ATELIER_SESSION as its configuration environment variables. */
-    doc /* Reason: These replace the corresponding INKMIRAGIAN_ variables with the same values and meanings. SYSTEMIRAGIAN_KEYCHAIN keeps every security rule of INK-R16, including refusing with noKeychain when keychain mode has no usable keychain. */
+    doc /* systemiragian SHALL read SYSTEMIRAGIAN_CONFIG_DIR, SYSTEMIRAGIAN_KEYCHAIN, SYSTEMIRAGIAN_ATELIER_SESSION and SYSTEMIRAGIAN_FEEDBACK_URL as its configuration environment variables. */
+    requirement feedbackUrl {
+      doc /* SYSTEMIRAGIAN_FEEDBACK_URL SHALL set the URL of the systemiragian feedback server and SHALL have no default; while it is unset, report_feedback and systemiragian feedback SHALL send nothing. */
+      doc /* Reason: The feedback server is a new setting with no former INKMIRAGIAN_ variable. */
+    }
+    doc /* Reason: SYSTEMIRAGIAN_CONFIG_DIR, SYSTEMIRAGIAN_KEYCHAIN and SYSTEMIRAGIAN_ATELIER_SESSION replace the corresponding INKMIRAGIAN_ variables with the same values and meanings. SYSTEMIRAGIAN_KEYCHAIN keeps every security rule of INK-R16, including refusing with noKeychain when keychain mode has no usable keychain. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-80");
     :>> group = "rename";
@@ -222,7 +226,7 @@ package SystemiragianRenameVerification {
     objective {
       verify RenamedEnvironment;
     }
-    doc /* Set each new environment variable and confirm that it selects the configuration directory, the keychain mode and the Atelier session; confirm an invalid SYSTEMIRAGIAN_KEYCHAIN value is refused. */
+    doc /* Set each new environment variable and confirm that it selects the configuration directory, the keychain mode and the Atelier session; confirm an invalid SYSTEMIRAGIAN_KEYCHAIN value is refused. Set SYSTEMIRAGIAN_FEEDBACK_URL and confirm feedback goes to that URL; unset it and confirm no feedback is sent and no default is used. */
   }
 
   verification def <'VER-81'> VerifyLegacyEnvironmentFallback {
