@@ -4,6 +4,7 @@ import { defaultDeps, operations, type Deps } from "./app.js";
 import { DEFAULT_ACCOUNT_HOST } from "./config.js";
 import { errorBody, Refusal } from "./errors.js";
 import { serveStdio } from "./mcp.js";
+import { CIRCUIT_OPERATIONS, type CircuitDigestInput } from "./circuit/types.js";
 import { ATELIER_KEY_NAME, ATELIER_TICKET_NAME, connectAtelier } from "./adapters/atelier.js";
 import { buildAtelierScoreSnapshot } from "./atelier-score.js";
 import { createAtelierSession } from "./atelier-session.js";
@@ -29,7 +30,7 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open", "write", "prune", "ticket-stdin", "cross-check-urdf", "stage"]);
+const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open", "write", "prune", "ticket-stdin", "cross-check-urdf", "stage", "include-step", "include-renders"]);
 
 function parse(argv: string[]): Parsed {
   const pos: string[] = [];
@@ -57,10 +58,11 @@ inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files
 inkmiragian stamp verify [files...] [--stamp path]
 inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Eagle 6+ / Fusion .sch into a MemNet circuit graph; default is a dry run; --write needs the local serve started by: schematic-digest memnet up)
 inkmiragian mechanism digest <file> --doc D [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--cross-check-urdf] [--stage --project P]   (SolidCraft .sc through headless solidcraft-cli into a MemNet mechanism graph; default is a dry run; --write goes to the local memnet serve, or to --endpoint, a gateway on loopback http or tailnet https whose credential is stored with: auth login --with-token --desk memnet --adapter memnet --face URL; --stage also stages a proposal on your Solidleaf desk, never saved)
+inkmiragian circuit digest <file> --doc D [--operation digest|readBack|previewForwardUpdate|applyForwardUpdate] [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--include-step] [--include-renders] [--stage] [--project P] [--proposal ID] [--export-fabrication DIR]   (native PCBCraft project folder, project.json or .pc through headless pcbcraft-cli into a MemNet circuit graph; default is a dry run; --stage and readBack stage a proposal on your Copperleaf desk, never saved; a preview ends with the command, so apply a saved preview from the MCP server that made it)
 inkmiragian atelier view [--session S] [--port N] [--no-open] [--ticket-stdin]   (local 127.0.0.1-only, read-only graph page of one Atelier session, with a score mode at /score; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp; a read-only Atelier UserTicket is also needed, except for the session shared: store it with: auth login --with-token --desk atelier-ticket --adapter atelier --face https://atelier.inkmirage.xyz/mcp, or give it on stdin with --ticket-stdin)
 inkmiragian help [command] | inkmiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
 tokens: OS keychain, else a 0600 file; INKMIRAGIAN_KEYCHAIN=auto|keychain|file overrides (default auto)
-desks: sysmledge (read and sync), datumleaf (public, read only, 13 read tools incl. neighbors, traverse, path, guide: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs), solidleaf (mechanism digest proposals only)`;
+desks: sysmledge (read and sync), datumleaf (public, read only, 13 read tools incl. neighbors, traverse, path, guide: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs; circuit digest has its own proposal-only copperleaf link), solidleaf (mechanism digest proposals only)`;
 
 /** INK-R41: --help, -h or help anywhere a flag may be (not as the value of another flag). */
 function wantsHelp(argv: string[]): boolean {
@@ -146,6 +148,8 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
     const ops = operations(deps);
     secrets = await ops.heldSecrets();
     if (a === "mcp") {
+      // INK-R95: a held preview session ends when the client goes away.
+      process.stdin.once("end", () => void ops.closeCircuitSessions());
       await serveStdio(ops);
       return 0; // the transport keeps the process alive until stdin closes
     }
@@ -218,6 +222,43 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
           ...(project !== undefined ? { solidleafProject: project } : {}),
         }),
       );
+      return 0;
+    }
+    if (a === "circuit" && b === "digest") {
+      // INK-R86: the same core as the circuit_digest tool. No flag takes a key; the session id is never echoed.
+      const known = ["doc", "operation", "session", "endpoint", "dry-run", "write", "prune", "include-step", "include-renders", "stage", "project", "proposal", "export-fabrication"];
+      const session = flag("session");
+      if (session) secrets = [...secrets, session];
+      const [, , file, extra] = pos;
+      const doc = flag("doc");
+      const operation = flag("operation");
+      if (!file || extra !== undefined || !doc || [...flags.keys()].some((k) => !known.includes(k))) throw new Refusal("usage", USAGE);
+      if (operation !== undefined && !(CIRCUIT_OPERATIONS as readonly string[]).includes(operation)) throw new Refusal("usage", USAGE);
+      if (flags.has("write") && flags.has("dry-run")) throw new Refusal("usage", "give --dry-run or --write, not both");
+      const endpoint = flag("endpoint");
+      const project = flag("project");
+      const proposal = flag("proposal");
+      const fabrication = flag("export-fabrication");
+      const input: CircuitDigestInput = {
+        filePath: file,
+        docKey: doc,
+        dryRun: !flags.has("write"),
+        prune: flags.has("prune"),
+        includeStep: flags.has("include-step"),
+        includeRenders: flags.has("include-renders"),
+        stageToCopperleaf: flags.has("stage"),
+        ...(operation !== undefined ? { operation: operation as (typeof CIRCUIT_OPERATIONS)[number] } : {}),
+        ...(session !== undefined ? { session } : {}),
+        ...(endpoint !== undefined ? { memnetEndpoint: endpoint } : {}),
+        ...(project !== undefined ? { copperleafProject: project } : {}),
+        ...(proposal !== undefined ? { forwardProposalId: proposal } : {}),
+        ...(fabrication !== undefined ? { exportFabricationTo: fabrication } : {}),
+      };
+      try {
+        print(await ops.circuitDigest(input));
+      } finally {
+        await ops.closeCircuitSessions();
+      }
       return 0;
     }
     if (a === "desk") {

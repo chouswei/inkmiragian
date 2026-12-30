@@ -123,13 +123,13 @@ export async function fakeMemNet(labels: string[], session = "sess-fake-0001"): 
     const skip = at < 0 ? 0 : Number(args[at + 1]);
     const q = args[args.indexOf("--query") + 1]!;
     let rows: Array<Record<string, string | null>>;
-    let m = new RegExp(`^MATCH \\(n:(\\w+)\\) WHERE n\\.src = ${STR} RETURN (.*) LIMIT \\d+$`).exec(q);
+    let m = new RegExp(`^MATCH \\(n:(\\w+)\\) WHERE n\\.(src|key) = ${STR} RETURN (.*) LIMIT \\d+$`).exec(q);
     if (m) {
-      const [label, doc] = [m[1]!, unquote(m[2]!)];
+      const [label, by, value] = [m[1]!, m[2]!, unquote(m[3]!)];
       known(label);
-      const columns = [...m[3]!.matchAll(/n\.(\w+) AS (\w+)/g)];
+      const columns = [...m[4]!.matchAll(/n\.(\w+) AS (\w+)/g)];
       rows = fake.nodes
-        .filter((n) => n.label === label && n.props["src"] === doc)
+        .filter((n) => n.label === label && n.props[by] === value)
         .map((n) => Object.fromEntries(columns.map((c) => [c[2]!, n.props[c[1]!] ?? null])));
     } else {
       m = new RegExp(`^MATCH \\(a:(\\w+)\\)-\\[r:(\\w+)\\]->\\(b:(\\w+)\\) WHERE r\\.srcDoc = ${STR} RETURN .* LIMIT \\d+$`).exec(q);

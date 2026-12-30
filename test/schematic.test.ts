@@ -97,7 +97,7 @@ test("VER-21 INK-R48 INK-R58 dry run: the listed tools, the package result throu
   const { fake, env } = await served(t);
   const { c, call } = await server(t, env);
   assert.deepEqual((await c.listTools()).tools.map((x) => x.name).sort(), [...TOOL_NAMES].sort());
-  assert.equal(TOOL_NAMES.length, 8); // INK-R78 adds mechanism_digest
+  assert.equal(TOOL_NAMES.length, 9); // INK-R78 adds mechanism_digest, INK-R86 adds circuit_digest
   const input = { file: FIXTURE, doc: "demo" };
   const library = await digestSchematic(input, { env });
   assert.equal(library.dryRun, true);
