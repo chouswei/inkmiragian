@@ -117,7 +117,7 @@ test("VER-76 INK-R111 the packed package is systemiragian 0.5.0 with the new met
   assert.equal(pkg.repository.url, "git+https://github.com/sysci-labs/systemiragian.git");
   assert.equal(pkg.bugs.url, "https://github.com/sysci-labs/systemiragian/issues");
   assert.equal(pkg.homepage, "https://github.com/sysci-labs/systemiragian#readme");
-  for (const f of ["package.json", "dist/bin.js", "dist/rename.js", "NOTICE.md", "scripts/check-desk-stamp.mjs"]) assert.ok(packed.includes(f), f);
+  for (const f of ["package.json", "dist/bin.js", "dist/bin-inkmiragian.js", "dist/rename.js", "NOTICE.md", "scripts/check-desk-stamp.mjs"]) assert.ok(packed.includes(f), f);
   assert.ok(!packed.some((f) => f.startsWith("packages/")), "the stub is not inside the package");
   const lock = await readJson<{ name: string; version: string; packages: Record<string, { name: string; version: string; bin: Record<string, string> }> }>("package-lock.json");
   assert.deepEqual([lock.name, lock.version, lock.packages[""]!.name, lock.packages[""]!.version], ["systemiragian", "0.5.0", "systemiragian", "0.5.0"]);
@@ -134,10 +134,40 @@ test("VER-77 INK-R112 the installed systemiragian command prints its own usage a
   assert.doesNotMatch(r.stdout, /inkmiragian/);
 });
 
+test("VER-77 VER-78 INK-R112 INK-R113 npx runs systemiragian without a deprecation notice, and the alias still prints one", { skip: process.platform === "win32" }, async () => {
+  const { installed } = await installedOnce();
+  const home = await scratch("ink-npx-");
+  const consumer = join(home, "consumer");
+  await mkdir(join(consumer, "node_modules", ".bin"), { recursive: true });
+  await writeFile(join(consumer, "package.json"), JSON.stringify({ name: "consumer", version: "1.0.0", private: true }));
+  // The npm registry lists bin entries alphabetically, whatever order package.json uses.
+  const copy = join(consumer, "node_modules", "systemiragian");
+  await cp(installed, copy, { recursive: true, verbatimSymlinks: true, filter: (p) => p !== join(installed, "node_modules") });
+  await symlink(join(ROOT, "node_modules"), join(copy, "node_modules"));
+  const pkg = JSON.parse(await readFile(join(copy, "package.json"), "utf8")) as Manifest;
+  pkg.bin = Object.fromEntries(Object.entries(pkg.bin).sort(([a], [b]) => a.localeCompare(b)));
+  assert.deepEqual(Object.keys(pkg.bin), ["inkmiragian", "systemiragian"]);
+  await writeFile(join(copy, "package.json"), JSON.stringify(pkg));
+  for (const [command, target] of Object.entries(pkg.bin)) {
+    await chmod(join(copy, target), 0o755);
+    await symlink(join(copy, target), join(consumer, "node_modules", ".bin", command));
+  }
+  const env = cleanEnv(home, { npm_config_cache: join(home, "npm-cache"), npm_config_offline: "true", npm_config_update_notifier: "false" });
+  const primary = run("npx", ["--offline", "-y", `systemiragian@${pkg.version}`, "--help"], env, consumer);
+  assert.equal(primary.status, 0, primary.stderr);
+  assert.match(primary.stdout, /^systemiragian mcp\n/);
+  assert.equal(primary.stderr, "");
+
+  const alias = run("npx", ["--offline", "-y", "--package=systemiragian@" + pkg.version, "--call", "inkmiragian --help"], env, consumer);
+  assert.equal(alias.status, 0, alias.stderr);
+  assert.equal(alias.stdout, primary.stdout);
+  assert.equal(alias.stderr, ALIAS_NOTICE + "\n");
+});
+
 test("VER-78 INK-R113 the inkmiragian alias has the same stdout and exit codes, plus one notice on stderr", async () => {
   const { prefix, installed } = await installedOnce();
   const { bin } = JSON.parse(await readFile(join(installed, "package.json"), "utf8")) as Manifest;
-  assert.deepEqual(bin, { systemiragian: "dist/bin.js", inkmiragian: "dist/bin.js" });
+  assert.deepEqual(bin, { systemiragian: "dist/bin.js", inkmiragian: "dist/bin-inkmiragian.js" });
   const home = await scratch("ink-home-");
   for (const args of [["--help"], ["help"], ["--version"], ["bogus"], [], ["desk", "list"], ["stamp", "verify"]]) {
     const now = run(join(prefix, "bin", "systemiragian"), args, cleanEnv(home), home);

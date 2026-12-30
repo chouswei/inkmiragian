@@ -9,7 +9,7 @@
   "repository": { "type": "git", "url": "git+https://github.com/sysci-labs/systemiragian.git" },
   "bugs": { "url": "https://github.com/sysci-labs/systemiragian/issues" },
   "homepage": "https://github.com/sysci-labs/systemiragian#readme",
-  "bin": { "systemiragian": "dist/bin.js", "inkmiragian": "dist/bin.js" },
+  "bin": { "systemiragian": "dist/bin.js", "inkmiragian": "dist/bin-inkmiragian.js" },
   "files": ["dist", "scripts/check-desk-stamp.mjs", "scripts/check-desk-release.mjs","stamp-verify", "NOTICE.md"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
