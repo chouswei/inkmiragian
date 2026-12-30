@@ -23,6 +23,21 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const STUB = fileURLToPath(new URL("./stub-pcbcraft.mjs", import.meta.url));
 const KEY = "Zq7Xv-desk-key-7f3a91c0d2";
 const PROJECT_ID = "11111111-2222-3333-4444-555555555555";
+/** A key with what JSON and URLs escape: a quote, a backslash, `/`, `+`, a space and a non-ASCII character. */
+const HARD_KEY = 'Zq7"k\\v/p+q é-tail9';
+
+const unicodeEscape = (u: string): string => `\\u${u.charCodeAt(0).toString(16).padStart(4, "0")}`;
+/** The ways a server may write the key back. */
+const WRITINGS: Record<string, (k: string) => string> = {
+  literal: (k) => k,
+  jsonString: (k) => JSON.stringify(k).slice(1, -1),
+  escapedSlash: (k) => JSON.stringify(k).slice(1, -1).replaceAll("/", "\\/"),
+  unicodeAll: (k) => k.split("").map((u) => unicodeEscape(u).replace(/[0-9a-f]{4}$/, (h) => h.toUpperCase())).join(""),
+  unicodeMixed: (k) => k.split("").map((u, i) => (i % 2 ? unicodeEscape(u) : JSON.stringify(u).slice(1, -1))).join(""),
+  uriComponent: (k) => encodeURIComponent(k),
+  uriLowerHex: (k) => encodeURIComponent(k).replace(/%[0-9A-F]{2}/g, (h) => h.toLowerCase()),
+  formPlus: (k) => new URLSearchParams({ k }).toString().slice(2),
+};
 
 let tls: { cert: Buffer; key: Buffer; certPath: string };
 
@@ -48,7 +63,7 @@ async function listen(server: Server, host = "127.0.0.1"): Promise<number> {
   return (server.address() as { port: number }).port;
 }
 
-type Mode = "ok" | "echo" | "401" | "403" | "500" | "badHttpReply" | "badToolReply" | "toolError" | "redirectHttps" | "redirectHttp";
+type Mode = "ok" | "echo" | "pending" | "401" | "403" | "500" | "badHttpReply" | "badToolReply" | "toolError" | "redirectHttps" | "redirectHttp";
 
 interface Seen {
   method: string;
@@ -65,7 +80,7 @@ interface Rpc {
 }
 
 /** A mock Copperleaf MCP over HTTPS. The failing modes send the key it got back to the client. */
-async function mockCopperleaf(mode: Mode, redirectTo = "") {
+async function mockCopperleaf(mode: Mode, redirectTo = "", write: (key: string) => string = (k) => k) {
   const log: Seen[] = [];
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const chunks: Buffer[] = [];
@@ -73,11 +88,11 @@ async function mockCopperleaf(mode: Mode, redirectTo = "") {
     const raw = Buffer.concat(chunks).toString("utf8");
     const message = raw ? (JSON.parse(raw) as Rpc) : null;
     const auth = String(req.headers.authorization ?? "");
-    const echoed = auth.replace("Bearer ", "");
+    const echoed = write(auth.replace("Bearer ", ""));
     const tool = message?.method === "tools/call" ? message.params?.name : undefined;
     log.push({ method: req.method!, path: req.url!, auth, ...(tool ? { tool, args: message!.params!.arguments! } : {}) });
     const end = (status: number, body = "", headers: Record<string, string> = {}): void => void res.writeHead(status, { "content-type": "application/json", ...headers }).end(body);
-    if (mode === "401" || mode === "403" || mode === "500") return end(Number(mode), JSON.stringify({ error: `refused ${auth} ${echoed}` }));
+    if (mode === "401" || mode === "403" || mode === "500") return end(Number(mode), JSON.stringify({ error: `refused ${echoed} ${auth}` }));
     if (mode === "redirectHttps" && req.url === "/mcp") return end(307, "", { location: "/elsewhere" });
     if (mode === "redirectHttp") return end(307, "", { location: redirectTo });
     // The key starts the body, so a parser's error message would quote its first characters.
@@ -92,7 +107,13 @@ async function mockCopperleaf(mode: Mode, redirectTo = "") {
     // `echo` answers successfully and repeats the key in the fields that reach a result.
     const rev = mode === "echo" ? `rev-${echoed}` : "rev-1";
     if (tool === "rev_status") return text({ rev });
-    if (tool === "read_circuit_digest") return text({ currentRev: rev, savedProposals: [], pendingProposals: [] });
+    if (tool === "read_circuit_digest") {
+      // A saved snapshot is JSON text inside the reply; its element comes back as a change of the next proposal.
+      const circuitSnapshot = JSON.stringify({ [`demo:x ${echoed}`]: `value ${echoed}` });
+      const saved = { proposalKind: "readBack", docKey: "demo", circuitSnapshot, boardSnapshot: "{}", bomSnapshot: "{}", findings: [] };
+      const waiting = { proposalId: `p-${echoed}`, proposal: { proposalKind: "readBack", docKey: "demo", sourceSha256: `s-${echoed}`, canonicalGraphHash: `g-${echoed}`, changes: [] } };
+      return text({ currentRev: rev, savedProposals: mode === "echo" ? [saved] : [], pendingProposals: mode === "pending" ? [waiting] : [] });
+    }
     if (tool === "stage_digest_proposal") return text({ proposalId: mode === "echo" ? `p-${echoed}` : "p-1" });
     return text({ code: "unknown_tool" }, true);
   };
@@ -117,7 +138,7 @@ async function memGateway(port: number): Promise<string> {
 }
 
 /** One user's computer: a config directory, the file secret store, the stand-ins and the CLI as its own process. */
-async function machine() {
+async function machine(key = KEY) {
   const dir = await tmp("cl-user-");
   const config = join(dir, "config");
   const netlist = JSON.stringify({
@@ -183,7 +204,7 @@ async function machine() {
       child.stdin.end(o.stdin ?? "");
     });
 
-  const login = (face: string) => run(["auth", "login", "--with-token", "--desk", "copperleaf", "--adapter", "copperleaf", "--face", face, "--project", "cl-1"], { stdin: `${KEY}\n` });
+  const login = (face: string) => run(["auth", "login", "--with-token", "--desk", "copperleaf", "--adapter", "copperleaf", "--face", face, "--project", "cl-1"], { stdin: `${key}\n` });
   const digest = (more: string[], o: { trustMock?: boolean } = {}) => run(["circuit", "digest", board, "--doc", "demo", "--write", "--session", mem.session, "--endpoint", gateway, ...more], o);
   /** The key is nowhere else to read: not printed, not in MemNet, and in no file but the secret store's. */
   const assertKeyUnseen = async (): Promise<void> => {
@@ -193,7 +214,11 @@ async function machine() {
         .map((e) => readFile(join(e.parentPath, e.name), "utf8")),
     );
     // Not even its first characters, as a quoted parse error would show.
-    for (const text of [...printed, ...files, JSON.stringify(mem.requests), JSON.stringify(mem.nodes)]) assert.ok(!text.includes(KEY.slice(0, 8)), `the key shows in: ${text.slice(0, 300)}`);
+    // For the hard key also its two ends, which most writings of it keep.
+    const parts = key === KEY ? [KEY.slice(0, 8)] : [...Object.values(WRITINGS).map((w) => w(key).slice(0, 8)), "Zq7", "tail9"];
+    for (const text of [...printed, ...files, JSON.stringify(mem.requests), JSON.stringify(mem.nodes)]) {
+      for (const part of parts) assert.ok(!text.includes(part), `the key shows in: ${text.slice(0, 300)}`);
+    }
   };
   return { config, run, login, digest, assertKeyUnseen };
 }
@@ -266,6 +291,51 @@ test("INK-R127 VER-92: refusals, server errors, unreadable replies and connectio
   assert.notEqual(unreachable.code, 0);
   assert.match(String(unreachable.body["message"]), /Copperleaf call failed/);
   await m.assertKeyUnseen();
+});
+
+for (const [name, write] of Object.entries(WRITINGS)) {
+  test(`INK-R127 VER-92: a successful reply that writes the key back (${name}) puts it in no result, proposal or MemNet node`, async () => {
+    const mock = await mockCopperleaf("echo", "", write);
+    const m = await machine(HARD_KEY);
+    assert.equal((await m.login(mock.url)).code, 0);
+    const r = await m.digest(["--stage"]);
+    assert.equal(r.code, 0, r.stdout);
+    for (const e of mock.log) assert.equal(e.auth, `Bearer ${HARD_KEY}`);
+    assert.equal(r.body["stagedProposalId"], "p-[redacted]");
+    assert.equal(r.body["stagedBaseRev"], "rev-[redacted]");
+    const proposal = staged(mock.log)[0]!.args as { baseRev: string; changes: Array<{ elementKey: string; beforeValue?: string }> };
+    assert.equal(proposal.baseRev, "rev-[redacted]");
+    const change = proposal.changes.find((c) => c.elementKey.startsWith("demo:x "));
+    assert.deepEqual([change?.elementKey, change?.beforeValue], ["demo:x [redacted]", "value [redacted]"]);
+    await m.assertKeyUnseen();
+  });
+
+  test(`INK-R127 VER-92: a pending proposal, a tool error and a server error that write the key back (${name}) do not show it`, async () => {
+    const cases: Array<[Mode, string, RegExp]> = [
+      ["pending", "pendingProposalConflict", /^proposal p-\[redacted\] is still pending \(source s-\[redacted\], graph g-\[redacted\], /],
+      ["toolError", "error", /refused: \[redacted\] refused$/],
+      ["500", "error", /Copperleaf call failed: .*refused \[redacted\]/],
+    ];
+    for (const [mode, code, message] of cases) {
+      const mock = await mockCopperleaf(mode, "", write);
+      const m = await machine(HARD_KEY);
+      await m.login(mock.url);
+      const r = await m.digest(["--stage"]);
+      assert.notEqual(r.code, 0, mode);
+      assert.equal(r.body["code"], code, `${mode}: ${r.stdout}`);
+      assert.match(String(r.body["message"]), message, mode);
+      await m.assertKeyUnseen();
+    }
+  });
+}
+
+test("INK-R127 VER-92: a key that no HTTP header can carry is stored by login and fails at connect without naming its characters", async () => {
+  const mock = await mockCopperleaf("ok");
+  const m = await machine("Zq7-desk-€-tail9");
+  assert.equal((await m.login(mock.url)).code, 0);
+  const r = await m.digest(["--stage"]);
+  assert.equal(r.body["message"], "Copperleaf call failed: the desk key cannot be sent in an HTTP header; store the desk key again", r.stdout);
+  assert.equal(mock.log.length, 0);
 });
 
 test("INK-R127 VER-92: a redirect is not followed, to another path or down to http", async () => {

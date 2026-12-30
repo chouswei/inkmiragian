@@ -5,7 +5,7 @@
 Traces to the SysMLEdge desk inkmiragian@64ab0f56 (issue #49).
 
 - The Copperleaf link of `circuit_digest` is the public-web HTTPS link: MCP over HTTPS to the Copperleaf URL you configure, with your own Copperleaf desk key as the Bearer credential (INK-R127, VER-92). Plain http stays limited to loopback (INK-R22).
-- Fixed: a Copperleaf reply that repeats your desk key is redacted before it reaches a result, a proposal or MemNet, and a reply that cannot be parsed is reported without quoting it, so no part of the key shows (INK-R127, VER-92).
+- Fixed: a Copperleaf reply or error that repeats your desk key, literally, JSON-escaped (`\uXXXX` included, also in nested JSON text) or URL-encoded (`+` for a space included), is redacted before it reaches a result, a proposal or MemNet, and a reply that cannot be parsed is reported without quoting it, so no part of the key shows (INK-R127, VER-92).
 
 ## 0.5.1
 
