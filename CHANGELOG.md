@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0
+
+Traces to the SysMLEdge desk inkmiragian@ff9b774 (exported in #43, merged as 39eb35f).
+
+- New `mechanism_digest` MCP tool and `inkmiragian mechanism digest <file>` command (INK-R78 to INK-R85, VER-48 to VER-54, #41). They read a local SolidCraft assembly through headless solidcraft-cli, for tested versions only, into a CAD-independent MemNet mechanism graph: parts, occurrences, joints, degrees of freedom, mass properties and BOM data. A dry run is the default. With staging requested, a proposal is staged on the user's Solidleaf desk, and Save stays with a human.
+- New `circuit_digest` MCP tool (the ninth tool) and `inkmiragian circuit digest <file>` command for PCBCraft (INK-R86 to INK-R96, VER-55 to VER-62, #44). They read a native PCBCraft project through headless pcbcraft-cli in read-only mode, for tested versions only, into the user's MemNet. Read-back compares the schematic netlist, the board netlist and the BOM with the last human-saved circuit on Copperleaf and stages one proposal. Board-only edits and out_of_sync states are flagged. Update PCB is desk-gated: preview, then a human Save on Copperleaf, then apply. The existing schematic_digest readers are unchanged.
+- Solidleaf refusal fixes for `mechanism_digest` (INK-R97, INK-R98, INK-R100, VER-63 to VER-65, #45):
+  - An unmapped Solidleaf refusal now shows the server's code and its reason, with credentials removed.
+  - A run that requests staging now stages on Solidleaf before writing MemNet, so a refusal leaves MemNet unchanged.
+  - If MemNet fails after Solidleaf accepts, the error names the staged proposal id.
+  - Proposals now send `digestSchemaVersion` "1" explicitly.
+
+Known gaps carried from #44 and #45 are listed in those PR bodies.
+
 ## 0.4.2
 
 Traces to the SysMLEdge desk inkmiragian@479f7424 (exported in #36).
