@@ -35,7 +35,7 @@ package InkmiragianSystem {
     attribute readOnlyTools : String[2] = ("changes", "read");
   }
   part def AtelierViewServer :> Component {
-    doc /* Local loopback-only (127.0.0.1), read-only HTTP server and graph/score builder for inkmiragian atelier view (INK-R43 to INK-R47, INK-R59 to INK-R69). No writes, no remote listener, no credentials sent to browser; pages changes, refreshes incrementally, filters tombstones, builds edges from read links, and handles Atelier refusals. */
+    doc /* Local loopback-only (127.0.0.1), read-only HTTP server and graph/score builder for inkmiragian atelier view (INK-R43 to INK-R47, INK-R59 to INK-R77). No writes, no remote listener, no credentials sent to browser; pages changes, refreshes incrementally, filters tombstones, builds edges from read links, handles Atelier refusals, and serves polished responsive score and 2D graph views. */
     attribute bindHost : String = "127.0.0.1";
     attribute readOnly : Boolean = true;
   }
@@ -54,7 +54,7 @@ package InkmiragianSystem {
     part copperleaf : CopperleafAdapter { :>> satisfies = ("INK-R24"); }
     part datumleaf : DatumleafAdapter { :>> satisfies = ("INK-R39", "INK-R40", "INK-R42"); }
     part atelier : AtelierAdapter { :>> satisfies = ("INK-R46", "INK-R68"); }
-    part atelierView : AtelierViewServer { :>> satisfies = ("INK-R43", "INK-R44", "INK-R45", "INK-R46", "INK-R47", "INK-R59", "INK-R60", "INK-R61", "INK-R62", "INK-R63", "INK-R64", "INK-R65", "INK-R66", "INK-R67", "INK-R68", "INK-R69"); }
+    part atelierView : AtelierViewServer { :>> satisfies = ("INK-R43", "INK-R44", "INK-R45", "INK-R46", "INK-R47", "INK-R59", "INK-R60", "INK-R61", "INK-R62", "INK-R63", "INK-R64", "INK-R65", "INK-R66", "INK-R67", "INK-R68", "INK-R69", "INK-R70", "INK-R71", "INK-R72", "INK-R73", "INK-R74", "INK-R75", "INK-R76", "INK-R77"); }
     part keyStore : KeyStore { :>> satisfies = ("INK-R16","INK-R17","INK-R30"); }
     part gitBridge : GitBridge { :>> satisfies = ("INK-R08","INK-R09","INK-R13","INK-R20","INK-R21","INK-R37"); }
     part stamp : StampModule { :>> satisfies = ("INK-R10","INK-R18","INK-R19","INK-R37"); }

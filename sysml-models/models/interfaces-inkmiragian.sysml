@@ -183,10 +183,14 @@ package InkmiragianInterfaces {
   }
 
   attribute def GraphNode {
-    doc /* One node in the human visual Atelier desk. stale flags a moved desk rev or Datumleaf audit seq (INK-R45). */
+    doc /* One node in the human visual Atelier desk. stale flags a moved desk rev or Datumleaf audit seq (INK-R45). rowKind, title, movement and rawText support 2D layout and kind-chip plus title rendering (INK-R75, INK-R76). */
     attribute nodeId : String;
     attribute kind : GraphNodeKind;
     attribute label : String;
+    attribute rowKind : String[0..1];
+    attribute title : String[0..1];
+    attribute movement : Integer[0..1];
+    attribute rawText : String[0..1];
     attribute stale : Boolean = false;
     attribute staleReason : String[0..1];
     attribute currentRef : String[0..1];
@@ -328,14 +332,23 @@ package InkmiragianInterfaces {
     enum finalCombined;
   }
 
+  enum def ScoreCloseState {
+    doc /* Close state of a symphony in score mode (INK-R72). closed only when the close row records closed or merged without pending; awaitingMerge when a close row is pending or ready to merge; open when no close row exists. */
+    enum open;
+    enum awaitingMerge;
+    enum closed;
+  }
+
   attribute def ScoreNote {
-    doc /* One task row placed on a staff in a measure (INK-R60). */
+    doc /* One task row placed on a staff in a measure (INK-R60). summary holds the concise human one-line text and rawText holds the full row for on-demand inspection (INK-R70). */
     attribute rowId : String;
     attribute partId : String;
     attribute movement : Integer;
     attribute noteState : ScoreNoteState;
     attribute stateInferred : Boolean = false;
     attribute held : Boolean = false;
+    attribute summary : String[0..1];
+    attribute rawText : String[0..1];
     attribute testGateRowIds : String[0..*];
   }
 
@@ -366,15 +379,18 @@ package InkmiragianInterfaces {
     attribute recomputedCounts : String[0..1];
     attribute progressMismatch : Boolean = false;
     attribute marks : ScoreMark[0..*];
+    attribute closeState : ScoreCloseState = ScoreCloseState::open;
     attribute closed : Boolean = false;
   }
 
   attribute def ScoreMark {
-    doc /* A move, steer, replan, handoff or stop row shown as a mark on the score (INK-R59). kind is move, steer, replan, handoff or stop. */
+    doc /* A move, steer, replan, handoff or stop row shown as a mark on the score (INK-R59). kind is move, steer, replan, handoff or stop. summary holds concise one-line text and rawText holds the full row for on-demand inspection (INK-R70). */
     attribute rowId : String;
     attribute kind : String;
     attribute movement : Integer[0..1];
     attribute partIds : String[0..*];
+    attribute summary : String[0..1];
+    attribute rawText : String[0..1];
   }
 
   attribute def ScoreSoloLine {
@@ -391,10 +407,11 @@ package InkmiragianInterfaces {
   }
 
   attribute def NeedsYouItem {
-    doc /* One owner-gated item on the Needs you line (INK-R61). kind is pendingClose, ownerBlocker or saveWaiting. */
+    doc /* One owner-gated item on the Needs you line (INK-R61). kind is pendingClose, ownerBlocker or saveWaiting. label holds the concise human one-line summary and rawText holds the full row for on-demand inspection (INK-R70). */
     attribute rowId : String;
     attribute kind : String;
     attribute label : String;
+    attribute rawText : String[0..1];
   }
 
   attribute def AtelierScoreSnapshot {
