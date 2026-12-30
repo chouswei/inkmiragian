@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chmod, readdir, readFile, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -187,6 +187,84 @@ test("VER-25 INK-R57 INK-R51 the package reuses its session; an explicit session
   const joined = await cli(["schematic", "digest", FIXTURE, "--doc", "demo", "--write", `--session=${fake.session}`], env);
   assert.equal(joined.code, 2);
   assert.doesNotMatch(joined.out + joined.err, /sess-/);
+});
+
+/** A person's edit: one mutate line sent to memnet serve, adding a property the importer never writes. */
+async function handEdit(fake: Awaited<ReturnType<typeof fakeMemNet>>, label: string, key: string, note: string): Promise<void> {
+  const body = Buffer.from(JSON.stringify({ args: ["mutate", "--stdin", "--session", fake.session], stdin: `MERGE (n:${label} {key:'${key}'}) SET n.note = '${note}'\n` }));
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(body.length);
+  const reply = await new Promise<string>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const s = connect(fake.port, "127.0.0.1", () => s.write(Buffer.concat([head, body])));
+    s.on("data", (d: Buffer) => chunks.push(d));
+    s.on("error", reject);
+    s.on("end", () => resolve(Buffer.concat(chunks).subarray(4).toString("utf8")));
+  });
+  assert.equal((JSON.parse(reply) as { exit_code: number }).exit_code, 0, reply);
+}
+
+test("INK-R51 a hand edit on a segment or label stays on it, or is reported stale, when a segment is inserted before it", async (t) => {
+  const { fake, env } = await served(t);
+  // A logical segment is known by the pins its wire joins in the file, never by the generated key.
+  const original = ["D1/G$1/C", "GND1/1/GND"];
+  const fixture = await readFile(FIXTURE, "utf8");
+  const wire = '<wire x1="66.04" y1="55.88" x2="66.04" y2="27.94" width="0.1524" layer="91"/>';
+  const labelled = fixture.replace(wire, `${wire}\n<label x="66.04" y="40.64" size="1.778" layer="95"/>`);
+  const inserted = labelled.replace(
+    '<net name="GND" class="0">\n',
+    `<net name="GND" class="0">
+<segment>
+<pinref part="R1" gate="G$1" pin="1"/>
+<wire x1="5.08" y1="50.8" x2="0" y2="50.8" width="0.1524" layer="91"/>
+<label x="0" y="50.8" size="1.778" layer="95"/>
+</segment>
+`,
+  );
+  assert.notEqual(labelled, fixture);
+  assert.notEqual(inserted, labelled);
+
+  const file = join(await tmp(), "edited.sch");
+  const importFile = async (text: string) => {
+    await writeFile(file, text);
+    return digestSchematic({ file, doc: "demo", session: fake.session, dryRun: false }, { env });
+  };
+  const live = (type: string, key: string) =>
+    fake.edges.filter((e) => e.type === type && e.from.props["key"] === key && e.props["stale"] !== "true").map((e) => e.to.props["key"]!);
+  const pinsOf = (label: string, key: string) =>
+    (label === "SchSeg" ? [key] : live("labelOf", key))
+      .flatMap((seg) => live("segPin", seg))
+      .map((pin) => pin.replace("demo/pin/", ""))
+      .sort();
+  const onOriginal = (label: string, key: string) => String(pinsOf(label, key)) === String(original);
+  /** Where each hand edit is now: still on its segment, flagged stale, or live on another one. */
+  const where = () =>
+    ["SchSeg", "SchLabel"].map((label) => {
+      const holders = fake.nodes.filter((n) => n.label === label && n.props["note"] === `checked ${label}`);
+      assert.equal(holders.length, 1, `${label}: the hand edit is on ${holders.length} nodes`);
+      const { key, stale } = holders[0]!.props;
+      if (stale === "true") return `${label} stale`;
+      return onOriginal(label, key!) ? `${label} survived` : `${label} moved to the segment of ${pinsOf(label, key!).join(" ")}`;
+    });
+
+  await importFile(labelled);
+  for (const label of ["SchSeg", "SchLabel"]) {
+    const nodes = fake.nodes.filter((n) => n.label === label && onOriginal(label, n.props["key"]!));
+    assert.equal(nodes.length, 1, `${label} of the original segment`);
+    await handEdit(fake, label, nodes[0]!.props["key"]!, `checked ${label}`);
+  }
+
+  // Precondition: the edits are on the intended segment, and the same file again leaves them there.
+  assert.deepEqual(where(), ["SchSeg survived", "SchLabel survived"]);
+  assert.equal((await importFile(labelled)).noop, true);
+  assert.deepEqual(where(), ["SchSeg survived", "SchLabel survived"]);
+
+  assert.equal((await importFile(inserted)).noop, false);
+  const after = where();
+  assert.ok(
+    after.every((w) => / (survived|stale)$/.test(w)),
+    `a hand edit was silently moved: ${after.join("; ")}`,
+  );
 });
 
 test("VER-26 INK-R58 inkmiragian depends on the package and holds no digester, serve control or session state", async () => {

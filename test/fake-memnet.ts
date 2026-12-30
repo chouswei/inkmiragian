@@ -145,6 +145,25 @@ export async function fakeMemNet(labels: string[], session = "sess-fake-0001"): 
     return ["@READ: columns=[]|limit=500", ...page, `@STAT: read_cursor|${next}|-`].join("\n");
   }
 
+
+  /** Whole nodes, shaped as MemNet prints them, a page at a time. */
+  function pinMap(args: string[]): string {
+    const at = args.indexOf("--cursor");
+    const skip = at < 0 ? 0 : Number(args[at + 1]);
+    const label = args[args.indexOf("--kind") + 1]!;
+    const doc = args[args.indexOf("--locator") + 1]!.replace(/^src=/, "");
+    known(label);
+    const hits = fake.nodes.filter((n) => n.label === label && n.props["src"] === doc);
+    if (hits.length === 0) return "## CueMiss\n@STAT: pin_map_cursor|-|-";
+    const shown = (v: string): string => "'" + v.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n") + "'";
+    const lines = hits.slice(skip, skip + fake.page).map((n) => {
+      const props = Object.entries(n.props).filter(([, v]) => v !== "");
+      return "(:" + label + " {" + props.map(([k, v]) => k + ": " + shown(v)).join(", ") + "})";
+    });
+    const next = skip + fake.page < hits.length ? String(skip + fake.page) : "-";
+    return ["## CueConflict |Q|=" + hits.length, ...lines, "@STAT: pin_map_cursor|" + next + "|-"].join("\n");
+  }
+
   function run(args: string[], stdin: string): { exit_code: number; stdout: string; stderr: string } {
     if (args[0] === "session" && args[1] === "open") {
       args.forEach((a, i) => {
@@ -168,6 +187,7 @@ export async function fakeMemNet(labels: string[], session = "sess-fake-0001"): 
     const lines = stdin.split("\n").filter((l) => l !== "");
     try {
       if (args[0] === "query" && args[1] === "gql-read") return { exit_code: 0, stdout: query(args), stderr: "" };
+      if (args[0] === "query" && args[1] === "pin-map") return { exit_code: 0, stdout: pinMap(args), stderr: "" };
       if (args[0] !== "mutate") throw new MemNetError("bad_request|unknown command");
       if (lines.length > 1000) throw new MemNetError("batch_too_large|1000");
       for (const line of lines) apply(line, args.includes("--dry-run"));
