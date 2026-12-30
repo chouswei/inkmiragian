@@ -83,7 +83,7 @@ test("INK-R19 the stamp-verify Action runs that script and takes no secrets", as
   assert.ok(!/secrets\.|token|key:/i.test(y.replace(/description:.*|#.*/g, "")));
 });
 
-test("INK-R02 INK-R32 INK-R04 the real stdio server lists seven tools and opens no listening socket", async (t) => {
+test("INK-R02 INK-R32 INK-R04 the real stdio server lists eight tools and opens no listening socket", async (t) => {
   const cfg = await tmp("ink-cfg-");
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -143,7 +143,8 @@ test("INK-R01 INK-R36 inspection: every src file cites an INK-R id; no propose t
     if (!f.endsWith(".ts") || f === "bin.ts") continue;
     assert.match(await readFile(join(ROOT, "src", f), "utf8"), /INK-R\d\d/, f);
   }
-  for (const f of await readdir(join(ROOT, "src/adapters"))) assert.match(await readFile(join(ROOT, "src/adapters", f), "utf8"), /INK-R\d\d/, f);
-  const all = (await Promise.all((await readdir(join(ROOT, "src"))).filter((f) => f.endsWith(".ts")).map((f) => readFile(join(ROOT, "src", f), "utf8")))).join("\n");
-  assert.ok(!/desk_propose|deskPropose|stageDelta|saveDesk/.test(all.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")));
+  for (const d of ["src/adapters", "src/mechanism"]) for (const f of await readdir(join(ROOT, d))) assert.match(await readFile(join(ROOT, d, f), "utf8"), /INK-R\d\d/, f);
+  const all = (await Promise.all((await readdir(join(ROOT, "src"), { recursive: true })).filter((f) => f.endsWith(".ts")).map((f) => readFile(join(ROOT, "src", f), "utf8")))).join("\n");
+  // INK-R85: the one staged write is the Solidleaf digest proposal; nothing can save, commit or merge on a desk.
+  assert.ok(!/desk_propose|deskPropose|stageDelta|saveDesk|commitDesk|mergeDesk|save_digest|merge_digest/.test(all.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")));
 });
