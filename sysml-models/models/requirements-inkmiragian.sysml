@@ -68,8 +68,8 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-09"); :>> group = "tools";
   }
   requirement <'INK-R12'> NoPropose : InkReq {
-    doc /* inkmiragian SHALL NOT save, commit or merge on any online desk; its only write to an online desk SHALL be staging proposals as INK-R84, INK-R85 and INK-R94 allow, under the user's own desk key; the human-gated Save SHALL remain with the desk. */
-    doc /* Reason: preserves the human Save on every online desk while allowing mechanism digest proposals to be staged for review. */
+    doc /* inkmiragian SHALL NOT save, commit or merge on any online desk; its only write to an online desk SHALL be staging proposals as INK-R84, INK-R85, INK-R94 and INK-R140 allow, under the user's own desk key; the human-gated Save SHALL remain with the desk. */
+    doc /* Reason: preserves the human Save on every online desk while allowing mechanism digest proposals and lesson transfer proposals to be staged for review. */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01", "VER-09"); :>> group = "tools";
   }
   requirement <'INK-R13'> PrIsHumanGate : InkReq {
@@ -131,7 +131,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
-    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49), and, for mechanism_digest and circuit_digest, the user loopback or authenticated tailnet MemNet endpoint (INK-R83, INK-R91), and, for report_feedback and systemiragian feedback, the systemiragian feedback server set by the SYSTEMIRAGIAN_FEEDBACK_URL configuration, which has no default (INK-R115, INK-R130). */
+    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49), and, for mechanism_digest and circuit_digest, the user loopback or authenticated tailnet MemNet endpoint (INK-R83, INK-R91), and, for report_feedback and systemiragian feedback, the systemiragian feedback server set by the SYSTEMIRAGIAN_FEEDBACK_URL configuration, which has no default (INK-R115, INK-R130), and, for lesson storage and transfer, the user's MemNet on the user's PC over 127.0.0.1 (INK-R139, INK-R140). No outbound call, redirect or fallback SHALL connect directly to the online MemNet, over the tailnet, loopback or the public web; the user's online graph SHALL be reached only through the product desks (INK-R140). */
     doc /* Reason: updated 2026-12-28 (owner decision) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
   }
@@ -724,9 +724,28 @@ package InkmiragianRequirements {
     subject client : InkmiragianInterfaces::McpToolSet;
     attribute requirementId : String = "INK-R139";
     doc /* systemiragian shall let the user store the validated results and lessons of each pass in their own local MemNet graph and retrieve them unchanged at the start of every step of the next pass, together with the results and lessons of earlier passes. */
-    doc /* Reason: Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Existing digests keep design graphs in the user's MemNet (INK-R48, INK-R49, INK-R78, INK-R83 and INK-R91), and graph_view reads that graph offline (INK-R108); none of those requirements keeps validated results and lessons or serves them to the next pass. The user's local MemNet stays on the user's PC, and credentials remain excluded (INK-R17). */
+    doc /* Reason: Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Existing digests keep design graphs in the user's MemNet (INK-R48, INK-R49, INK-R78, INK-R83 and INK-R91), and graph_view reads that graph offline (INK-R108); none of those requirements keeps validated results and lessons or serves them to the next pass. The user's local MemNet stays on the user's PC, and credentials remain excluded (INK-R17). Lessons move between this local graph and the user's online desks only as INK-R140 states. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-103");
+    :>> group = "local-graph";
+  }
+
+  requirement <'INK-R140'> LessonTransferThroughDesks : InkReq {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    attribute requirementId : String = "INK-R140";
+    doc /* systemiragian shall let the user carry lessons between their local graph and their online desks only through systemiragian and the product desks, and shall never connect to the online MemNet directly. */
+    doc /* Reason: Carries the lessons that INK-R139 stores in the user's local MemNet. Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Only SysteMirage products reach the online MemNet, and each product keeps every user's data apart. Existing transport, credential and privacy rules apply (INK-R17, INK-R21, INK-R22, INK-R32). */
+    requirement toDesk {
+      doc /* systemiragian SHALL send a lesson from the user's local MemNet to the chosen product desk only as a proposal through that desk's own MCP or proposal interface, under the user's own desk key; the desk's saved graph SHALL change only when a human saves the proposal (INK-R12, INK-R85). Read-only products, including Datumleaf, SHALL remain read-only (INK-R40). */
+    }
+    requirement fromDesk {
+      doc /* systemiragian SHALL read the user's own lessons from the chosen product desk through that desk's own MCP or other read interface and SHALL store the unchanged lessons in the user's local MemNet (INK-R139). */
+    }
+    requirement noFallback {
+      doc /* When the product desk is unavailable or refuses a lesson transfer, or answers with a redirect, systemiragian SHALL refuse with a code, SHALL write neither graph and SHALL NOT follow the redirect or fall back to any direct connection to the online MemNet. */
+    }
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-104");
     :>> group = "local-graph";
   }
 
@@ -743,5 +762,12 @@ package SystemiragianLocalLessonsVerification {
       verify LocalValidatedResultsAndLessons;
     }
     doc /* At the end of a first pass, store a validated result and a lesson in the user's local MemNet. End the systemiragian process and start it again. Store a different validated result and lesson for a second pass. At the start of the idea, model, hardware and software, and validation steps of the next pass, retrieve the stored content and confirm that all four entries are returned unchanged, each linked to its pass. Confirm that storing them sends nothing to an online desk and exposes no credential. */
+  }
+  verification def <'VER-104'> VerifyLessonTransferThroughDesks {
+    subject client : McpToolSet;
+    objective {
+      verify LessonTransferThroughDesks;
+    }
+    doc /* With a local MemNet, a mock product desk and a mock online MemNet reachable over mock loopback, tailnet and public addresses: send a lesson stored under INK-R139 to the mock desk and confirm one proposal under the user's own desk key and no saved change before a human Save. Read a different lesson from the mock desk and confirm it is stored unchanged in the local MemNet. Repeat with the desk unavailable, refusing, read-only and redirecting to the mock online MemNet: confirm refusal where the transfer cannot proceed, no write to either graph and no followed redirect. Confirm through all recorded connections that systemiragian never connects to the mock online MemNet and that no credential appears in any output. */
   }
 }

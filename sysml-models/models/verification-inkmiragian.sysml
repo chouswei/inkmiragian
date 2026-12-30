@@ -17,7 +17,7 @@ package InkmiragianVerification {
 
   part verifications {
     part ver01 : VerificationCase { :>> id = "VER-01"; :>> exam = false; :>> covers = ("INK-R01","INK-R12","INK-R25","INK-R34","INK-R36");
-      :>> steps = "Inspect: nine tools only (including schematic_digest, INK-R48, mechanism_digest, INK-R78, and circuit_digest, INK-R86), no desk_propose, GUI placeholder read-only, TS Node 22 packaging, every code file cites an INK-R id. Confirm that no tool or CLI command saves, commits or merges on any online desk; the only online desk write is staging proposals as INK-R84, INK-R85 and INK-R94 allow under the user's own desk key, and the human-gated Save remains with the desk (INK-R12)."; }
+      :>> steps = "Inspect: nine tools only (including schematic_digest, INK-R48, mechanism_digest, INK-R78, and circuit_digest, INK-R86), no desk_propose, GUI placeholder read-only, TS Node 22 packaging, every code file cites an INK-R id. Confirm that no tool or CLI command saves, commits or merges on any online desk; the only online desk write is staging proposals as INK-R84, INK-R85, INK-R94 and INK-R140 allow under the user's own desk key, and the human-gated Save remains with the desk (INK-R12)."; }
     part ver02 : VerificationCase { :>> id = "VER-02"; :>> exam = true; :>> covers = ("INK-R14","INK-R15","INK-R16","INK-R29");
       :>> steps = "Against a stub account: login shows code and URL and blocks until approval; status, switch, refresh, logout (revoke seen server side, local copy gone); --with-token via stdin."; }
     part ver03 : VerificationCase { :>> id = "VER-03"; :>> exam = true; :>> covers = ("INK-R02","INK-R05","INK-R06","INK-R07","INK-R08","INK-R23","INK-R28","INK-R38");

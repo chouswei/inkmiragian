@@ -233,6 +233,9 @@ package InkmiragianMechanismRequirements {
     attribute requirementId : String = "INK-R83";
     doc /* mechanism_digest SHALL support writing to an authenticated tailnet MemNet endpoint in addition to local loopback, using a Bearer credential from KeyStore over TLS for non-loopback hosts and refusing unauthenticated or public remote endpoints. */
     doc /* Reason: lets any user run inkmiragian beside CAD on their PC while agents query the user's MemNet graph over the tailnet without touching CAD files. */
+    requirement noOnlineMemNet {
+      doc /* mechanism_digest, and circuit_digest using these transport rules (INK-R91), SHALL write only to the user's own graph on the user's PC or to the user's own MemNet over an authenticated tailnet, and SHALL refuse before connecting when the target is the online MemNet, whether that target is given over the tailnet, loopback or the public web. Being on the tailnet or holding a valid credential SHALL NOT make the online MemNet an allowed target. */
+    }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-52");
     :>> group = "mechanism-digest";
