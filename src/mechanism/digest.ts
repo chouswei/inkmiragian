@@ -1,8 +1,8 @@
 /**
- * INK-R78 to INK-R84: the one core behind the mechanism_digest tool and `inkmiragian mechanism digest`.
+ * INK-R78 to INK-R84, INK-R98, INK-R100: the one core behind the mechanism_digest tool and `inkmiragian mechanism digest`.
  * hash the files → check the pinned versions → query headless SolidCraft → optional URDF cross-check → build the
- * graph → write MemNet → optionally stage a Solidleaf proposal. dryRun (default) connects to nothing but the local
- * SolidCraft. Every refusal before the write leaves MemNet and Solidleaf untouched.
+ * graph → if asked, stage a Solidleaf proposal → write MemNet. When staging is asked for, MemNet is changed (a new
+ * session included) only after Solidleaf accepts. dryRun (default) writes nowhere and does not contact Solidleaf.
  */
 import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -215,24 +215,26 @@ export async function digestMechanism(input: MechanismDigestInput, deps: Mechani
       if (input.stageToSolidleaf) result.warnings.push("dry run: nothing was staged on Solidleaf");
       return result;
     }
-    const target = transport!;
-    const s = await session(target, input, deps.stateDir);
-    const provenance = { sourceSha256: x.sourceSha256, graphHash: hash, solidcraftVersion: x.version, cadFormatVersion: x.format };
-    const written: WriteCounts = await writeGraph(target, s.id, s.limits, graph, input.docKey, provenance, input.prune === true);
-    Object.assign(result, written);
+    // INK-R98: staging comes first; whatever it throws ends the run before MemNet is touched.
     if (desk) {
-      const projectId = input.solidleafProject!;
-      try {
-        const staged = await desk.stage(
-          { projectId, baseRev: baseRev!, docKey: input.docKey, sourceSha256: x.sourceSha256, canonicalGraphHash: hash, solidcraftVersion: x.version, cadFormatVersion: x.format, humanSaveRequired: true },
-          graph,
-        );
-        result.stagedProposalId = staged.proposalId;
-        result.stagedBaseRev = baseRev!;
-      } catch (e) {
-        if (e instanceof Refusal) throw new Refusal(e.code, `${e.message} (the MemNet graph was written)`);
-        throw e;
-      }
+      const staged = await desk.stage(
+        { projectId: input.solidleafProject!, baseRev: baseRev!, docKey: input.docKey, sourceSha256: x.sourceSha256, canonicalGraphHash: hash, solidcraftVersion: x.version, cadFormatVersion: x.format, digestSchemaVersion: "1", humanSaveRequired: true },
+        graph,
+      );
+      result.stagedProposalId = staged.proposalId;
+      result.stagedBaseRev = baseRev!;
+    }
+    try {
+      const target = transport!;
+      const s = await session(target, input, deps.stateDir);
+      const provenance = { sourceSha256: x.sourceSha256, graphHash: hash, solidcraftVersion: x.version, cadFormatVersion: x.format };
+      const written: WriteCounts = await writeGraph(target, s.id, s.limits, graph, input.docKey, provenance, input.prune === true);
+      Object.assign(result, written);
+    } catch (e) {
+      if (result.stagedProposalId === undefined) throw e;
+      const message = `${e instanceof Error ? e.message : "failed"} (the MemNet write failed; proposal ${result.stagedProposalId} remains staged on Solidleaf)`;
+      if (e instanceof Refusal) throw new Refusal(e.code, message);
+      throw new Error(message);
     }
     return result;
   } finally {
