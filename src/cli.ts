@@ -29,7 +29,7 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open", "write", "prune", "ticket-stdin"]);
+const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open", "write", "prune", "ticket-stdin", "cross-check-urdf", "stage"]);
 
 function parse(argv: string[]): Parsed {
   const pos: string[] = [];
@@ -56,10 +56,11 @@ inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth
 inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]
 inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Eagle 6+ / Fusion .sch into a MemNet circuit graph; default is a dry run; --write needs the local serve started by: schematic-digest memnet up)
+inkmiragian mechanism digest <file> --doc D [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--cross-check-urdf] [--stage --project P]   (SolidCraft .sc through headless solidcraft-cli into a MemNet mechanism graph; default is a dry run; --write goes to the local memnet serve, or to --endpoint, a gateway on loopback http or tailnet https whose credential is stored with: auth login --with-token --desk memnet --adapter memnet --face URL; --stage also stages a proposal on your Solidleaf desk, never saved)
 inkmiragian atelier view [--session S] [--port N] [--no-open] [--ticket-stdin]   (local 127.0.0.1-only, read-only graph page of one Atelier session, with a score mode at /score; the Atelier key is read from the keychain, store it with: auth login --with-token --desk atelier --adapter atelier --face https://atelier.inkmirage.xyz/mcp; a read-only Atelier UserTicket is also needed, except for the session shared: store it with: auth login --with-token --desk atelier-ticket --adapter atelier --face https://atelier.inkmirage.xyz/mcp, or give it on stdin with --ticket-stdin)
 inkmiragian help [command] | inkmiragian [command [subcommand]] --help | -h   (prints this usage on stdout, exit 0)
 tokens: OS keychain, else a 0600 file; INKMIRAGIAN_KEYCHAIN=auto|keychain|file overrides (default auto)
-desks: sysmledge (read and sync), datumleaf (public, read only, 13 read tools incl. neighbors, traverse, path, guide: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs)`;
+desks: sysmledge (read and sync), datumleaf (public, read only, 13 read tools incl. neighbors, traverse, path, guide: desk call datumleaf <read tool>; no login), endleaf and copperleaf (stubs), solidleaf (mechanism digest proposals only)`;
 
 /** INK-R41: --help, -h or help anywhere a flag may be (not as the value of another flag). */
 function wantsHelp(argv: string[]): boolean {
@@ -192,6 +193,32 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
         default:
           throw new Refusal("usage", USAGE);
       }
+    }
+    if (a === "mechanism" && b === "digest") {
+      // INK-R78, INK-R83: the same core as the mechanism_digest tool. No flag takes a key; the session id is never echoed.
+      const known = ["doc", "session", "endpoint", "dry-run", "write", "prune", "cross-check-urdf", "stage", "project"];
+      const session = flag("session");
+      if (session) secrets = [...secrets, session];
+      const [, , file, extra] = pos;
+      const doc = flag("doc");
+      if (!file || extra !== undefined || !doc || [...flags.keys()].some((k) => !known.includes(k))) throw new Refusal("usage", USAGE);
+      if (flags.has("write") && flags.has("dry-run")) throw new Refusal("usage", "give --dry-run or --write, not both");
+      const endpoint = flag("endpoint");
+      const project = flag("project");
+      print(
+        await ops.mechanismDigest({
+          filePath: file,
+          docKey: doc,
+          dryRun: !flags.has("write"),
+          prune: flags.has("prune"),
+          crossCheckUrdf: flags.has("cross-check-urdf"),
+          stageToSolidleaf: flags.has("stage"),
+          ...(session !== undefined ? { sessionKey: session } : {}),
+          ...(endpoint !== undefined ? { memnetEndpoint: endpoint } : {}),
+          ...(project !== undefined ? { solidleafProject: project } : {}),
+        }),
+      );
+      return 0;
     }
     if (a === "desk") {
       if (b === "list") {

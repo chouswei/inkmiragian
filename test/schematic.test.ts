@@ -93,11 +93,11 @@ async function refusalOf(input: DigestInput, env: NodeJS.ProcessEnv): Promise<{ 
   return assert.fail("the package did not refuse");
 }
 
-test("VER-21 INK-R48 INK-R58 dry run: seven tools, the package result through MCP and CLI, no connection", async (t) => {
+test("VER-21 INK-R48 INK-R58 dry run: the listed tools, the package result through MCP and CLI, no connection", async (t) => {
   const { fake, env } = await served(t);
   const { c, call } = await server(t, env);
   assert.deepEqual((await c.listTools()).tools.map((x) => x.name).sort(), [...TOOL_NAMES].sort());
-  assert.equal(TOOL_NAMES.length, 7);
+  assert.equal(TOOL_NAMES.length, 8); // INK-R78 adds mechanism_digest
   const input = { file: FIXTURE, doc: "demo" };
   const library = await digestSchematic(input, { env });
   assert.equal(library.dryRun, true);

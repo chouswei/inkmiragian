@@ -31,15 +31,17 @@ async function client(over: { files?: Record<string, string>; desk?: ReturnType<
   return { c, call, files: m.files, rec, dir, seenBearer };
 }
 
-test("INK-R02 INK-R12 INK-R17 INK-R28 INK-R48 the server lists exactly seven tools, no propose, no token field, two mutating", async () => {
+test("INK-R02 INK-R12 INK-R17 INK-R28 INK-R48 INK-R78 the server lists exactly eight tools, no propose, no token field, three mutating", async () => {
   const { c } = await client();
   const tools = (await c.listTools()).tools;
   assert.deepEqual(tools.map((t) => t.name).sort(), [...TOOL_NAMES].sort());
   for (const t of tools) {
     assert.ok(!/propose|login|token|merge|stage|save/i.test(t.name), t.name);
     const props = Object.keys((t.inputSchema as { properties?: object }).properties ?? {});
-    assert.ok(!props.some((p) => /token|key|secret|password|auth|credential/i.test(p)), `${t.name}: ${props}`);
-    assert.equal(t.annotations?.readOnlyHint, t.name === "desk_pull" || t.name === "schematic_digest" ? false : true, t.name);
+    // INK-R78: docKey and sessionKey are the model's names for a document and a MemNet session, not credentials.
+    const names = props.filter((p) => p !== "docKey" && p !== "sessionKey");
+    assert.ok(!names.some((p) => /token|key|secret|password|auth|credential|bearer/i.test(p)), `${t.name}: ${props}`);
+    assert.equal(t.annotations?.readOnlyHint, ["desk_pull", "schematic_digest", "mechanism_digest"].includes(t.name) ? false : true, t.name);
   }
 });
 

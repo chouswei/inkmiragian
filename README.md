@@ -12,6 +12,7 @@ Published on npm: `npx inkmiragian@latest` (MCP config below).
 inkmiragian auth login                       # device sign-in: shows a code and URL, you approve in the browser
 inkmiragian auth login --with-token --desk sysmledge --face https://<face> [--project <id>]   # legacy desk key on stdin
 inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
+inkmiragian mechanism digest <file.sc> --doc D [--write]   # SolidCraft mechanism into your MemNet graph (INK-R78), see below
 inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]   # local only, no key, no network; no file = every file the stamp lists
 inkmiragian mcp                              # MCP server over stdio; no listener
@@ -52,9 +53,11 @@ On both pages each item is one short line, and the whole row text opens on deman
 desktop widths without scrolling sideways (INK-R73). The graph is grouped by movement, draws depends-on edges in red and shows
 the chosen node in an inspector (INK-R75 to R77).
 
-MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Seven tools: `desks_list`, `desk_status`,
+MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Eight tools: `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes to the repo, and only on a new `desk-pull/<rev>` branch plus a PR),
-`stamp_verify`, `desk_call` (allowlisted read-only relay), `schematic_digest` (writes only to your local memnet serve, and only with `dryRun: false`). There is no propose, login, token or merge tool.
+`stamp_verify`, `desk_call` (allowlisted read-only relay), `schematic_digest` (writes only to your local memnet serve, and only with `dryRun: false`), `mechanism_digest` (see [Mechanism digest](#mechanism-digest)).
+There is no propose, login, token, save or merge tool; the only online desk write is the proposal `mechanism_digest` can stage
+(INK-R12, INK-R85).
 
 `desk pull` takes several files (or `--all`) of one desk rev onto one branch `desk-pull/<rev>` and one commit. The stamp
 `sysml-models/.desk-rev` is `key: value` lines: `projectId`, `rev`, `desk`, `stampVersion: 2` and one
@@ -101,3 +104,31 @@ cap and the stored sessions. A write goes only to the local serve that `schemati
 memnet 0.23.x installed). inkmiragian starts and stops no serve and keeps no session file.
 
 The dependency is the npm package schematic-digest, version range ^0.1.0.
+
+## Mechanism digest
+
+```
+inkmiragian mechanism digest robot.sc --doc myrobot                        # dry run (default): counts, hashes, DoF, mass, warnings
+inkmiragian mechanism digest robot.sc --doc myrobot --write                # write to your local memnet serve on 127.0.0.1:18765
+inkmiragian mechanism digest robot.sc --doc myrobot --write --endpoint https://<host>.<tailnet>.ts.net/
+inkmiragian mechanism digest robot.sc --doc myrobot --write --stage --project <id>   # also stage a Solidleaf proposal
+```
+
+`mechanism_digest` and the command share one core (INK-R78 to INK-R85). It runs next to SolidCraft, on Windows, macOS or
+Linux, and writes a CAD-independent graph into your own MemNet: parts, occurrences, bodies with mass properties, joints
+with solved axes and limits, degrees of freedom, user parameters and BOM data. No geometry and no CAD file leaves your
+computer. Every node key starts with `--doc`. Other flags: `--session S`, `--prune` (delete stale items; default is to
+flag them), `--cross-check-urdf` (compare joint names with a temporary URDF export; warnings only).
+
+- **SolidCraft (INK-R79).** Only tested versions are accepted: CLI `0.77.0` and file format `solidcraft/107`; anything else
+  is refused before any write. `solidcraft-cli` is found through `SOLIDCRAFT_CLI`, then `PATH`, then the usual install
+  places, and is started headless with an argument array, no shell.
+- **Re-import (INK-R80).** An unchanged file (same source sha256 and graph hash) writes nothing.
+- **Remote MemNet (INK-R83).** `--endpoint` takes a MemNet gateway: http on loopback, or https on a tailnet host
+  (`*.ts.net` or a Tailscale address) with a stored credential, token on stdin:
+  `inkmiragian auth login --with-token --desk memnet --adapter memnet --face https://<host>.<tailnet>.ts.net/`.
+  Unauthenticated and public endpoints are refused.
+- **Solidleaf (INK-R84, INK-R85).** `--stage` sends a proposal with your own desk key
+  (`auth login --with-token --desk solidleaf --adapter solidleaf --face <url> --project <id>`). Nothing is saved,
+  committed or merged: a human saves on the desk. Solidleaf is not deployed yet, so the two calls used
+  (`rev_status`, `stage_digest_proposal`) are tested against a stub only and may change.

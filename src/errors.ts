@@ -6,6 +6,9 @@ export const REFUSAL_CODES = [
   "noSuchDesk", "notReadOnly", "usage", "adapterStub", "gitFailed", "stampMismatch", "noKeychain", "invalidArguments",
   "notXml", "sessionRequired", "schemaMissing", "memnetUnavailable", "nonLoopbackHost", // INK-R48, INK-R49
   "graphExceedsCap", "memnetNotFound", "memnetNotRunning", // INK-R55, INK-R58
+  "solidcraftNotFound", "unpinnedSolidcraft", "unknownFormatVersion", "solidcraftFailed", "urdfNotPrimary", // INK-R79, INK-R82
+  "unauthenticatedEndpoint", "nonTailnetRemoteHost", // INK-R83
+  "staleDeskBase", "concurrentDeskConflict", "saveForbidden", // INK-R84, INK-R85
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
