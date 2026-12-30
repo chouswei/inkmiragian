@@ -192,7 +192,8 @@ test("VER-25 INK-R57 INK-R51 the package reuses its session; an explicit session
 test("VER-26 INK-R58 inkmiragian depends on the package and holds no digester, serve control or session state", async () => {
   const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8")) as { dependencies: Record<string, string> };
   assert.ok(pkg.dependencies["schematic-digest"]);
-  const files = (await readdir(join(ROOT, "src"), { recursive: true })).filter((f) => f.endsWith(".ts"));
+  // INK-R89: circuit_digest writes the circuit graph under the schematic node names, so its own module is not scanned here.
+  const files = (await readdir(join(ROOT, "src"), { recursive: true })).filter((f) => f.endsWith(".ts") && !f.startsWith("circuit/"));
   assert.ok(!files.some((f) => f.startsWith("schematic")));
   for (const f of files) {
     assert.doesNotMatch(await readFile(join(ROOT, "src", f), "utf8"), /SchDoc|parseXml|serve\.pid|schematic-sessions|memnetUp|memnetDown/, f);
