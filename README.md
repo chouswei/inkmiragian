@@ -100,7 +100,7 @@ remote). Credit for the ported core: `NOTICE.md`.
 ```
 inkmiragian view [desk] [--view overview|neighbourhood|traversal|outline] [--from NODE] [--depth N]
                  [--node-kind K]... [--edge-kind K]... [--format html|text|json] [--output F | --serve [--port N] [--no-open]]
-                 [--source desk|memnet] [--memnet-session ID] [--memnet-endpoint HOST:PORT] [--current] [--root DIR]
+                 [--source desk|memnet] [--memnet-session ID] [--memnet-endpoint URL] [--current] [--root DIR]
 ```
 
 - Views: `overview` (everything read; the default), `neighbourhood` (what is within `--depth` of `--from`, either direction;

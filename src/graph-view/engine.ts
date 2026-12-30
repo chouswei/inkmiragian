@@ -132,7 +132,8 @@ interface Graphs {
   warnings: string[];
 }
 
-const nodeMissing = (id: string): GraphViewRefusal => new GraphViewRefusal("nodeNotFound", `the graph has no node "${id}"; node ids are qualified names, listed by the overview and outline views`);
+const nodeMissing = (id: string, cut = false): GraphViewRefusal =>
+  new GraphViewRefusal("nodeNotFound", `the graph has no node "${id}"${cut ? " in what was read (a read cap cut the graph)" : ""}; node ids are qualified names, listed by the overview and outline views`);
 
 async function fromDesk(deps: GraphViewDeps, input: GraphViewInput, asked: Asked, stamp: DeskStamp): Promise<Graphs> {
   const desk = await pickDesk(deps, input.desk, stamp.projectId);
@@ -177,7 +178,7 @@ async function fromMemNet(deps: GraphViewDeps, input: GraphViewInput, asked: Ask
   const warning = checkRev(record.rev, stamp, input.currentRevision === true);
   const g = await readMemNetGraph(t, session);
   if (g.nodes.length === 0) throw new GraphViewRefusal("graphSourceMissing", "the MemNet session holds no desk graph; view from the desk (--source desk), or give the MemNet session that holds it");
-  if (asked.from !== null && !g.nodes.some((n) => n.nodeId === asked.from)) throw nodeMissing(asked.from);
+  if (asked.from !== null && !g.nodes.some((n) => n.nodeId === asked.from)) throw nodeMissing(asked.from, g.truncated);
   return { read: g, whole: g, rev: record.rev, warnings: warning ? [warning] : [] };
 }
 
@@ -207,6 +208,10 @@ export async function buildGraphView(input: GraphViewInput, deps: GraphViewDeps)
   const warnings = [...graphs.warnings];
   if (graphs.read.truncated) warnings.push("the graph was cut by a read cap; some nodes or edges are missing");
   if (dropped > 0) warnings.push(`${dropped} edge(s) left out because an end node was not read`);
+  // INK-R108: no credential in an output, whatever the graph holds. Graph strings are redacted whole, before the
+  // renderers clip or escape them.
+  const held = (await deps.secrets()).filter((s) => s.length >= 6);
+  const redact = (text: string): string => held.reduce((t, s) => t.split(s).join("[redacted]"), text);
   const doc: GraphViewDocument = {
     formatVersion: FORMAT_VERSION,
     deskProject: stamp.projectId,
@@ -214,17 +219,15 @@ export async function buildGraphView(input: GraphViewInput, deps: GraphViewDeps)
     stampRevision: stamp.rev,
     source: asked.source,
     viewKind: asked.view,
-    fromNode: asked.from,
+    fromNode: asked.from === null ? null : redact(asked.from),
     depth: asked.depth,
-    nodeKinds: asked.nodeKinds,
-    edgeKinds: asked.edgeKinds,
-    nodes,
-    edges,
+    nodeKinds: asked.nodeKinds.map(redact),
+    edgeKinds: asked.edgeKinds.map(redact),
+    nodes: nodes.map((n) => ({ nodeId: redact(n.nodeId), kind: redact(n.kind), label: redact(n.label) })),
+    edges: edges.map((e) => ({ fromNode: redact(e.fromNode), toNode: redact(e.toNode), kind: redact(e.kind) })),
     truncated: graphs.read.truncated,
     warnings,
   };
-  let content = asked.format === "json" ? JSON.stringify(doc, null, 2) : asked.format === "text" ? renderText(doc) : renderHtml(doc);
-  // INK-R108: no credential in an output, whatever the graph holds.
-  for (const s of await deps.secrets()) if (s.length >= 6) content = content.split(s).join("[redacted]");
+  const content = redact(asked.format === "json" ? JSON.stringify(doc, null, 2) : asked.format === "text" ? renderText(doc) : renderHtml(doc));
   return { ...doc, content };
 }

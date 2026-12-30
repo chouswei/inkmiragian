@@ -400,6 +400,8 @@ test("VER-73 INK-R108 --serve binds 127.0.0.1, answers GET only, refuses a forei
   for (const format of ["html", "text", "json"]) {
     const content = (await build(w.deps, { outputFormat: format })).content;
     assert.ok(!content.includes(KEY), format);
+    // A label the page clips must not keep the front of a credential.
+    assert.ok(!content.includes(KEY.slice(0, 12)), format);
   }
   let url = "";
   let opened = "";
