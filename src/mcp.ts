@@ -3,18 +3,21 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { DOC_RE, SESSION_RE, type DigestInput } from "schematic-digest";
 import { z } from "zod";
 import type { Operations } from "./app.js";
+import { DOC_KEY_RE as CIRCUIT_DOC_RE, SESSION_KEY_RE as CIRCUIT_SESSION_RE } from "./circuit/digest.js";
+import { CIRCUIT_OPERATIONS, type CircuitDigestInput } from "./circuit/types.js";
 import { errorBody, scrub } from "./errors.js";
 import { DOC_KEY_RE, SESSION_KEY_RE, type MechanismDigestInput } from "./mechanism/digest.js";
 import { RELEASE_RE } from "./stamp.js";
 import { VERSION } from "./version.js";
 
 /**
- * INK-R02, R05 to R11, R17, R28, R38, R48, R78. The stdio MCP server: exactly eight tools and no listener. No tool
- * takes or returns a token or key; there is no login, save, commit or merge tool, and the only online desk write is
- * the proposal mechanism_digest stages on Solidleaf (INK-R12, INK-R85). Replies are compact JSON.
+ * INK-R02, R05 to R11, R17, R28, R38, R48, R78, R86. The stdio MCP server: exactly nine tools and no listener. No tool
+ * takes or returns a token or key; there is no login, save, commit or merge tool, and the only online desk writes are
+ * the proposals mechanism_digest stages on Solidleaf and circuit_digest stages on Copperleaf (INK-R12, INK-R85,
+ * INK-R94). Replies are compact JSON.
  * Each tool has its own strict input schema (INK-R38): unknown fields are refused, every string and list has a bound.
  */
-export const TOOL_NAMES = ["desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest"] as const;
+export const TOOL_NAMES = ["desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest", "circuit_digest"] as const;
 
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
 
@@ -76,6 +79,23 @@ export const INPUT_SCHEMAS = {
       crossCheckUrdf: z.boolean().optional().describe("also compare with a temporary URDF export; warnings only"),
       stageToSolidleaf: z.boolean().optional().describe("also stage the graph as a proposal on your Solidleaf desk; never saved"),
       solidleafProject: z.string().min(1).max(LIMITS.project).optional().describe("Solidleaf project id for the proposal"),
+    })
+    .strict(),
+  circuit_digest: z
+    .object({
+      filePath: z.string().min(1).max(LIMITS.file).describe("local path of a native PCBCraft project folder, its project.json or a .pc archive"),
+      docKey: z.string().regex(CIRCUIT_DOC_RE, "docKey uses 1-64 chars of A-Z a-z 0-9 _ . -").describe("document name; prefixes every node of this circuit"),
+      operation: z.enum(CIRCUIT_OPERATIONS).optional().describe("default digest"),
+      session: z.string().regex(CIRCUIT_SESSION_RE, "session is not a valid MemNet session id").optional().describe("MemNet session to write into; default is the session kept for this document"),
+      memnetEndpoint: z.string().min(1).max(LIMITS.url).optional().describe("MemNet gateway URL: http on loopback or https on a tailnet host; default is the local memnet serve on 127.0.0.1:18765"),
+      dryRun: z.boolean().optional().describe("default true: local read and count only, no MemNet or desk connection, no project change"),
+      prune: z.boolean().optional().describe("default false: delete this document's stale items"),
+      includeStep: z.boolean().optional().describe("also export a STEP model of the board"),
+      includeRenders: z.boolean().optional().describe("also make a 3D picture of the board and send render files with a proposal"),
+      stageToCopperleaf: z.boolean().optional().describe("with digest, also stage the difference as a proposal on your Copperleaf desk; never saved"),
+      copperleafProject: z.string().min(1).max(LIMITS.project).optional().describe("Copperleaf project id for proposals"),
+      forwardProposalId: z.string().min(1).max(LIMITS.project).optional().describe("applyForwardUpdate: the forwardUpdate proposal a human saved"),
+      exportFabricationTo: z.string().min(1).max(LIMITS.file).optional().describe("new local directory for fabrication files; they need human review and are never uploaded"),
     })
     .strict(),
 } as const;
@@ -158,6 +178,17 @@ export function buildServer(ops: Operations): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
     async (a: MechanismDigestInput) => reply(() => ops.mechanismDigest(a), a.sessionKey ? [a.sessionKey] : [])(),
+  );
+  server.registerTool(
+    "circuit_digest",
+    {
+      description:
+        "Read a native PCBCraft project through headless pcbcraft-cli (tested versions only) into a MemNet circuit graph of schematic, board, placement and BOM, marked notAssessed. Operations: digest, readBack (netlist difference staged as a Copperleaf proposal), previewForwardUpdate and applyForwardUpdate (Update PCB, applied only after a human saves the preview on Copperleaf). dryRun (default true) reads locally without connecting or changing the project. It never saves, commits or merges on a desk.",
+      inputSchema: INPUT_SCHEMAS.circuit_digest,
+      // Annotations are fixed per tool, so it is marked mutating; only dryRun false writes (INK-R28).
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    async (a: CircuitDigestInput) => reply(() => ops.circuitDigest(a), a.session ? [a.session] : [])(),
   );
   return server;
 }

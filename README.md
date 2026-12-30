@@ -13,6 +13,7 @@ inkmiragian auth login                       # device sign-in: shows a code and 
 inkmiragian auth login --with-token --desk sysmledge --face https://<face> [--project <id>]   # legacy desk key on stdin
 inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
 inkmiragian mechanism digest <file.sc> --doc D [--write]   # SolidCraft mechanism into your MemNet graph (INK-R78), see below
+inkmiragian circuit digest <project> --doc D [--write]       # PCBCraft circuit into your MemNet graph (INK-R86), see below
 inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]   # local only, no key, no network; no file = every file the stamp lists
 inkmiragian mcp                              # MCP server over stdio; no listener
@@ -53,11 +54,11 @@ On both pages each item is one short line, and the whole row text opens on deman
 desktop widths without scrolling sideways (INK-R73). The graph is grouped by movement, draws depends-on edges in red and shows
 the chosen node in an inspector (INK-R75 to R77).
 
-MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Eight tools: `desks_list`, `desk_status`,
+MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Nine tools: `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes to the repo, and only on a new `desk-pull/<rev>` branch plus a PR),
-`stamp_verify`, `desk_call` (allowlisted read-only relay), `schematic_digest` (writes only to your local memnet serve, and only with `dryRun: false`), `mechanism_digest` (see [Mechanism digest](#mechanism-digest)).
-There is no propose, login, token, save or merge tool; the only online desk write is the proposal `mechanism_digest` can stage
-(INK-R12, INK-R85).
+`stamp_verify`, `desk_call` (allowlisted read-only relay), `schematic_digest` (writes only to your local memnet serve, and only with `dryRun: false`), `mechanism_digest` (see [Mechanism digest](#mechanism-digest)), `circuit_digest` (see [Circuit digest](#circuit-digest)).
+There is no propose, login, token, save or merge tool; the only online desk writes are the proposals `mechanism_digest` and
+`circuit_digest` can stage (INK-R12, INK-R85, INK-R94).
 
 `desk pull` takes several files (or `--all`) of one desk rev onto one branch `desk-pull/<rev>` and one commit. The stamp
 `sysml-models/.desk-rev` is `key: value` lines: `projectId`, `rev`, `desk`, `stampVersion: 2` and one
@@ -132,3 +133,35 @@ flag them), `--cross-check-urdf` (compare joint names with a temporary URDF expo
   (`auth login --with-token --desk solidleaf --adapter solidleaf --face <url> --project <id>`). Nothing is saved,
   committed or merged: a human saves on the desk. Solidleaf is not deployed yet, so the two calls used
   (`rev_status`, `stage_digest_proposal`) are tested against a stub only and may change.
+
+## Circuit digest
+
+```
+inkmiragian circuit digest <project> --doc myboard                                   # dry run (default): counts, findings, hashes
+inkmiragian circuit digest <project> --doc myboard --write                           # write to your local memnet serve
+inkmiragian circuit digest <project> --doc myboard --write --stage --project <id>    # also stage a Copperleaf proposal
+inkmiragian circuit digest <project> --doc myboard --operation readBack --write --project <id>
+```
+
+`circuit_digest` and the command share one core (INK-R86 to INK-R96). `<project>` is a native PCBCraft project folder, its
+`project.json` or a packed `.pc` archive with at most one board. It runs next to PCBCraft on your own computer and writes
+sheets, parts, pins, nets, the board, placements and BOM lines into your own MemNet, so agents can traverse the circuit
+without your files. Every node key starts with `--doc`. Nothing runs unless asked; there is no file watcher.
+
+- **PCBCraft only (INK-R87, INK-R88).** Tested: `pcbcraft-cli 0.4.0`, project formats `pcbcraft-project/68` to `/76` and
+  `/78` to `/87`, netlists `pcbcraft-netlist/1` and `/2`; anything else is refused before any write. The CLI is found
+  through `PCBCRAFT_CLI`, then `PATH`, then the usual install places. KiCad, EasyEDA and other files are refused: import
+  them into PCBCraft yourself first (`pcbcraft-cli import-kicad` or `import-easyeda`).
+- **Graph and renders (INK-R89 to INK-R91).** `--include-renders` adds a 3D PNG, `--include-step` a STEP file. A render
+  too large for one MemNet line is left out and reported as `missingArtifact`. `--endpoint` and `--prune` follow the
+  rules of the mechanism digest above.
+- **Copperleaf (INK-R92 to INK-R94).** `--operation readBack` stages what changed since the last saved circuit, with
+  mismatches such as board-only edits. Proposals only, with your own desk key
+  (`auth login --with-token --desk copperleaf --adapter copperleaf --face <url> --project <id>`). Copperleaf is not
+  deployed yet, so the calls used (`rev_status`, `read_circuit_digest`, `read_circuit_proposal`,
+  `stage_digest_proposal`) are tested against a stub only and may change.
+- **Update PCB (INK-R95).** `previewForwardUpdate` stages PCBCraft's own preview; `applyForwardUpdate` applies it only
+  after a human saved exactly that proposal, in the same session. Use the MCP server for both: the command's preview
+  session ends with the command.
+- **Fabrication (INK-R96).** Every result is `notAssessed`. `--export-fabrication <dir>` writes Gerber and drill files into
+  a new directory for your review. Nothing is uploaded.

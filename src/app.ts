@@ -7,6 +7,9 @@ import { connectByAdapter, READ_ONLY_BY_ADAPTER, type Connect } from "./adapters
 import { connectSolidleaf, type SolidleafStage } from "./adapters/solidleaf.js";
 import { digestMechanism, type MechanismDeps, type MechanismDigestInput } from "./mechanism/digest.js";
 import { noSync } from "./adapters/datumleaf.js";
+import { connectCopperleafCircuit, type CopperleafCircuitStage } from "./adapters/copperleaf-circuit.js";
+import { closeHeldPreviews, digestCircuit, type CircuitDeps, type HeldPreview } from "./circuit/digest.js";
+import type { CircuitDigestInput } from "./circuit/types.js";
 import { configDir, loadLegacyLinks } from "./config.js";
 import { assertSafeFile, deskDiff, deskStatus, pull, stampVerify, type ClientFs, type DeskClient, type PullOpts, type Runner } from "./core.js";
 import { Refusal, scrub } from "./errors.js";
@@ -26,6 +29,8 @@ export interface Deps {
   account: AccountDeps;
   /** Test seams of mechanism_digest (INK-R79, INK-R83); no tool input, flag or variable reaches them. */
   mechanism?: Partial<Pick<MechanismDeps, "launch" | "tested" | "servePort" | "fetch">>;
+  /** Test seams of circuit_digest (INK-R87, INK-R94); no tool input, flag or variable reaches them. */
+  circuit?: Partial<Pick<CircuitDeps, "launch" | "copperleaf" | "servePort" | "fetch">>;
 }
 
 export async function defaultDeps(cwd = process.cwd(), env: NodeJS.ProcessEnv = process.env, say: (l: string) => void = (l) => process.stderr.write(l + "\n")): Promise<Deps> {
@@ -109,6 +114,24 @@ async function solidleafClient(account: AccountDeps, projectId: string): Promise
   return connectSolidleaf(await resolveDesk(account, hit.link.desk));
 }
 
+/** INK-R94: the user's own Copperleaf link: the one naming the project, else the only one. */
+async function copperleafClient(account: AccountDeps, projectId: string | undefined): Promise<{ stage: CopperleafCircuitStage; projectId: string }> {
+  // A desk key only: an account token is never sent to Copperleaf.
+  const links = (await knownDesks(account)).filter((k) => k.kind === "legacy" && k.link.adapter === "copperleaf");
+  const open = links.filter((k) => !k.link.projectId);
+  const hit =
+    projectId === undefined
+      ? links.length === 1
+        ? links[0]
+        : undefined
+      : (links.find((k) => k.link.projectId === projectId) ?? (open.length === 1 ? open[0] : undefined));
+  const project = projectId ?? hit?.link.projectId;
+  if (!hit || !project) {
+    throw new Refusal("noSuchDesk", "no linked Copperleaf desk for that project; store your desk key with: inkmiragian auth login --with-token --desk copperleaf --adapter copperleaf --face <url> --project <id> (key on stdin)");
+  }
+  return { stage: await connectCopperleafCircuit(await resolveDesk(account, hit.link.desk)), projectId: project };
+}
+
 /** INK-R05: one row per linked desk, never a token or key. */
 export interface DeskRow {
   desk: string;
@@ -121,6 +144,8 @@ export interface DeskRow {
 
 /** The operations behind both the MCP tools and the CLI commands (INK-R04). */
 export function operations(deps: Deps) {
+  // INK-R95: previews held by this process; a plan token is never written anywhere.
+  const forwards = new Map<string, HeldPreview>();
   return {
     async desksList(): Promise<DeskRow[]> {
       return (await knownDesks(deps.account)).map((k) => ({
@@ -168,6 +193,17 @@ export function operations(deps: Deps) {
         credential: (origin) => memnetCredential(deps.account, origin),
         solidleaf: (projectId) => solidleafClient(deps.account, projectId),
       }),
+    // INK-R86: the thin call to the circuit module (src/circuit/).
+    circuitDigest: (input: CircuitDigestInput) =>
+      digestCircuit(input, {
+        env: deps.env,
+        stateDir: deps.account.dir,
+        credential: (origin) => memnetCredential(deps.account, origin),
+        copperleaf: (projectId) => copperleafClient(deps.account, projectId),
+        ...deps.circuit,
+        forwards,
+      }),
+    closeCircuitSessions: () => closeHeldPreviews(forwards),
     heldSecrets: () => heldSecrets(deps.account),
   };
 }

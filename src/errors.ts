@@ -9,6 +9,8 @@ export const REFUSAL_CODES = [
   "solidcraftNotFound", "unpinnedSolidcraft", "unknownFormatVersion", "solidcraftFailed", "urdfNotPrimary", // INK-R79, INK-R82
   "unauthenticatedEndpoint", "nonTailnetRemoteHost", // INK-R83
   "staleDeskBase", "concurrentDeskConflict", "saveForbidden", // INK-R84, INK-R85
+  "pcbcraftNotFound", "unpinnedPcbcraft", "unsupportedFormat", "pcbcraftFailed", "sourceChanged", // INK-R87, INK-R88, INK-R89
+  "docKeyConflict", "pendingProposalConflict", "forwardUpdateNotSaved", // INK-R91, INK-R92, INK-R95
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
