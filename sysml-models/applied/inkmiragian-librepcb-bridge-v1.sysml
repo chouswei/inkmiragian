@@ -276,7 +276,7 @@ package InkmiragianCircuitRequirements {
     subject digester : CircuitDigest;
     attribute requirementId : String = "INK-R91";
     doc /* circuit_digest SHALL write to the user MemNet over local loopback or an authenticated tailnet HTTPS endpoint using the transport and credential rules of INK-R83, SHALL refuse with graphExceedsCap before writing when the graph exceeds the target session row cap, and SHALL refuse with schemaMissing when the target session lacks a required node label. */
-    doc /* Reason: Any user can run the bridge locally while agents query that user graph over the tailnet. */
+    doc /* Reason: Any user can run the bridge locally while agents query that user graph over the tailnet. Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. The circuit graph kept here is part of the user's local graph that the next pass starts from; INK-R139 adds validated results and lessons. */
     requirement prune {
       doc /* circuit_digest SHALL touch only nodes of its own docKey; when that docKey belongs to another reader, another circuit editor or another PCBCraft project it SHALL refuse with docKeyConflict; it SHALL delete stale nodes only with prune true. */
       doc /* Reason: Protects graphs written by schematic_digest and other documents. */
@@ -301,8 +301,11 @@ package InkmiragianCircuitRequirements {
   requirement <'INK-R92'> CircuitReadBack : InkReq {
     subject digester : CircuitDigest;
     attribute requirementId : String = "INK-R92";
-    doc /* After the user saves in PCBCraft, when the user or an agent invokes circuit_digest with operation readBack, inkmiragian SHALL export the schematic JSON netlist with project.export_netlist (pcbcraft-netlist/1), the board netlist with pcb.export_netlist (pcbcraft-netlist/2) when a board exists and can be exported, and the BOM with project.bom, compare the schematic and board netlists with those of the last human-saved circuit digest of that docKey on the Copperleaf desk by netlist diff, using project.compare_netlist, and stage every added, removed and changed schematic, board, placement and BOM element as one Copperleaf proposal under the user own desk key. */
-    doc /* Reason: The saved desk digest is the baseline; the user or an agent starts read-back after saving, and inkmiragian detects manual edits itself without relying on PCBCraft back-annotation. */
+    doc /* systemiragian shall let the user read back their local hardware and software tool output during development, compare it with the requirements of their desk model, and return every finding, linked to the requirement it concerns, to that desk as a proposal or a flagged difference, without saving to the desk. */
+    requirement detailedBehaviour {
+      doc /* After the user saves in PCBCraft, when the user or an agent invokes circuit_digest with operation readBack, inkmiragian SHALL export the schematic JSON netlist with project.export_netlist (pcbcraft-netlist/1), the board netlist with pcb.export_netlist (pcbcraft-netlist/2) when a board exists and can be exported, and the BOM with project.bom, compare the schematic and board netlists with those of the last human-saved circuit digest of that docKey on the Copperleaf desk by netlist diff, using project.compare_netlist, and stage every added, removed and changed schematic, board, placement and BOM element as one Copperleaf proposal under the user own desk key. */
+    }
+    doc /* Reason: The saved desk digest is the baseline; the user or an agent starts read-back after saving, and inkmiragian detects manual edits itself without relying on PCBCraft back-annotation. Derived from inkmirage-platform@426cfa56 SM-R-5, a step of the platform root SM-R-1. Circuit netlist diff and recorded mismatches: INK-R92 and INK-R93. Desk status and desk differences: INK-R06 and INK-R07. Stamp verification: INK-R10 and INK-R19. Proposal-only writes and human Save: INK-R12 and INK-R85. */
     requirement baseline {
       doc /* The Copperleaf read-back proposal SHALL carry the normalized schematic, board and BOM snapshot, including the saved board placement, terminal-to-pad mapping and field data read from the native project, its source hash and canonical graph hash; that snapshot SHALL become the next baseline only when a human saves the proposal on Copperleaf; saving a forwardUpdate proposal SHALL NOT replace that baseline. */
       doc /* Reason: An unsaved or rejected proposal must not hide later edits; the exports alone do not retain every board-side detail. */
