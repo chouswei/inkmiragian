@@ -1,6 +1,6 @@
 /*
   inkmiragian -- requirements, draft 2026-12-18 (model first).
-  ID scheme: INK-Rnn (69 requirements; INK-R48 to INK-R58 in the schematic section; INK-R59 to INK-R69, score mode and Atelier view fixes, at the end). Every v1 scope item has one id.
+  ID scheme: INK-Rnn (77 requirements; INK-R48 to INK-R58 in the schematic section; INK-R59 to INK-R77, score mode, Atelier view fixes and GUI polish, at the end). Every v1 scope item has one id.
   Code and tests must cite an id (AGENTS.md). Release gate = INK-R35 (exam G).
   Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app);
   2026-12-19 t231u (cleanups, 0.13.0 alignment, sign-in), t238u/t239u (one login, one shared token for all desks);
@@ -477,7 +477,7 @@ package InkmiragianRequirements {
       doc /* When the progress row's done or blocked count disagrees with the counts recomputed from the symphony's task, done and blocker rows, taking the latest done or blocker row per part, score mode SHALL show both counts and flag the mismatch. */
     }
     requirement closeEnds : InkReq {
-      doc /* The close row SHALL end the score. */
+      doc /* The close row SHALL end the score in the End column, displaying closed only when closed or merged and awaiting merge when pending (INK-R72). */
     }
     requirement soloLine : InkReq {
       doc /* A solo job (its ask, task and done rows) SHALL appear as one compact line. */
@@ -606,6 +606,113 @@ package InkmiragianRequirements {
       doc /* Graph view SHALL build atelierLink edges from the links returned by Atelier read and SHALL NOT call Atelier traverse per row. */
     }
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-40"); :>> group = "atelier-view";
+  }
+
+  /* ---------- Atelier view GUI polish (INK-R70 to INK-R77) ---------- */
+
+  requirement <'INK-R70'> AtelierScoreConciseText : InkReq {
+    doc /* Score mode SHALL render each note, mark and Needs-you item as one short human-readable line while keeping the full raw row text available on demand. */
+    doc /* Reason: owner 2026-12-30 t555s2733; raw pipe-delimited row payloads clutter the score and slow scanning on both desktop and phone. */
+    requirement oneLineSummary : InkReq {
+      doc /* Each rendered note, mark and Needs-you item SHALL show its state or kind plus a concise human summary of at most 100 characters, stripped of raw pipe-delimited key-value boilerplate and repeated symphony or kind prefixes. */
+    }
+    requirement rawOnDemand : InkReq {
+      doc /* The full raw Atelier row text for each note, mark and Needs-you item SHALL remain accessible on demand via hover tooltip or tap/click disclosure without cluttering the score at rest. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-41"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R71'> AtelierScoreMovementHeader : InkReq {
+    doc /* The score symphony header SHALL display the current movement against the total movement count from the plan. */
+    doc /* Reason: using the highest zero-based movement index under-reports a 3-movement symphony (M0 to M2) as "of 2". */
+    requirement headerMovementCount : InkReq {
+      doc /* The symphony header SHALL display "Movement i of n" where n equals movementCount (the total number of movements in the plan, never the last zero-based index) and i is the 1-based ordinal of the current movement with 1 <= i <= n. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-42"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R72'> AtelierScoreCloseState : InkReq {
+    doc /* Score mode SHALL distinguish a pending merge from a closed symphony in both the symphony header and the End column. */
+    doc /* Reason: labelling a symphony closed while its PR is still pending merge misleads the owner about what remains open. */
+    requirement closedOnlyWhenMerged : InkReq {
+      doc /* A symphony header and its End column SHALL display closed only when the close row records a closed or merged outcome without a pending status. */
+    }
+    requirement awaitingMergeWhenPending : InkReq {
+      doc /* When a close row records a pending PR or ready-to-merge state, the symphony header and End column SHALL display awaiting merge (and not closed) and the symphony SHALL remain listed under Needs you. */
+    }
+    requirement openWhenNoClose : InkReq {
+      doc /* When a symphony has no close row, neither closed nor awaiting merge SHALL be displayed. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-42"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R73'> AtelierScoreViewportFit : InkReq {
+    doc /* Score mode SHALL fit both phone (390px) and desktop (1440px) viewports without horizontal overflow or element collisions, and SHALL keep dependency cues clear on narrow viewports. */
+    doc /* Reason: on desktop the score overflowed 1440px hiding Movement 2 and End, while on phone the now badge overlapped counts and marks collided with state text. */
+    requirement noHorizontalOverflow : InkReq {
+      doc /* Score mode (/score) SHALL render with zero horizontal document overflow (scrollWidth <= clientWidth) at both 390px phone and 1440px desktop viewports. */
+    }
+    requirement desktopFit : InkReq {
+      doc /* At a 1440px desktop viewport, the current movement and End column SHALL be visible without sideways scrolling, by compressing measure columns, collapsing completed movements into expandable summaries or wrapping measures into stacked systems. */
+    }
+    requirement phoneNoCollisions : InkReq {
+      doc /* At a 390px phone viewport, the now badge and progress counts SHALL sit in separate non-overlapping slots, and note state labels and adjacent marks SHALL maintain at least 6px separation or stack cleanly with zero bounding-box overlap. */
+    }
+    requirement phoneDependsCue : InkReq {
+      doc /* On narrow viewports where cross-system SVG curves are omitted, each depends-on edge SHALL render as a distinct visual indicator (such as a directional badge or inline connector cue) separated from the note summary, and activating it SHALL highlight or jump to the depended-on part. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-43"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R74'> AtelierViewNavigationAndContrast : InkReq {
+    doc /* The Atelier view SHALL provide clear segmented navigation between views and symphonies and SHALL maintain WCAG AA text contrast over subordinate staff lines. */
+    doc /* Reason: plain underlined links blur view switching with body text, and bright staff lines reduce legibility on dark surfaces. */
+    requirement segmentedTabs : InkReq {
+      doc /* View switches (Score, Graph) and symphony or solo selectors SHALL render as a segmented control or pill tab bar with a distinct active state rather than plain underlined links. */
+    }
+    requirement staffAndTextContrast : InkReq {
+      doc /* Background staff lines SHALL remain visually subordinate so all note, mark, header and Needs-you foreground text meets at least WCAG AA 4.5:1 contrast against its effective background. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-44"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R75'> AtelierGraphTwoDimensionalLayout : InkReq {
+    doc /* Graph view (/) SHALL lay out session nodes in two dimensions so edges are distinguishable and SHALL highlight depends-on edges. */
+    doc /* Reason: placing every row node in a single vertical column stacks all edges onto one line and defeats graph reading. */
+    requirement nonCollinearLayout : InkReq {
+      doc /* Graph view SHALL position nodes in a two-dimensional layout grouped by movement or node kind (layered or collision-separated force layout) so multi-node graphs spread across both axes and edges are visually distinguishable via routed or curved paths. */
+    }
+    requirement dependsOnHighlight : InkReq {
+      doc /* depends-on edges SHALL be visually highlighted distinctly from other atelierLink edges by stroke color or style and named in the legend. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-45"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R76'> AtelierGraphNodeLabels : InkReq {
+    doc /* Graph view SHALL label each node with its kind shown once as a compact chip plus a meaningful human title. */
+    doc /* Reason: repeating the kind prefix and truncating at ~30 characters hides which task or event each node represents. */
+    requirement kindChipOnce : InkReq {
+      doc /* Each graph node SHALL display its kind once as a compact chip paired with a meaningful human title extracted from the row, without repeating the kind prefix or truncating away the identifying title. */
+    }
+    requirement rawInInspector : InkReq {
+      doc /* Selecting a graph node SHALL display its full raw row text and metadata in the detail inspector. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-46"); :>> group = "atelier-view";
+  }
+
+  requirement <'INK-R77'> AtelierGraphResponsivePhone : InkReq {
+    doc /* Graph view (/) SHALL adapt cleanly to a 390px phone viewport without horizontal overflow, clipped legend items or an occluding detail pane. */
+    doc /* Reason: at 390px the header wrapped poorly, the legend clipped past 390px (417px document width) and the detail pane covered the graph. */
+    requirement graphNoOverflow : InkReq {
+      doc /* Graph view (/) SHALL render with zero horizontal document overflow (scrollWidth <= clientWidth) at both 390px phone and 1440px desktop viewports. */
+    }
+    requirement phoneHeaderAndLegend : InkReq {
+      doc /* At a 390px phone viewport, the graph header and legend SHALL wrap or stack cleanly within 390px with zero clipped labels. */
+    }
+    requirement phoneInspectorNonOccluding : InkReq {
+      doc /* At a 390px phone viewport, the node detail inspector SHALL NOT cover the graph canvas when no node is selected, opening on node tap as a dismissible bottom sheet or stacking below the graph. */
+    }
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-47"); :>> group = "atelier-view";
   }
 
 }
