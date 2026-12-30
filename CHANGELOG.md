@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2
+
+Traces to the SysMLEdge desk inkmiragian@479f7424 (exported in #36).
+
+- Polish for the score and graph pages of `inkmiragian atelier view` (INK-R70 to INK-R77, INK-R60, VER-41 to VER-47, #37).
+- The header shows the correct movement count, for example "Movement 2 of 3".
+- A pending close reads "awaiting merge" until it is merged or closed.
+- Notes, marks and Needs-you items show one short line each.
+- The pages no longer scroll sideways on desktop or phone.
+- The Score/Graph and symphony/solo switches are pill controls.
+- The graph is laid out in two dimensions and grouped by movement, with depends-on edges in red.
+
 ## 0.4.1
 
 Traces to the SysMLEdge desk inkmiragian@d445086b (exported in #33).
