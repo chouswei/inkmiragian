@@ -1,26 +1,25 @@
 /**
- * INK-R82: URDF is an optional cross-check only. SolidCraft exports it into a temporary directory that is removed at
- * once; the joint names are compared with the headless joints, and a difference is a warning. It never changes the
+ * INK-R82: URDF is an optional cross-check only. SolidCraft exports it (with its link meshes) into a temporary
+ * directory that is removed at once; headless SolidCraft writes only where `--allow-path` lets it. The joint names are compared with the headless joints, and a difference is a warning. It never changes the
  * graph: URDF is a tree, so it cannot carry the joints that close a loop.
  */
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MechanismGraph } from "./graph.js";
 import type { SolidCraftSession } from "./solidcraft.js";
 
-export async function crossCheckUrdf(cad: SolidCraftSession): Promise<(graph: MechanismGraph) => { summary: string; warnings: string[] }> {
+/** A fresh directory for one export, resolved so that SolidCraft sees the same path. The caller removes it. */
+export const urdfDirectory = async (): Promise<string> => realpath(await mkdtemp(join(tmpdir(), "inkmiragian-urdf-")));
+
+export async function crossCheckUrdf(cad: SolidCraftSession, dir: string): Promise<(graph: MechanismGraph) => { summary: string; warnings: string[] }> {
   let urdf: string;
-  let dir: string | undefined;
   try {
-    dir = await mkdtemp(join(tmpdir(), "inkmiragian-urdf-"));
     const path = join(dir, "crosscheck.urdf");
     await cad.execute("file.export", { path });
     urdf = await readFile(path, "utf8");
   } catch {
     return () => ({ summary: "URDF cross-check did not run", warnings: ["URDF cross-check did not run: SolidCraft gave no URDF file"] });
-  } finally {
-    if (dir) await rm(dir, { recursive: true, force: true });
   }
   const moving = new Set([...urdf.matchAll(/<joint\s+name="([^"]*)"\s+type="([^"]*)"/g)].filter((m) => m[2] !== "fixed").map((m) => m[1]!));
   return (graph) => {

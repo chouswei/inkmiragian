@@ -5,7 +5,7 @@
  * SolidCraft. Every refusal before the write leaves MemNet and Solidleaf untouched.
  */
 import { createHash } from "node:crypto";
-import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import type { SolidleafStage } from "../adapters/solidleaf.js";
 import { Refusal } from "../errors.js";
@@ -14,7 +14,7 @@ import { openSession, sessionRows, writeGraph, type SessionRows, type WriteCount
 import { scFormat } from "./scfile.js";
 import { findSolidCraft, openSolidCraft, type SolidCraftLaunch, type SolidCraftSession } from "./solidcraft.js";
 import { openTransport, type Transport, type TransportDeps } from "./transport.js";
-import { crossCheckUrdf } from "./urdf.js";
+import { crossCheckUrdf, urdfDirectory } from "./urdf.js";
 import { TESTED_VERSIONS, type TestedVersions } from "./versions.js";
 
 export const DOC_KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -113,8 +113,10 @@ async function extract(input: MechanismDigestInput, deps: MechanismDeps): Promis
   const main = await readSource(file);
   const format = testedFormat(main, tested);
   const launch = deps.launch ?? (await findSolidCraft(deps.env));
-  const cad = await openSolidCraft(launch, file, tested);
+  const urdfDir = input.crossCheckUrdf ? await urdfDirectory() : undefined;
+  let cad: SolidCraftSession | undefined;
   try {
+    cad = await openSolidCraft(launch, file, tested, urdfDir);
     const linked = await linkedFiles(cad, tested);
     const replies: SolidCraftReplies = {
       joints: await cad.execute("joint.list"),
@@ -122,7 +124,7 @@ async function extract(input: MechanismDigestInput, deps: MechanismDeps): Promis
       bom: await cad.execute("assembly.bom"),
       document: await cad.execute("document.inspect"),
     };
-    const urdf = input.crossCheckUrdf ? await crossCheckUrdf(cad) : undefined;
+    const urdf = urdfDir ? await crossCheckUrdf(cad, urdfDir) : undefined;
     for (const [path, sha] of [[file, sha256(main)] as const, ...linked]) {
       if (sha256(await readSource(path)) !== sha) throw new Refusal("solidcraftFailed", "a CAD file changed while it was read; run the digest again");
     }
@@ -130,7 +132,8 @@ async function extract(input: MechanismDigestInput, deps: MechanismDeps): Promis
     const sourceSha256 = linked.size === 0 ? sha256(main) : sha256(JSON.stringify([sha256(main), ...[...linked.values()].sort()]));
     return { replies, version: cad.version, format, sourceSha256, ...(urdf ? { urdf } : {}) };
   } finally {
-    await cad.close();
+    await cad?.close();
+    if (urdfDir) await rm(urdfDir, { recursive: true, force: true });
   }
 }
 

@@ -263,6 +263,10 @@ test("VER-51 INK-R82 the URDF cross-check only warns: the loop-closing joint sta
   assert.equal(checked.urdfCrossCheckSummary, "URDF has 1 moving joints, SolidCraft 2");
   assert.ok(checked.warnings.some((x) => x.includes("Latch")));
   assert.ok(w.fake.node("MechJoint", "hinge/joint/2"));
+  // The export folder is allowed for that run only, and removed afterwards.
+  const argv = (await w.spawned()).filter((e) => e.argv).at(-1)!.argv!;
+  assert.equal(argv[4], "--allow-path");
+  await assert.rejects(stat(argv[5]!));
 });
 
 test("VER-52 INK-R83 writes go to the loopback serve, or to an authenticated tailnet endpoint over TLS", async (t) => {

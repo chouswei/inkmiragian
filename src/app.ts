@@ -99,7 +99,8 @@ async function memnetCredential(account: AccountDeps, origin: string): Promise<s
 
 /** INK-R84: the user's own Solidleaf link for a project: the one naming it, else the only one naming none. */
 async function solidleafClient(account: AccountDeps, projectId: string): Promise<SolidleafStage> {
-  const links = (await knownDesks(account)).filter((k) => k.link.adapter === "solidleaf");
+  // A desk key only: an account token is never sent to Solidleaf.
+  const links = (await knownDesks(account)).filter((k) => k.kind === "legacy" && k.link.adapter === "solidleaf");
   const open = links.filter((k) => !k.link.projectId);
   const hit = links.find((k) => k.link.projectId === projectId) ?? (open.length === 1 ? open[0] : undefined);
   if (!hit) {

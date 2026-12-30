@@ -1,7 +1,7 @@
 /**
  * INK-R79, INK-R81: the headless SolidCraft bridge. It starts `solidcraft-cli mcp --headless --in <file>` with an
  * argument array (no shell), speaks MCP over stdio, accepts only a tested CLI version and calls read commands only.
- * The one export (URDF, INK-R82) writes into a temporary directory that the caller removes.
+ * The one export (URDF, INK-R82) writes into a temporary directory that the caller allows and removes.
  */
 import { access } from "node:fs/promises";
 import { constants } from "node:fs";
@@ -67,11 +67,14 @@ export async function findSolidCraft(env: NodeJS.ProcessEnv, platform: NodeJS.Pl
 const oneLine = (s: string): string => s.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 300);
 const failed = (what: string, e: unknown): Refusal => new Refusal("solidcraftFailed", `${what}: ${oneLine(e instanceof Error ? e.message : String(e))}`);
 
-/** Starts SolidCraft on `file` and refuses an untested version before any command runs (INK-R79). */
-export async function openSolidCraft(launch: SolidCraftLaunch, file: string, tested: TestedVersions): Promise<SolidCraftSession> {
+/**
+ * Starts SolidCraft on `file` and refuses an untested version before any command runs (INK-R79). `writable` is the one
+ * extra folder an export may write into (INK-R82).
+ */
+export async function openSolidCraft(launch: SolidCraftLaunch, file: string, tested: TestedVersions, writable?: string): Promise<SolidCraftSession> {
   const transport = new StdioClientTransport({
     command: launch.command,
-    args: [...launch.args, "mcp", "--headless", "--in", file],
+    args: [...launch.args, "mcp", "--headless", "--in", file, ...(writable ? ["--allow-path", writable] : [])],
     env: getDefaultEnvironment(), // no token or key of this process reaches the child
     stderr: "ignore",
   });
