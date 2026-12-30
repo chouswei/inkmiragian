@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// INK-R112, INK-R113: the one entry point of systemiragian and of its deprecated alias inkmiragian.
+// INK-R112, INK-R113: the entry point of systemiragian; bin-inkmiragian.ts runs it for the deprecated alias.
 import { main } from "./cli.js";
 import { announceAlias } from "./rename.js";
 

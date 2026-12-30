@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: `npx systemiragian` runs the `systemiragian` command and no longer prints the deprecation notice. The `inkmiragian` alias still prints that notice once (INK-R112, INK-R113).
+
 ## 0.5.0
 
 Renamed to **SysteMirage**: the package, command and MCP server inkmiragian are now `systemiragian` (release tag
