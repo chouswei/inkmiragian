@@ -31,7 +31,7 @@ async function client(over: { files?: Record<string, string>; desk?: ReturnType<
   return { c, call, files: m.files, rec, dir, seenBearer };
 }
 
-test("INK-R02 INK-R12 INK-R17 INK-R28 INK-R48 INK-R78 INK-R86 the server lists exactly nine tools, no propose, no token field, four mutating", async () => {
+test("INK-R02 INK-R12 INK-R17 INK-R28 INK-R48 INK-R78 INK-R86 INK-R101 the server lists exactly ten tools, no propose, no token field, four mutating", async () => {
   const { c } = await client();
   const tools = (await c.listTools()).tools;
   assert.deepEqual(tools.map((t) => t.name).sort(), [...TOOL_NAMES].sort());

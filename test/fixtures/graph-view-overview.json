@@ -1,0 +1,73 @@
+{
+  "formatVersion": "inkmiragian-graph-view/1",
+  "deskProject": "p1",
+  "deskRevision": "abcdef0123456789",
+  "stampRevision": "abcdef0123456789",
+  "source": "desk",
+  "viewKind": "overview",
+  "fromNode": null,
+  "depth": null,
+  "nodeKinds": [],
+  "edgeKinds": [],
+  "nodes": [
+    {
+      "nodeId": "Home",
+      "kind": "package",
+      "label": "Home"
+    },
+    {
+      "nodeId": "Home::Kitchen",
+      "kind": "part",
+      "label": "Kitchen"
+    },
+    {
+      "nodeId": "Home::Kitchen::power",
+      "kind": "port",
+      "label": "power"
+    },
+    {
+      "nodeId": "Home::Lamp",
+      "kind": "part",
+      "label": "Lamp"
+    },
+    {
+      "nodeId": "Home::R1",
+      "kind": "requirement",
+      "label": "R1"
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "Home",
+      "toNode": "Home::Kitchen",
+      "kind": "contains"
+    },
+    {
+      "fromNode": "Home",
+      "toNode": "Home::Lamp",
+      "kind": "contains"
+    },
+    {
+      "fromNode": "Home",
+      "toNode": "Home::R1",
+      "kind": "contains"
+    },
+    {
+      "fromNode": "Home::Kitchen",
+      "toNode": "Home::Kitchen::power",
+      "kind": "owns"
+    },
+    {
+      "fromNode": "Home::Kitchen::power",
+      "toNode": "Home::Lamp",
+      "kind": "connection"
+    },
+    {
+      "fromNode": "Home::Lamp",
+      "toNode": "Home::R1",
+      "kind": "satisfy"
+    }
+  ],
+  "truncated": false,
+  "warnings": []
+}

@@ -6,6 +6,9 @@ import { heldSecrets, knownDesks, resolveDesk, type AccountDeps, type ResolvedDe
 import { connectByAdapter, READ_ONLY_BY_ADAPTER, type Connect } from "./adapters/index.js";
 import { connectSolidleaf, type SolidleafStage } from "./adapters/solidleaf.js";
 import { digestMechanism, type MechanismDeps, type MechanismDigestInput } from "./mechanism/digest.js";
+import { openTransport, type TransportDeps } from "./mechanism/transport.js";
+import { buildGraphView } from "./graph-view/engine.js";
+import type { GraphViewInput, GraphViewResult } from "./graph-view/types.js";
 import { noSync } from "./adapters/datumleaf.js";
 import { connectCopperleafCircuit, type CopperleafCircuitStage } from "./adapters/copperleaf-circuit.js";
 import { closeHeldPreviews, digestCircuit, type CircuitDeps, type HeldPreview } from "./circuit/digest.js";
@@ -31,6 +34,8 @@ export interface Deps {
   mechanism?: Partial<Pick<MechanismDeps, "launch" | "tested" | "servePort" | "fetch">>;
   /** Test seams of circuit_digest (INK-R87, INK-R94); no tool input, flag or variable reaches them. */
   circuit?: Partial<Pick<CircuitDeps, "launch" | "copperleaf" | "servePort" | "fetch">>;
+  /** Test seams of the graph view (INK-R102); no tool input, flag or variable reaches them. */
+  view?: Partial<Pick<TransportDeps, "servePort" | "fetch">>;
 }
 
 export async function defaultDeps(cwd = process.cwd(), env: NodeJS.ProcessEnv = process.env, say: (l: string) => void = (l) => process.stderr.write(l + "\n")): Promise<Deps> {
@@ -142,11 +147,19 @@ export interface DeskRow {
   entitled: boolean;
 }
 
+/** A read-only view of one directory, relative to the working directory (INK-R101, INK-R103). */
+function readOnlyFs(root: string): ClientFs {
+  return {
+    read: (p) => readFile(resolve(root, p)).catch(() => null),
+    write: () => Promise.reject(new Error("the graph view writes nothing")),
+  };
+}
+
 /** The operations behind both the MCP tools and the CLI commands (INK-R04). */
 export function operations(deps: Deps) {
   // INK-R95: previews held by this process; a plan token is never written anywhere.
   const forwards = new Map<string, HeldPreview>();
-  return {
+  const ops = {
     async desksList(): Promise<DeskRow[]> {
       return (await knownDesks(deps.account)).map((k) => ({
         desk: k.link.desk,
@@ -205,7 +218,17 @@ export function operations(deps: Deps) {
       }),
     closeCircuitSessions: () => closeHeldPreviews(forwards),
     heldSecrets: () => heldSecrets(deps.account),
+    // INK-R101, INK-R110: the one view engine; the desk is read through the same relay as desk_call.
+    graphView: (input: GraphViewInput): Promise<GraphViewResult> =>
+      buildGraphView(input, {
+        fsFor: (root) => (root === "." ? deps.fs : readOnlyFs(root)),
+        desks: () => ops.desksList(),
+        deskCall: (desk, tool, args) => ops.deskCall(desk, tool, JSON.stringify(args)),
+        memnet: (endpoint) => openTransport(endpoint, { ...deps.view, credential: (origin) => memnetCredential(deps.account, origin) }),
+        secrets: () => heldSecrets(deps.account),
+      }),
   };
+  return ops;
 }
 
 export type Operations = ReturnType<typeof operations>;

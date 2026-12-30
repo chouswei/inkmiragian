@@ -17,6 +17,7 @@ inkmiragian circuit digest <project> --doc D [--write]       # PCBCraft circuit 
 inkmiragian desk list | status|diff <desk> <file> | pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]   # local only, no key, no network; no file = every file the stamp lists
 inkmiragian mcp                              # MCP server over stdio; no listener
+inkmiragian view [desk] [--view V] [--from NODE] [--depth N] [--format html|text|json] [--output F | --serve]   # read-only view of your desk model, see Graph view
 inkmiragian atelier view [--session S] [--port N] [--no-open] [--ticket-stdin]   # human graph and score page of one Atelier session; 127.0.0.1 only, GET only, read only (INK-R43, INK-R59)
 inkmiragian --help | -h | help [command]     # usage on stdout, exit 0; also after any command: inkmiragian desk pull --help
 ```
@@ -54,9 +55,9 @@ On both pages each item is one short line, and the whole row text opens on deman
 desktop widths without scrolling sideways (INK-R73). The graph is grouped by movement, draws depends-on edges in red and shows
 the chosen node in an inspector (INK-R75 to R77).
 
-MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Nine tools: `desks_list`, `desk_status`,
+MCP config for an agent: `{"command": "inkmiragian", "args": ["mcp"]}`. Ten tools: `desks_list`, `desk_status`,
 `desk_diff`, `desk_pull` (the only one that writes to the repo, and only on a new `desk-pull/<rev>` branch plus a PR),
-`stamp_verify`, `desk_call` (allowlisted read-only relay), `schematic_digest` (writes only to your local memnet serve, and only with `dryRun: false`), `mechanism_digest` (see [Mechanism digest](#mechanism-digest)), `circuit_digest` (see [Circuit digest](#circuit-digest)).
+`stamp_verify`, `desk_call` (allowlisted read-only relay), `schematic_digest` (writes only to your local memnet serve, and only with `dryRun: false`), `mechanism_digest` (see [Mechanism digest](#mechanism-digest)), `circuit_digest` (see [Circuit digest](#circuit-digest)), `graph_view` (read only, see [Graph view](#graph-view)).
 There is no propose, login, token, save or merge tool; the only online desk writes are the proposals `mechanism_digest` and
 `circuit_digest` can stage (INK-R12, INK-R85, INK-R94).
 
@@ -89,6 +90,47 @@ service it signs in to is live at account.inkmirage.xyz: `docs/ACCOUNT-API.md`.
 
 `npm run lint` (tsc) and `npm test` (node:test, fake desk, stub account, loopback fake face, real git with a local bare
 remote). Credit for the ported core: `NOTICE.md`.
+
+## Graph view
+
+`inkmiragian view [desk]` and the MCP tool `graph_view` show your desk's working graph (nodes and edges), not SysML text
+(INK-R101 to INK-R110). Run it where the pulled repo is (`--root` to point elsewhere): the stamp
+`sysml-models/.desk-rev` must be there, list its files, and every listed file must still match it.
+
+```
+inkmiragian view [desk] [--view overview|neighbourhood|traversal|outline] [--from NODE] [--depth N]
+                 [--node-kind K]... [--edge-kind K]... [--format html|text|json] [--output F | --serve [--port N] [--no-open]]
+                 [--source desk|memnet] [--memnet-session ID] [--memnet-endpoint URL] [--current] [--root DIR]
+```
+
+- Views: `overview` (everything read; the default), `neighbourhood` (what is within `--depth` of `--from`, either direction;
+  the default when `--from` is given), `traversal` (paths followed from `--from` along edges) and `outline` (by
+  containment). Depth defaults to 1. Node ids are qualified names, as the overview and outline list them. A kind filter
+  keeps an edge only when both its ends are shown.
+- Output goes to standard output, or to a new file with `--output` (an existing file is never overwritten). The default
+  format is a self-contained HTML page with inline SVG; `--serve` serves that page from a local server on 127.0.0.1
+  (GET only). `json` is the `inkmiragian-graph-view/1` format with fixed field names and order.
+- Every output shows the desk project, the desk revision of the graph and the stamp revision, marks a MemNet source, and
+  says when the graph was cut. One desk read returns at most 150 rows (nodes and edges together) and a chosen node is
+  read to depth 5 at most.
+- If the desk has moved past the stamp the view refuses (`deskRevMoved`); pull again, or pass `--current`.
+- `graph_view` takes the same inputs under the names `rootDirectory`, `desk`, `source`, `memnetSession`,
+  `memnetEndpoint`, `viewKind`, `fromNode`, `depth`, `nodeKinds`, `edgeKinds`, `outputFormat` and `currentRevision`, and
+  returns the content. It writes no file and is annotated read-only.
+
+The view is read only: it calls only the desk reads `gql` and `pin_map`, or MemNet `gql-read`. To change the model, stage
+a proposal on the desk and have a human Save it; the view is not an editing path.
+
+Offline, use `--source memnet --memnet-session <id>` against a MemNet on the same machine or tailnet. The session must
+hold the desk graph under the desk's MemNet labels and record which desk project and revision it is, as one node
+`(:DSK {projectId, rev})`; without that record the view refuses (`graphRevUnknown`). inkmiragian does not write that
+record or that graph. The graph is never rebuilt from the pulled SysML text.
+
+Other refusals: `stampMissing`, `legacyStamp`, `stalePull`, `graphSourceMissing`, `memnetUnavailable`, `viewOutputExists`,
+and, with CLI exit 2, `unsupportedView`, `nodeNotFound` and `unknownKindFilter`.
+
+Design reference: [Spec42](https://github.com/elan8/spec42) (MIT, Elan8), for the view kinds and the one-engine shape. No
+Spec42 code is included.
 
 ## Schematic digest
 

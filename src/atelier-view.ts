@@ -353,6 +353,39 @@ export interface ViewServer {
   close(): Promise<void>;
 }
 
+export type Send = (res: ServerResponse, code: number, type: string, body: string, extra?: Record<string, string>) => void;
+
+const send: Send = (res, code, type, body, extra = {}) => {
+  res.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'", ...extra });
+  res.end(body);
+};
+
+/**
+ * The one local page server, behind `atelier view` and `view --serve` (INK-R43, INK-R108): binds 127.0.0.1 only, answers
+ * GET only, refuses a foreign Host header and sends a no-external-resource policy. `route` gets only GET requests with a
+ * loopback Host; `path` is the URL without its query.
+ */
+export async function startLoopbackServer(options: { bindPort: number }, route: (path: string, res: ServerResponse, send: Send) => void | Promise<void>): Promise<ViewServer> {
+  const handler = (req: IncomingMessage, res: ServerResponse): void => {
+    void (async () => {
+      if (req.method !== "GET") return send(res, 405, "application/json", JSON.stringify({ ok: false, code: "usage", message: "read only: GET only" }), { allow: "GET" });
+      if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? "")) return send(res, 403, "application/json", JSON.stringify({ ok: false, code: "usage", message: "loopback host only" }));
+      await route((req.url ?? "/").split("?")[0]!, res, send);
+    })();
+  };
+  const server: Server = createServer(handler);
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(options.bindPort, "127.0.0.1", resolve);
+  });
+  const bound = (server.address() as { port: number }).port;
+  return {
+    url: `http://127.0.0.1:${bound}/`,
+    port: bound,
+    close: () => new Promise<void>((r) => (server.closeAllConnections(), server.close(() => r()))),
+  };
+}
+
 /**
  * INK-R43. Serves the page and /api/graph on 127.0.0.1 only; GET only (405 otherwise); a foreign Host header is refused so a
  * rebinding page cannot read it. The snapshot is scrubbed here again and replies carry no-store. With getScore, score mode
@@ -361,37 +394,17 @@ export interface ViewServer {
 export async function startAtelierViewServer(options: AtelierViewOptions, getSnapshot: () => Promise<AtelierGraphSnapshot>, secrets: Iterable<string | null | undefined> = [], getScore?: () => Promise<AtelierScoreSnapshot>): Promise<ViewServer> {
   if (options.bindHost !== "127.0.0.1") throw new Refusal("usage", "atelier view binds 127.0.0.1 only");
   const held = [...secrets];
-  const send = (res: ServerResponse, code: number, type: string, body: string, extra: Record<string, string> = {}): void => {
-    res.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'", ...extra });
-    res.end(body);
-  };
-  const handler = (req: IncomingMessage, res: ServerResponse): void => {
-    void (async () => {
-      if (req.method !== "GET") return send(res, 405, "application/json", JSON.stringify({ ok: false, code: "usage", message: "read only: GET only" }), { allow: "GET" });
-      if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? "")) return send(res, 403, "application/json", JSON.stringify({ ok: false, code: "usage", message: "loopback host only" }));
-      const path = (req.url ?? "/").split("?")[0];
-      if (path === "/") return send(res, 200, "text/html; charset=utf-8", VIEW_HTML);
-      if (path === "/score" && getScore) return send(res, 200, "text/html; charset=utf-8", SCORE_HTML);
-      const read = path === "/api/graph" ? getSnapshot : path === "/api/score" ? getScore : undefined;
-      if (read) {
-        try {
-          return send(res, 200, "application/json", JSON.stringify(scrubDeep<unknown>(await read(), held)));
-        } catch (e) {
-          return send(res, 502, "application/json", JSON.stringify({ ok: false, code: e instanceof Refusal ? e.code : "error", message: scrub(e instanceof Error ? e.message : "failed", held) }));
-        }
+  return startLoopbackServer(options, async (path, res, send) => {
+    if (path === "/") return send(res, 200, "text/html; charset=utf-8", VIEW_HTML);
+    if (path === "/score" && getScore) return send(res, 200, "text/html; charset=utf-8", SCORE_HTML);
+    const read = path === "/api/graph" ? getSnapshot : path === "/api/score" ? getScore : undefined;
+    if (read) {
+      try {
+        return send(res, 200, "application/json", JSON.stringify(scrubDeep<unknown>(await read(), held)));
+      } catch (e) {
+        return send(res, 502, "application/json", JSON.stringify({ ok: false, code: e instanceof Refusal ? e.code : "error", message: scrub(e instanceof Error ? e.message : "failed", held) }));
       }
-      return send(res, 404, "application/json", JSON.stringify({ ok: false, code: "usage", message: "not found" }));
-    })();
-  };
-  const server: Server = createServer(handler);
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(options.bindPort, "127.0.0.1", resolve);
+    }
+    return send(res, 404, "application/json", JSON.stringify({ ok: false, code: "usage", message: "not found" }));
   });
-  const port = (server.address() as { port: number }).port;
-  return {
-    url: `http://127.0.0.1:${port}/`,
-    port,
-    close: () => new Promise<void>((r) => (server.closeAllConnections(), server.close(() => r()))),
-  };
 }

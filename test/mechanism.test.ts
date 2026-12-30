@@ -431,14 +431,14 @@ test("VER-54 VER-09 INK-R85 INK-R12 nothing can save, commit or merge on the onl
   assert.equal(face.state.calls.length, 2);
 });
 
-test("VER-01 VER-03 INK-R04 INK-R78 the tool and `mechanism digest` give the same result; nine tools (INK-R86)", async (t) => {
+test("VER-01 VER-03 INK-R04 INK-R78 the tool and `mechanism digest` give the same result; ten tools (INK-R86, INK-R101)", async (t) => {
   const w = await world(t);
   const [a, b] = InMemoryTransport.createLinkedPair();
   await buildServer(operations(w.deps)).connect(b);
   const c = new Client({ name: "t", version: "0" });
   await c.connect(a);
   t.after(() => c.close());
-  assert.equal(TOOL_NAMES.length, 9);
+  assert.equal(TOOL_NAMES.length, 10);
   assert.deepEqual((await c.listTools()).tools.map((x) => x.name).sort(), [...TOOL_NAMES].sort());
   const call = async (args: Record<string, unknown>) => (await c.callTool({ name: "mechanism_digest", arguments: args })) as { isError?: boolean; content: Array<{ text: string }> };
   const tool = await call({ filePath: w.file, docKey: "hinge" });
