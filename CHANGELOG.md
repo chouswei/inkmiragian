@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
+
+Traces to the SysMLEdge desk inkmiragian@e67d6aa4 (exported in #52, merged as 7a0c83a).
 
 - Fixed: `npx systemiragian` runs the `systemiragian` command and no longer prints the deprecation notice. The `inkmiragian` alias still prints that notice once (INK-R112, INK-R113).
 

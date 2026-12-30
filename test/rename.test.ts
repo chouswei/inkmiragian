@@ -108,11 +108,11 @@ const run = (command: string, args: string[], env: Record<string, string>, cwd: 
 
 const ALIAS_NOTICE = "systemiragian: the command inkmiragian is deprecated; use systemiragian";
 
-test("VER-76 INK-R111 the packed package is systemiragian 0.5.0 with the new metadata, and package-lock.json agrees", async () => {
+test("VER-76 INK-R111 the packed package is systemiragian 0.5.1 with the new metadata, and package-lock.json agrees", async () => {
   const { installed, packed } = await installedOnce();
   const pkg = JSON.parse(await readFile(join(installed, "package.json"), "utf8")) as Manifest;
   assert.equal(pkg.name, "systemiragian");
-  assert.equal(pkg.version, "0.5.0");
+  assert.equal(pkg.version, "0.5.1");
   assert.match(pkg.description, /^SysteMirage /);
   assert.equal(pkg.repository.url, "git+https://github.com/sysci-labs/systemiragian.git");
   assert.equal(pkg.bugs.url, "https://github.com/sysci-labs/systemiragian/issues");
@@ -120,7 +120,7 @@ test("VER-76 INK-R111 the packed package is systemiragian 0.5.0 with the new met
   for (const f of ["package.json", "dist/bin.js", "dist/bin-inkmiragian.js", "dist/rename.js", "NOTICE.md", "scripts/check-desk-stamp.mjs"]) assert.ok(packed.includes(f), f);
   assert.ok(!packed.some((f) => f.startsWith("packages/")), "the stub is not inside the package");
   const lock = await readJson<{ name: string; version: string; packages: Record<string, { name: string; version: string; bin: Record<string, string> }> }>("package-lock.json");
-  assert.deepEqual([lock.name, lock.version, lock.packages[""]!.name, lock.packages[""]!.version], ["systemiragian", "0.5.0", "systemiragian", "0.5.0"]);
+  assert.deepEqual([lock.name, lock.version, lock.packages[""]!.name, lock.packages[""]!.version], ["systemiragian", "0.5.1", "systemiragian", "0.5.1"]);
   assert.deepEqual(lock.packages[""]!.bin, pkg.bin);
 });
 

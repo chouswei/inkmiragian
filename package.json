@@ -1,6 +1,6 @@
 {
   "name": "systemiragian",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "SysteMirage local desk: agent-first MCP server and CLI linking the online SysteMirage desks to the customer's own repo",
   "private": false,
   "type": "module",
