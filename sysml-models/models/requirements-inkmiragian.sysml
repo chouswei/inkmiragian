@@ -3,8 +3,8 @@
   ID scheme: INK-Rnn (77 requirements; INK-R48 to INK-R58 in the schematic section; INK-R59 to INK-R77, score mode, Atelier view fixes and GUI polish, at the end). Every v1 scope item has one id.
   Code and tests must cite an id (AGENTS.md). Release gate = INK-R35 (exam G).
   Owner decisions: 2026-12-18 11:05 TPE (model first, v1 scope), 11:07 (auth like the GitHub app);
-  2026-12-19 t231u (cleanups, 0.13.0 alignment, sign-in), t238u/t239u (one login, one shared token for all desks);
-  2026-12-28 t469s2200 (Datumleaf graph reads in relay, argument error pass-through, local read-only visual Atelier desk).
+  2026-12-19 owner decision (cleanups, 0.13.0 alignment, sign-in), owner decision (one login, one shared token for all desks);
+  2026-12-28 owner decision (Datumleaf graph reads in relay, argument error pass-through, local read-only visual Atelier desk).
 */
 package InkmiragianRequirements {
   private import ScalarValues::*;
@@ -168,7 +168,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-07"); :>> group = "tools";
   }
 
-  /* ---------- Cleanups and SysMLEdge 0.13.0 alignment (owner t231u, 2026-12-19); added after #7 and #8 merged ---------- */
+  /* ---------- Cleanups and SysMLEdge 0.13.0 alignment (owner decision, 2026-12-19); added after #7 and #8 merged ---------- */
   requirement <'INK-R37'> ReleasePull : InkReq {
     doc /* desk_pull MAY take a release written Name@Letter; the stamp SHALL then carry release: and the commit and PR SHALL name it. When the desk export holds a sharing ticket file (.sysmledge/desk-access.json), desk_pull SHALL write it to disk after the commit, never stage it, and SHALL never print, log, return or commit its text. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-07"); :>> group = "tools";
@@ -178,10 +178,10 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03"); :>> group = "tools";
   }
 
-  /* ---------- Datumleaf part and help (owner 2026-12-21 t331u, t332u, t334u) ---------- */
+  /* ---------- Datumleaf part and help (owner decision, 2026-12-21) ---------- */
   requirement <'INK-R39'> DatumleafPart : InkReq {
     doc /* inkmiragian SHALL include a Datumleaf adapter as a product part beside the SysMLEdge adapter, reaching the public Datumleaf MCP at https://datumleaf.inkmirage.xyz/mcp. */
-    doc /* Reason: owner 2026-12-21 t334u, Datumleaf is a part in inkmiragian. */
+    doc /* Reason: owner decision 2026-12-21, Datumleaf is a part in inkmiragian. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-16"); :>> group = "adapters";
   }
   requirement <'INK-R40'> DatumleafReadOnly : InkReq {
@@ -203,13 +203,13 @@ package InkmiragianRequirements {
     }
     requirement graphReads : InkReq {
       doc /* Datumleaf graph traversal reads (neighbors, traverse, path) and guide SHALL be relayed read-only without credentials. */
-      doc /* Reason: graph capability is top priority (t361u, t469s2200); IM-71 found these four read-only tools refused notReadOnly. */
+      doc /* Reason: graph capability is top priority (owner decision); an earlier desk proposal found these four read-only tools refused notReadOnly. */
     }
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-16"); :>> group = "adapters";
   }
   requirement <'INK-R41'> HelpFlag : InkReq {
     doc /* inkmiragian --help, -h and help, at the top level and after any command or subcommand, SHALL print the usage text and exit 0. */
-    doc /* Reason: owner 2026-12-21 t332u, write help; 0.1.0 answered --help with "--help needs a value" and exit 2. */
+    doc /* Reason: owner decision 2026-12-21, write help; 0.1.0 answered --help with "--help needs a value" and exit 2. */
     requirement helpStdout : InkReq {
       doc /* Help text SHALL go to stdout. */
     }
@@ -220,10 +220,10 @@ package InkmiragianRequirements {
   }
 
 
-  /* ---------- Datumleaf argument errors and visual Atelier desk (owner 2026-12-28 t469s2200) ---------- */
+  /* ---------- Datumleaf argument errors and visual Atelier desk (owner decision, 2026-12-28) ---------- */
   requirement <'INK-R42'> DatumleafArgumentErrors : InkReq {
     doc /* When Datumleaf returns an argument error, desk_call SHALL pass the error message through as an invalidArguments refusal instead of reporting "unreadable reply". */
-    doc /* Reason: IM-71 exam found get_history and explain_discrepancy argument errors were masked as "unreadable reply" when the MCP error reply was not JSON. */
+    doc /* Reason: an exam from an earlier desk proposal found get_history and explain_discrepancy argument errors were masked as "unreadable reply" when the MCP error reply was not JSON. */
     requirement noMasking : InkReq {
       doc /* A non-JSON error reply from Datumleaf SHALL surface the desk's error text, redacted for credentials (INK-R17), rather than a generic parse failure. */
     }
@@ -231,7 +231,7 @@ package InkmiragianRequirements {
   }
   requirement <'INK-R43'> AtelierViewCommand : InkReq {
     doc /* inkmiragian atelier view SHALL serve a local, loopback-only, read-only web page for humans showing an Atelier session as a graph. */
-    doc /* Reason: owner 2026-12-28 t469u/t469s2200, a visual desk of Atelier for humans, with graph features as top priority (t361u). */
+    doc /* Reason: owner decision 2026-12-28, a visual desk of Atelier for humans, with graph features as top priority (owner decision). */
     requirement loopbackOnly : InkReq {
       doc /* The local HTTP server SHALL bind 127.0.0.1 only and SHALL open no remote listener. */
     }
@@ -302,15 +302,23 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-02", "VER-03", "VER-04", "VER-05", "VER-06", "VER-07", "VER-08", "VER-09", "VER-10", "VER-12", "VER-13", "VER-14", "VER-15"); :>> group = "release";
   }
   requirement <'INK-R36'> ModelFirst : InkReq {
-    doc /* Product code SHALL trace to an INK-R id; a change to behaviour starts with a change to this model. */
-    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "release";
+    doc /* systemiragian shall let the user and agents develop changes to the project from a good model with appropriate algorithms, realised as good code that matches the model, as shown by desk_diff and stamp_verify, passes its checks before review, and stays simple to read. */
+    requirement previousBehaviour {
+      doc /* Product code SHALL trace to an INK-R id; a change to behaviour starts with a change to this model. */
+    }
+    doc /* Reason: Derived from inkmirage-platform@915953049ac9a1c95190e829846f5c24287cefaf SM-R-8 performWell, a requirement of the platform under SM-R-1. Model changes come first and code traces to requirements (INK-R36). desk_diff (INK-R07), desk_status (INK-R06) and stamp_verify (INK-R10, INK-R19) show whether local files match the desk model; existing requirement verifications and the release exam (INK-R35) check the code. */
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01", "VER-110"); :>> group = "release";
   }
 
-  /* ---------- Schematic digest into MemNet (owner card t813s4032, 2026-12-29) ---------- */
+  /* ---------- Schematic digest into MemNet (owner decision, 2026-12-29) ---------- */
   requirement <'INK-R48'> SchematicDigestTool : InkReq {
-    doc /* inkmiragian SHALL offer schematic_digest as its seventh MCP tool, and inkmiragian schematic digest <file> as the CLI command with the same result, reading an Autodesk Fusion / Eagle schematic (.sch XML) into a MemNet circuit graph. */
+    doc /* systemiragian shall let agents receive compact, graph-shaped context by default from its digest and desk tools, as digest summaries, diffs and graph slices that name the relevant nodes and their relations, instead of whole files or histories. */
+    requirement previousBehaviour {
+      doc /* inkmiragian SHALL offer schematic_digest as its seventh MCP tool, and inkmiragian schematic digest <file> as the CLI command with the same result, reading an Autodesk Fusion / Eagle schematic (.sch XML) into a MemNet circuit graph. */
+    }
     doc /* Thin tool: schematic_digest calls the schematic-digest package and returns its result unchanged (INK-R58). */
-    doc /* Reason: owner idea relayed 2026-12-29, edit the circuit in the knowledge graph, then project it as an Endleaf circuits document; owner card t813s4032 places it inside inkmiragian. */
+    doc /* Reason: owner idea relayed 2026-12-29, edit the circuit in the knowledge graph, then project it as an Endleaf circuits document; owner decision places it inside inkmiragian. */
+    doc /* Reason: Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. Existing compact outputs: schematic digest counts and warnings (INK-R48, INK-R58), mechanism graphs without raw CAD geometry (INK-R78, INK-R81), circuit graphs and netlist differences (INK-R89, INK-R92, INK-R93), desk status and diffs (INK-R06, INK-R07), and compact refusals (INK-R27). desk_pull still writes the requested desk files to the user's project (INK-R08); schematic_digest still returns the unchanged compact result of the schematic-digest package (INK-R58). */
     requirement inputs : InkReq {
       doc /* schematic_digest SHALL take file, doc, optional session, dryRun (default true) and prune (default false), and an optional local serve port. */
     }
@@ -329,7 +337,7 @@ package InkmiragianRequirements {
     requirement xmlGuards : InkReq {
       doc /* The XML reader SHALL resolve no DTD and no external entity, SHALL cap the file size, and SHALL refuse a non-XML or pre-version-6 .sch file with a code. */
     }
-    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21", "VER-22"); :>> group = "schematic-digest";
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21", "VER-22", "VER-107"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R49'> LocalMemNetServeWrite : InkReq {
@@ -442,7 +450,7 @@ package InkmiragianRequirements {
       }
       requirement playingInferred : InkReq {
         doc /* A task note whose part belongs to the current movement named by the symphony's latest progress row, and whose part has no done or blocker row yet, SHALL be playing. */
-        doc /* Reason: no Atelier row records a launch, so playing is inferred from the plan (owner card t545s2620). */
+        doc /* Reason: no Atelier row records a launch, so playing is inferred from the plan (owner decision). */
       }
       requirement playingLabel : InkReq {
         doc /* Score mode SHALL label each playing note as inferred from the current movement. */
@@ -617,7 +625,7 @@ package InkmiragianRequirements {
 
   requirement <'INK-R70'> AtelierScoreConciseText : InkReq {
     doc /* Score mode SHALL render each note, mark and Needs-you item as one short human-readable line while keeping the full raw row text available on demand. */
-    doc /* Reason: owner 2026-12-30 t555s2733; raw pipe-delimited row payloads clutter the score and slow scanning on both desktop and phone. */
+    doc /* Reason: owner decision 2026-12-30; raw pipe-delimited row payloads clutter the score and slow scanning on both desktop and phone. */
     requirement oneLineSummary : InkReq {
       doc /* Each rendered note, mark and Needs-you item SHALL show its state or kind plus a concise human summary of at most 100 characters, stripped of raw pipe-delimited key-value boilerplate and repeated symphony or kind prefixes. */
     }
@@ -752,6 +760,22 @@ package InkmiragianRequirements {
     :>> group = "local-graph";
   }
 
+  requirement <'INK-R141'> BoundedOperationPerformance : InkReq {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    attribute requirementId : String = "INK-R141";
+    doc /* systemiragian shall let the user and agents run digests, desk calls and local MemNet queries with bounded latency and bounded memory use, coming from a model-defined design with appropriate algorithms, with each operation completing within a latency limit of TBD and using at most TBD memory. */
+    doc /* Reason: Derived from inkmirage-platform@915953049ac9a1c95190e829846f5c24287cefaf SM-R-8 performWell, a requirement of the platform under SM-R-1. Existing requirements describe retries and row caps (INK-R38, INK-R55, INK-R78, INK-R91) but set no latency or memory limit for these operations. Incremental refresh (INK-R67) and bounded responses (INK-R104) reduce the work of repeated reads. TBD: latency limit for digests, desk calls and local MemNet queries. TBD: memory limit for these operations. TBD: reference input size for measuring both limits. */
+    requirement modelDefinedAlgorithms {
+      doc /* The performance of systemiragian SHALL come from a model-defined design with appropriate algorithms: bounded-complexity digest, diff and graph-slice algorithms, with no whole-file or whole-history scans where a graph query suffices. Each such algorithm and its complexity bound SHALL trace to this model before the code implements it. TBD: complexity bounds for digest, diff and graph-slice algorithms. */
+    }
+    requirement exceeded {
+      doc /* When an operation reaches its latency limit or memory limit, systemiragian SHALL stop that operation and report a refusal or a clearly marked partial result, without saving to any online desk. */
+    }
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-111", "VER-112");
+    :>> group = "performance";
+  }
+
 }
 
 
@@ -772,5 +796,37 @@ package SystemiragianLocalLessonsVerification {
       verify LessonTransferThroughDesks;
     }
     doc /* With a local MemNet, a mock product desk and a mock online MemNet reachable over mock loopback, tailnet and public addresses: send a lesson stored under INK-R139 to the mock desk and confirm one proposal under the user's own desk key and no saved change before a human Save. Read a different lesson from the mock desk and confirm it is stored unchanged in the local MemNet. Repeat with the desk unavailable, refusing, read-only and redirecting to the mock online MemNet: confirm refusal where the transfer cannot proceed, no write to either graph and no followed redirect. Confirm through all recorded connections that systemiragian never connects to the mock online MemNet and that no credential appears in any output. */
+  }
+
+  verification def <'VER-107'> VerifyCompactGraphContext {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    objective {
+      verify SchematicDigestTool;
+    }
+    doc /* Use fixtures with a large source schematic, mechanism, circuit, desk file and history. Call each digest tool and the read-only desk status and diff tools with default inputs: confirm the responses contain digest summaries, differences or graph nodes and relations, and do not contain the whole source files or histories. Make one file on the desk differ from the local file and confirm desk_diff returns that difference. Confirm schematic_digest still returns the schematic-digest package result unchanged. */
+  }
+
+  verification def <'VER-110'> VerifyGoodCodeChanges {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    objective {
+      verify ModelFirst;
+    }
+    doc /* For a code change and its model change, confirm the model change was saved first and the code traces to its requirement ids. Use desk_diff and stamp_verify: confirm matching desk files pass, and a changed local desk file is shown as a difference and fails stamp_verify. Confirm the change's verification checks pass before it is proposed for review. Inspect the change and confirm it is no more complex than the modelled behaviour needs and introduces no duplicate implementation. */
+  }
+
+  verification def <'VER-111'> VerifyBoundedOperationPerformance {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    objective {
+      verify BoundedOperationPerformance;
+    }
+    doc /* Once the TBD limits and reference input are decided, measure the elapsed time and peak memory of each digest tool, a desk call and a local MemNet query on the reference input: confirm each completes within its latency limit and uses no more than its memory limit. Simulate a slow desk, a slow digest and a large local graph that reach each limit: confirm the operation stops, reports a refusal or a clearly marked partial result, and saves nothing to an online desk. */
+  }
+
+  verification def <'VER-112'> VerifyModelDefinedAlgorithms {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    objective {
+      verify BoundedOperationPerformance;
+    }
+    doc /* Inspect the model for the digest, diff and graph-slice algorithms and their complexity bounds, and trace each to its implementing code. Run a digest, a repeated digest of unchanged input, desk_diff and a graph-slice query against instrumented fixtures that contain a large unrelated graph, unrelated files and a long history. Confirm that the repeated digest uses recorded content hashes, that desk_diff and the graph-slice query return the expected result, and that whenever a graph query suffices the operation queries the graph rather than scanning whole files or histories. Measure the work as the fixture grows and confirm it stays within the TBD complexity bounds once they are decided. */
   }
 }
