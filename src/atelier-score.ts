@@ -1,3 +1,4 @@
+import { closeOutcome, clip, firstLineSegments, movementIn, partRef, summarize, type CloseOutcome } from "./atelier-text.js";
 import { createAtelierSession, type AtelierRefusal, type AtelierSession, type SessionRow } from "./atelier-session.js";
 import { scrub } from "./errors.js";
 
@@ -9,11 +10,14 @@ import { scrub } from "./errors.js";
  */
 export type ScoreNoteState = "waiting" | "playing" | "done" | "blocker" | "escalate";
 export type ScoreReviewScope = "scoreCheck" | "boundary" | "finalCombined";
+export type ScoreCloseState = CloseOutcome;
 
 export interface ScoreEvent {
   rowId: string;
   kind: string;
-  label: string;
+  /** INK-R70: one short human line, and the whole row for on-demand inspection. */
+  summary: string;
+  rawText: string;
 }
 
 export interface ScoreNote {
@@ -23,7 +27,12 @@ export interface ScoreNote {
   noteState: ScoreNoteState;
   stateInferred: boolean;
   held: boolean;
+  /** INK-R70 */
+  summary: string;
+  rawText: string;
   testGateRowIds: string[];
+  /** Display only: the test-gate rows of testGateRowIds. */
+  testGates: ScoreEvent[];
   /** Display only: the part's done, blocker and escalate rows in row order. */
   history: ScoreEvent[];
   /** Display only. */
@@ -49,8 +58,9 @@ export interface ScoreMark {
   kind: "move" | "steer" | "replan" | "handoff" | "stop";
   movement?: number;
   partIds: string[];
-  /** Display only. */
-  label: string;
+  /** INK-R70 */
+  summary: string;
+  rawText: string;
 }
 export interface ScoreReview {
   rowId: string;
@@ -58,6 +68,8 @@ export interface ScoreReview {
   boundaryId?: string;
   result?: string;
   movement?: number;
+  /** Display only. */
+  rawText: string;
 }
 export interface ScoreSymphony {
   askRowId: string;
@@ -71,6 +83,9 @@ export interface ScoreSymphony {
   recomputedCounts?: string;
   progressMismatch: boolean;
   marks: ScoreMark[];
+  /** INK-R72 */
+  closeState: ScoreCloseState;
+  /** True only when closeState is closed. */
   closed: boolean;
   /** Display only: the movements the plan rows list, in order (the measures). */
   movements: number[];
@@ -78,7 +93,7 @@ export interface ScoreSymphony {
   parts: Array<{ partId: string; title: string }>;
   reviews: ScoreReview[];
   /** Display only: conductor acceptance per movement (digest rows). */
-  digests: Array<{ rowId: string; movement: number }>;
+  digests: Array<{ rowId: string; movement: number; rawText: string }>;
   /** Display only: ask and plan rows, on the orchestrator's staff. */
   openingRows: ScoreEvent[];
   closeRow?: ScoreEvent;
@@ -87,6 +102,8 @@ export interface ScoreSoloLine {
   rowIds: string[];
   label: string;
   noteState: ScoreNoteState;
+  /** INK-R70: the brief and state rows, shown on demand. */
+  rawText: string;
 }
 export interface UnplacedRow {
   rowId: string;
@@ -95,7 +112,9 @@ export interface UnplacedRow {
 export interface NeedsYouItem {
   rowId: string;
   kind: "pendingClose" | "ownerBlocker" | "saveWaiting";
+  /** INK-R70 */
   label: string;
+  rawText: string;
 }
 export interface AtelierScoreSnapshot {
   sessionName: string;
@@ -126,9 +145,6 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 
 /* ---------- row text ---------- */
 
-/** The server writes link segments ("part-of: r00000001") at the end of the first line; links carry the same edges. */
-const EDGE_SEGMENT = /^(part-of|dep|depends-on|cites|replaces|task)\s*:\s*(r\d{8}[\s,]*)+$/i;
-
 interface Parsed extends ScoreRow {
   order: number;
   lines: string[];
@@ -137,7 +153,7 @@ interface Parsed extends ScoreRow {
 
 function parse(row: ScoreRow, order: number): Parsed {
   const lines = row.text.split("\n");
-  const segments = lines[0]!.split("|").map((s) => s.trim()).filter((s) => s !== "" && !EDGE_SEGMENT.test(s));
+  const segments = firstLineSegments(row.text);
   return { ...row, order, lines, segments };
 }
 
@@ -152,17 +168,13 @@ function fields(p: Parsed, ...names: string[]): string[] {
 }
 const field = (p: Parsed, ...names: string[]): string | undefined => fields(p, ...names)[0];
 
-function movementIn(value: string | undefined): number | undefined {
-  const m = value === undefined ? null : /^\s*M?(\d{1,3})\b/i.exec(value);
-  return m ? Number(m[1]) : undefined;
-}
 const movementOf = (p: Parsed): number | undefined => movementIn(field(p, "movement"));
 
 const byRev = (a: Parsed, b: Parsed): number => (a.rev === b.rev ? a.order - b.order : a.rev < b.rev ? -1 : 1);
 const latest = (rows: Parsed[]): Parsed | undefined => [...rows].sort(byRev).at(-1);
 
 const headline = (p: Parsed): string => p.segments.join(" | ").slice(0, 160);
-const event = (p: Parsed): ScoreEvent => ({ rowId: p.h, kind: p.kind, label: headline(p) });
+const event = (p: Parsed): ScoreEvent => ({ rowId: p.h, kind: p.kind, summary: summarize(p.kind, p.text), rawText: p.text });
 
 const READ_KINDS = new Set(["ask", "plan", "task", "test-gate", "done", "blocker", "escalate", "move", "review", "digest", "progress", "close", "steer", "replan", "handoff", "stop"]);
 const STATE_KINDS = new Set(["done", "blocker", "escalate"]);
@@ -299,7 +311,7 @@ function readReview(p: Parsed): ScoreReview[] {
     p.segments.map((s) => /^(?:(?:verdict|result)\s*:\s*)?(pass|fix|fail|block)$/i.exec(s)?.[1]).find((v) => v !== undefined)?.toLowerCase() ??
     /^(pass|fix|fail|block)\b/i.exec(field(p, "verdict", "result") ?? "")?.[1]?.toLowerCase();
   const movement = movementOf(p);
-  const common = { rowId: p.h, ...(result ? { result } : {}), ...(movement !== undefined ? { movement } : {}) };
+  const common = { rowId: p.h, rawText: p.text, ...(result ? { result } : {}), ...(movement !== undefined ? { movement } : {}) };
   const out: ScoreReview[] = [];
   if (/\bscore\b/i.test(scope)) out.push({ ...common, scope: "scoreCheck" });
   for (const m of scope.matchAll(/\bboundary\s+(B\d{1,3})\b/gi)) out.push({ ...common, scope: "boundary", boundaryId: m[1]!.toUpperCase() });
@@ -368,7 +380,10 @@ function rebuildSymphony(ask: Parsed, members: Parsed[], unplaced: UnplacedRow[]
       noteState: last ? (last.kind as ScoreNoteState) : inferred ? "playing" : "waiting",
       stateInferred: inferred,
       held: false,
+      summary: (last && summarize(last.kind, last.text)) || clip(title, 100) || summarize(t.kind, t.text),
+      rawText: t.text,
       testGateRowIds: [],
+      testGates: [],
       history: rows.map(event),
       title,
     });
@@ -395,7 +410,10 @@ function rebuildSymphony(ask: Parsed, members: Parsed[], unplaced: UnplacedRow[]
     const named = partsNamed(g, tasks, stateParts);
     const on = named.parts.map((x) => noteOfPart.get(x)).filter((n): n is ScoreNote => n !== undefined);
     if (!on.length) miss(g, named.reason ?? "the part it checks is not placed");
-    for (const n of on) n.testGateRowIds.push(g.h);
+    for (const n of on) {
+      n.testGateRowIds.push(g.h);
+      n.testGates.push(event(g));
+    }
   }
 
   const reviews: ScoreReview[] = [];
@@ -435,7 +453,7 @@ function rebuildSymphony(ask: Parsed, members: Parsed[], unplaced: UnplacedRow[]
     const named = partsNamed(m, tasks, stateParts);
     const on = named.parts.map((x) => noteOfPart.get(x)).filter((n): n is ScoreNote => n !== undefined);
     if (!on.length) miss(m, named.reason ?? "the part it moves is not placed");
-    else marks.push({ rowId: m.h, kind: "move", movement: on[0]!.movement, partIds: on.map((n) => n.partId), label: headline(m) });
+    else marks.push({ rowId: m.h, kind: "move", movement: on[0]!.movement, partIds: on.map((n) => n.partId), summary: summarize(m.kind, m.text), rawText: m.text });
   }
   for (const kind of ["steer", "replan", "handoff", "stop"] as const) {
     for (const m of live(kind)) {
@@ -448,7 +466,7 @@ function rebuildSymphony(ask: Parsed, members: Parsed[], unplaced: UnplacedRow[]
       else if (movement === undefined && !partIds.length) miss(m, "states no movement and names no part");
       // With neither a listed movement nor a part there is nowhere to draw it, so it is only listed as unplaced.
       if (movement === undefined && !partIds.length) continue;
-      marks.push({ rowId: m.h, kind, partIds, label: headline(m), ...(movement !== undefined ? { movement } : {}) });
+      marks.push({ rowId: m.h, kind, partIds, summary: summarize(m.kind, m.text), rawText: m.text, ...(movement !== undefined ? { movement } : {}) });
     }
   }
 
@@ -456,7 +474,7 @@ function rebuildSymphony(ask: Parsed, members: Parsed[], unplaced: UnplacedRow[]
   for (const d of live("digest")) {
     const movement = movementOf(d);
     if (movement === undefined || !listed.has(movement)) miss(d, movement === undefined ? "digest row states no movement" : `movement M${movement} is not listed by any plan row`);
-    else digests.push({ rowId: d.h, movement });
+    else digests.push({ rowId: d.h, movement, rawText: d.text });
   }
 
   // INK-R60 progressCounts, progressMismatch: latest done or blocker row per part.
@@ -471,7 +489,10 @@ function rebuildSymphony(ask: Parsed, members: Parsed[], unplaced: UnplacedRow[]
   }
 
   const close = latest(live("close"));
-  const label = field(ask, "label") ?? field(ask, "symphony") ?? headline(ask);
+  const closeState = close ? closeOutcome(close.text) : "open";
+  // INK-R72, INK-R64: a close row that states neither outcome is listed rather than read as closed or pending.
+  if (close && closeState === "open") miss(close, "close row states neither a pending nor a merged or closed outcome");
+  const label = field(ask, "label") ?? field(ask, "symphony") ?? (summarize(ask.kind, ask.text) || headline(ask));
   return {
     askRowId: ask.h,
     label: label.slice(0, 120),
@@ -480,7 +501,8 @@ function rebuildSymphony(ask: Parsed, members: Parsed[], unplaced: UnplacedRow[]
     boundaries,
     progressMismatch: counts !== null && (Number(counts[1]) !== done || Number(counts[4]) !== blocked),
     marks,
-    closed: close !== undefined,
+    closeState,
+    closed: closeState === "closed",
     movements: plan.movements,
     parts: [...parts.values()].sort((a, b) => a.movement - b.movement || a.partId.localeCompare(b.partId, "en", { numeric: true })).map(({ partId, title }) => ({ partId, title })),
     reviews,
@@ -508,10 +530,14 @@ function needsYouFrom(rows: Parsed[], superseded: Set<string>, labelOf: (h: stri
   const out: NeedsYouItem[] = [];
   for (const r of rows) {
     if (superseded.has(r.h)) continue;
-    const add = (kind: NeedsYouItem["kind"]): void => void out.push({ rowId: r.h, kind, label: `${labelOf(r.h)}${headline(r)}` });
+    const add = (kind: NeedsYouItem["kind"]): void => {
+      const said = [kind === "pendingClose" ? undefined : partRef(r.text), summarize(r.kind, r.text) || r.kind].filter(Boolean).join(" ");
+      // INK-R70: short enough that the page's lead words keep the line within 100 characters.
+      out.push({ rowId: r.h, kind, label: clip(`${labelOf(r.h)}${said}`, 72), rawText: r.text });
+    };
     const first = r.lines[0]!;
     if (r.kind === "close") {
-      if (r.segments.some((s) => /^pending$/i.test(s))) add("pendingClose");
+      if (closeOutcome(r.text) === "awaitingMerge") add("pendingClose");
     } else if (SAVE_KINDS.has(r.kind) && savePending(first)) add("saveWaiting");
     else if (r.kind === "blocker" && (/^owner\b/i.test(field(r, "needs", "reported to", "to") ?? "") || /\breported to (the )?owner\b/i.test(first))) add("ownerBlocker");
   }
@@ -585,7 +611,7 @@ export function rebuildScore(sessionName: string, input: ScoreRow[]): AtelierSco
     const label = [field(b, "solo"), ...goal].filter(Boolean).join(": ") || headline(b);
     const rowIds = [...askRows.map((a) => a.h), b.h, ...states.map((s) => s.h)];
     for (const h of rowIds) labels.set(h, `solo ${field(b, "solo") ?? ""}: `);
-    soloLines.push({ rowIds, label: label.slice(0, 160), noteState: last ? (last.kind as ScoreNoteState) : "waiting" });
+    soloLines.push({ rowIds, label: clip(label, 90), rawText: [b, ...states].map((x) => x.text).join("\n\n"), noteState: last ? (last.kind as ScoreNoteState) : "waiting" });
     if (last?.kind === "done") for (const s of states) if (s.kind === "blocker") superseded.add(s.h);
     if (last?.kind === "done") superseded.add(b.h);
   }
@@ -619,7 +645,9 @@ export function rebuildScore(sessionName: string, input: ScoreRow[]): AtelierSco
       for (const r of list) if (r.kind === kind && r !== last) superseded.add(r.h);
     }
     const close = latest(list.filter((r) => r.kind === "close"));
-    if (close?.segments.some((x) => /^(merged|killed|shipped|abandoned)$/i.test(x))) for (const r of list) superseded.add(r.h);
+    // Only the latest close row speaks; a merged or closed one answers everything in the symphony.
+    for (const r of list) if (r.kind === "close" && r !== close) superseded.add(r.h);
+    if (close && s.closeState === "closed") for (const r of list) superseded.add(r.h);
     return s;
   });
 
