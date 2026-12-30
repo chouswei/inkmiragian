@@ -1,4 +1,5 @@
 import { assertDeskName, assertSafeUrl, currentSlug, DEFAULT_ACCOUNT_HOST, hostSlug, listProfiles, loadLegacyLinks, loadProfile, saveLegacyLink, saveProfile, setCurrent, type AccountProfile, type DeskLink } from "./config.js";
+import { ATELIER_KEY_NAME, ATELIER_TICKET_NAME } from "./adapters/atelier.js";
 import { DATUMLEAF_FACE_URL } from "./adapters/datumleaf.js";
 import { Refusal } from "./errors.js";
 import type { SecretStore } from "./store.js";
@@ -259,6 +260,33 @@ export async function heldSecrets(d: AccountDeps): Promise<string[]> {
   if (c) out.push(c.tokens.accessToken, ...(c.tokens.refreshToken ? [c.tokens.refreshToken] : []));
   for (const l of await loadLegacyLinks(d.dir)) {
     const k = await d.store.get(`desk:${l.desk}`);
+    if (k) out.push(k);
+  }
+  return out;
+}
+
+/** INK-R136: the access token of the current account, renewed when it is about to expire; null when not signed in. */
+export async function accountCredential(d: AccountDeps): Promise<string | null> {
+  let c = await current(d);
+  if (c && Date.parse(c.profile.expiresAt) - 60_000 <= d.now()) {
+    if (c.tokens.refreshToken) {
+      await refresh(d);
+      c = await current(d);
+    } else if (Date.parse(c.profile.expiresAt) <= d.now()) return null;
+  }
+  return c?.tokens.accessToken ?? null;
+}
+
+/** INK-R131: every stored credential, of every signed-in account and linked desk, for exact-value redaction. */
+export async function storedSecrets(d: AccountDeps): Promise<string[]> {
+  const out: string[] = [];
+  for (const slug of await listProfiles(d.dir)) {
+    const t = await readTokens(d, slug);
+    if (t) out.push(t.accessToken, ...(t.refreshToken ? [t.refreshToken] : []));
+  }
+  const desks = new Set([ATELIER_KEY_NAME, ATELIER_TICKET_NAME, ...(await loadLegacyLinks(d.dir)).map((l) => `desk:${l.desk}`)]);
+  for (const name of desks) {
+    const k = await d.store.get(name);
     if (k) out.push(k);
   }
   return out;

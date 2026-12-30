@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New `report_feedback` MCP tool and `systemiragian feedback` command (INK-R128 to INK-R138, VER-93 to VER-102, #15): one sentence of at most 280 characters, with keys, tokens and credentials redacted, sent with your account sign-in to the feedback server set in `SYSTEMIRAGIAN_FEEDBACK_URL`. There is no default URL. Only the npm package side is built; the feedback server and the account service product entry are not part of this change.
+
 ## 0.5.1
 
 Traces to the SysMLEdge desk inkmiragian@e67d6aa4 (exported in #52, merged as 7a0c83a).

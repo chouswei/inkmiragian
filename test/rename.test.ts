@@ -191,7 +191,7 @@ test("INK-R113 INK-R125 the alias is told from argv[1] and announced once", () =
   assert.deepEqual(said, [ALIAS_NOTICE]);
 });
 
-test("VER-79 INK-R114 both commands serve MCP as systemiragian with the same ten unprefixed tools", async () => {
+test("VER-79 INK-R114 both commands serve MCP as systemiragian with the same eleven unprefixed tools", async () => {
   const { prefix } = await installedOnce();
   const home = await scratch("ink-home-");
   const lists: unknown[] = [];
@@ -201,7 +201,7 @@ test("VER-79 INK-R114 both commands serve MCP as systemiragian with the same ten
     try {
       assert.equal(c.getServerVersion()?.name, "systemiragian");
       const { tools } = await c.listTools();
-      assert.deepEqual(tools.map((t) => t.name).sort(), ["circuit_digest", "desk_call", "desk_diff", "desk_pull", "desk_status", "desks_list", "graph_view", "mechanism_digest", "schematic_digest", "stamp_verify"]);
+      assert.deepEqual(tools.map((t) => t.name).sort(), ["circuit_digest", "desk_call", "desk_diff", "desk_pull", "desk_status", "desks_list", "graph_view", "mechanism_digest", "report_feedback", "schematic_digest", "stamp_verify"]);
       assert.deepEqual(tools.map((t) => t.name).sort(), [...TOOL_NAMES].sort());
       lists.push(tools);
     } finally {
