@@ -1,9 +1,10 @@
 projectId: inkmiragian
-rev: ff9b774cc9553736bc26b981d50d16d7abc3e5a5
+rev: 78e0466dcecf842b520837c2e714b78896ee4163
 desk: sysmledge
 stampVersion: 2
 file: sysml-models/applied/inkmiragian-librepcb-bridge-v1.sysml 68410c13aafb4042c743e50bf1b2463f81348c117049982ff7a990b1854dd74e
 file: sysml-models/applied/inkmiragian-mechanism-digest-v1.sysml d643bf7394e33c6bd96fc9f0f9d69d48365df6a69cd2af6a10f1f8c4cb7ed169
+file: sysml-models/applied/inkmiragian-view-v1.sysml 68c8bb21d3d29cf13abf5af1f08df2983cd328aebdb99b6110073b8f1b047649
 file: sysml-models/models/behaviour-inkmiragian.sysml 6ab972a379cbac6868273d13a28845d8d821cbad516596ed48cee69ecb07ab9d
 file: sysml-models/models/deploy-inkmiragian.sysml 8a228917b806f627a9b422c46cff3c6b606394b59d470364a1ec1c9f639b41e4
 file: sysml-models/models/interfaces-inkmiragian.sysml 23d64220e5bc0f9b134fb16341938fd0602a90d5b62108bbece924d2461e539a
