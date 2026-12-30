@@ -8,7 +8,10 @@ the fallbacks for the `INKMIRAGIAN_` environment variables, the `inkmiragian` co
 `inkmiragian` keychain entries, each with one warning on stderr. The final `inkmiragian` 0.5.0 npm package only forwards
 to `systemiragian`. The SysMLEdge desk id, client id, `botName`, graph view format and service hosts are unchanged.
 
-Traces to the SysMLEdge desk inkmiragian@ff9b774 (exported in #43, merged as 39eb35f).
+Traces to the SysMLEdge desk inkmiragian@d2623631 (exported in #50, merged as 78b888e).
+
+- New read-only `systemiragian view` command and `graph_view` MCP tool (INK-R101 to INK-R110, #48). They draw a desk's working graph: overview, neighbourhood, traversal and outline, with filters by node and edge kind. Offline viewing reads the user's local MemNet.
+- `schematic_digest` uses schematic-digest 0.2.0. Segment and label nodes are keyed by content, not by file position, so inserting a segment before an edited one no longer moves that hand edit to the new segment. A hand edit whose key no longer matches exactly one node is reported stale.
 
 - New `mechanism_digest` MCP tool and `inkmiragian mechanism digest <file>` command (INK-R78 to INK-R85, VER-48 to VER-54, #41). They read a local SolidCraft assembly through headless solidcraft-cli, for tested versions only, into a CAD-independent MemNet mechanism graph: parts, occurrences, joints, degrees of freedom, mass properties and BOM data. A dry run is the default. With staging requested, a proposal is staged on the user's Solidleaf desk, and Save stays with a human.
 - New `circuit_digest` MCP tool (the ninth tool) and `inkmiragian circuit digest <file>` command for PCBCraft (INK-R86 to INK-R96, VER-55 to VER-62, #44). They read a native PCBCraft project through headless pcbcraft-cli in read-only mode, for tested versions only, into the user's MemNet. Read-back compares the schematic netlist, the board netlist and the BOM with the last human-saved circuit on Copperleaf and stages one proposal. Board-only edits and out_of_sync states are flagged. Update PCB is desk-gated: preview, then a human Save on Copperleaf, then apply. The existing schematic_digest readers are unchanged.
