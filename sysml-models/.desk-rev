@@ -1,11 +1,13 @@
 projectId: inkmiragian
-rev: e67d6aa4fa651b212e974b4afffcfdc13ac8eb85
+rev: 64ab0f568eec68cb50d4a4a8d43ce3bba2bc3591
 desk: sysmledge
 stampVersion: 2
 file: sysml-models/applied/inkmiragian-librepcb-bridge-v1.sysml 68410c13aafb4042c743e50bf1b2463f81348c117049982ff7a990b1854dd74e
 file: sysml-models/applied/inkmiragian-mechanism-digest-v1.sysml d643bf7394e33c6bd96fc9f0f9d69d48365df6a69cd2af6a10f1f8c4cb7ed169
 file: sysml-models/applied/inkmiragian-view-v1.sysml 68c8bb21d3d29cf13abf5af1f08df2983cd328aebdb99b6110073b8f1b047649
+file: sysml-models/applied/systemiragian-copperleaf-public-web-v1.sysml 3d5c4410f9d077354ed7e9c34553f4a16f5ce315768cc25288dc936e9467bc33
 file: sysml-models/applied/systemiragian-rename-v1.sysml a986857de0626328688b127d27f34f7efe9b551d3667357ec9b8ebee3671ccf9
+file: sysml-models/applied/systemiragian-report-feedback-v1.sysml dc847cf0c94d8e3a0764e36324cc2ae5f801428f85f7098f77d3295c1581df89
 file: sysml-models/models/behaviour-inkmiragian.sysml 6ab972a379cbac6868273d13a28845d8d821cbad516596ed48cee69ecb07ab9d
 file: sysml-models/models/deploy-inkmiragian.sysml 8a228917b806f627a9b422c46cff3c6b606394b59d470364a1ec1c9f639b41e4
 file: sysml-models/models/interfaces-inkmiragian.sysml 23d64220e5bc0f9b134fb16341938fd0602a90d5b62108bbece924d2461e539a
