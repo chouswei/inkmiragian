@@ -64,7 +64,8 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-09"); :>> group = "tools";
   }
   requirement <'INK-R12'> NoPropose : InkReq {
-    doc /* v1 SHALL NOT offer desk_propose or any tool that writes to an online desk. */
+    doc /* inkmiragian SHALL NOT save, commit or merge on any online desk; its only write to an online desk SHALL be staging proposals as INK-R84 and INK-R85 allow, under the user's own desk key; the human-gated Save SHALL remain with the desk. */
+    doc /* Reason: preserves the human Save on every online desk while allowing mechanism digest proposals to be staged for review. */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01", "VER-09"); :>> group = "tools";
   }
   requirement <'INK-R13'> PrIsHumanGate : InkReq {
@@ -155,7 +156,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "tools";
   }
   requirement <'INK-R28'> MutatingAnnotation : InkReq {
-    doc /* desk_pull SHALL be annotated mutating in MCP tool annotations; schematic_digest SHALL be annotated mutating only when dryRun is false (INK-R48); all other tools read-only. */
+    doc /* desk_pull SHALL be annotated mutating in MCP tool annotations; schematic_digest SHALL be annotated mutating only when dryRun is false (INK-R48); mechanism_digest SHALL be annotated mutating only when dryRun is false (INK-R78); all other tools read-only. */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-03"); :>> group = "tools";
   }
   requirement <'INK-R33'> Idempotent : InkReq {

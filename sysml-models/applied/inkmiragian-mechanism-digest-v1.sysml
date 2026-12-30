@@ -1,0 +1,421 @@
+/*
+  inkmiragian -- mechanism_digest, authenticated tailnet MemNet writes, and Solidleaf proposal staging.
+  Model-first slice extending the existing schematic_digest pattern.
+*/
+
+package InkmiragianMechanismInterfaces {
+  private import ScalarValues::*;
+  private import ISQ::*;
+  private import InkmiragianInterfaces::*;
+
+  enum def MechanismNodeKind {
+    doc /* Node kinds of the CAD-independent MemNet mechanism graph written by mechanism_digest (INK-R81). */
+    enum MechDoc;
+    enum MechPart;
+    enum MechOcc;
+    enum MechBody;
+    enum MechJoint;
+    enum MechParam;
+  }
+
+  enum def MechanismEdgeKind {
+    doc /* Edge kinds of the CAD-independent MemNet mechanism graph written by mechanism_digest (INK-R81). */
+    enum hasPart;
+    enum instanceOf;
+    enum childOf;
+    enum bodyOf;
+    enum jointA;
+    enum jointB;
+    enum coupledTo;
+    enum rigidWith;
+    enum dependsOn;
+    enum fixedToGround;
+  }
+
+  enum def MechanismJointKind {
+    doc /* Kinematic joint kinds emitted by SolidCraft headless evaluation (INK-R81). */
+    enum rigid;
+    enum revolute;
+    enum slider;
+    enum cylindrical;
+    enum pinSlot;
+    enum planar;
+    enum ball;
+  }
+
+  enum def MechanismRefusalCode {
+    doc /* Compact machine codes returned by mechanism_digest, tailnet MemNet writes, and Solidleaf staging (INK-R78 to INK-R85). */
+    enum solidcraftNotFound;
+    enum unpinnedSolidcraft;  /* CLI version is absent from the tested CLI allowlist (INK-R79). */
+    enum unknownFormatVersion;
+    enum solidcraftFailed;
+    enum urdfNotPrimary;
+    enum unauthenticatedEndpoint;
+    enum nonTailnetRemoteHost;
+    enum staleDeskBase;
+    enum concurrentDeskConflict;
+    enum saveForbidden;
+  }
+
+  enum def MemNetTransportMode {
+    doc /* Allowed transports for MemNet writes: local loopback or authenticated tailnet (INK-R83). */
+    enum loopbackHttp;
+    enum tailnetHttps;
+  }
+
+  attribute def TailnetMemNetEndpoint {
+    doc /* Target MemNet endpoint configuration for mechanism_digest writes (INK-R83). Credentials come from KeyStore, never from tool inputs or results. */
+    attribute endpointUrl : String;
+    attribute transportMode : MemNetTransportMode;
+    attribute requiresBearerAuth : Boolean = true;
+  }
+
+  attribute def MechanismDigestInput {
+    doc /* Input of mechanism_digest and inkmiragian mechanism digest (INK-R78, INK-R79, INK-R83). No credential field. */
+    attribute filePath : String;
+    attribute docKey : String;
+    attribute sessionKey : String[0..1];
+    attribute memnetEndpoint : String[0..1];
+    attribute dryRun : Boolean = true;
+    attribute prune : Boolean = false;
+    attribute crossCheckUrdf : Boolean = false;
+    attribute stageToSolidleaf : Boolean = false;
+    attribute solidleafProject : String[0..1];
+  }
+
+  attribute def MechanismDigestResult {
+    doc /* Result of mechanism_digest (INK-R78, INK-R80, INK-R81, INK-R84). Holds no session secret or token. */
+    attribute dryRun : Boolean;
+    attribute sourceSha256 : String;
+    attribute canonicalGraphHash : String;
+    attribute solidcraftVersion : String;
+    attribute cadFormatVersion : String;
+    attribute noop : Boolean;
+    attribute nodeCounts : String[0..*];
+    attribute edgeCounts : String[0..*];
+    attribute totalDof : Integer;
+    attribute totalMass : MassValue;
+    attribute warnings : String[0..*];
+    attribute urdfCrossCheckSummary : String[0..1];
+    attribute created : Integer;
+    attribute updated : Integer;
+    attribute unchanged : Integer;
+    attribute stale : Integer;
+    attribute pruned : Integer;
+    attribute stagedProposalId : String[0..1];
+    attribute stagedBaseRev : String[0..1];
+  }
+
+  attribute def SolidleafDigestProposal {
+    doc /* Proposal payload staged onto a Solidleaf desk; never auto-saved (INK-R84, INK-R85). */
+    attribute projectId : String;
+    attribute baseRev : String;
+    attribute docKey : String;
+    attribute sourceSha256 : String;
+    attribute canonicalGraphHash : String;
+    attribute solidcraftVersion : String;
+    attribute cadFormatVersion : String;
+    attribute humanSaveRequired : Boolean = true;
+  }
+
+  attribute def SolidCraftTestedVersions {
+    doc /* Explicit compatibility allowlists shipped with inkmiragian; changed only by a tested inkmiragian release (INK-R79). */
+    attribute cliVersions : String[1..*] = ("0.77.0");
+    attribute scFormatVersions : String[1..*] = ("solidcraft/107");
+  }
+
+  attribute testedSolidCraftVersions : SolidCraftTestedVersions;
+
+  port def SolidCraftHeadlessPort {
+    doc /* Local stdio MCP bridge to a tested solidcraft-cli mcp --headless --in <file> (INK-R79). */
+    attribute testedCliVersions : String[1..*] = testedSolidCraftVersions.cliVersions;
+    attribute testedScFormatVersions : String[1..*] = testedSolidCraftVersions.scFormatVersions;
+    out item mcpRequest : String;
+    in item mcpReply : String;
+  }
+
+  port def TailnetMemNetPort {
+    doc /* Authenticated MemNet write interface over loopback or tailnet (INK-R83). */
+    out item graphWriteBatch : String;
+    in item graphWriteAck : String;
+  }
+
+  port def SolidleafStagePort {
+    doc /* Proposal-only staging interface to the online Solidleaf desk; exposes no Save operation (INK-R84, INK-R85). */
+    out item stageRequest : SolidleafDigestProposal;
+    in item stageReply : String;
+  }
+
+  action def MechanismDigest {
+    doc /* Thin tool: drives mechanism-digest against tested SolidCraft headless CLI/MCP, writes to local or authenticated tailnet MemNet, and optionally stages a proposal on Solidleaf without saving (INK-R78 to INK-R85). */
+    in input : MechanismDigestInput;
+    out result : MechanismDigestResult;
+  }
+
+  attribute def MechanismDigestDependency {
+    doc /* Standalone mechanism-digest package invoked by inkmiragian mechanism_digest (INK-R78). */
+    attribute packageName : String = "mechanism-digest";
+    attribute testedCliVersions : String[1..*] = testedSolidCraftVersions.cliVersions;
+    attribute testedScFormatVersions : String[1..*] = testedSolidCraftVersions.scFormatVersions;
+  }
+}
+
+package InkmiragianMechanismRequirements {
+  private import ScalarValues::*;
+  private import InkmiragianInterfaces::*;
+  private import InkmiragianRequirements::*;
+  private import InkmiragianMechanismInterfaces::*;
+
+  requirement <'INK-R78'> MechanismDigestTool : InkReq {
+    subject digester : MechanismDigest;
+    attribute requirementId : String = "INK-R78";
+    doc /* inkmiragian SHALL expose mechanism_digest as an MCP tool and inkmiragian mechanism digest as a CLI command, defaulting dryRun to true and prune to false, prefixing every node with docKey, enforcing the target session row cap, storing no raw CAD geometry, and exposing no credentials in inputs or results. */
+    doc /* Reason: extends the established schematic_digest pattern to mechanical assemblies for any user running local parametric CAD. */
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-48");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R79'> PinnedSolidCraftRuntime : InkReq {
+    subject digester : MechanismDigest;
+    attribute requirementId : String = "INK-R79";
+    doc /* mechanism_digest SHALL obtain solved assembly facts from a SolidCraft headless CLI MCP server over stdio and SHALL refuse, without writing, any CLI version that is not on the explicit tested CLI version allowlist (unpinnedSolidcraft) or any .sc format version that is not on the explicit tested .sc format version allowlist (unknownFormatVersion), matching each version exactly against testedSolidCraftVersions. */
+    doc /* Reason: SolidCraft is pre-1.0 with frequent format changes, and solved joint axes, DoF and mass require SolidCraft rebuild rather than raw ZIP parsing. */
+    requirement updateTestedVersions {
+      doc /* inkmiragian SHALL change the tested CLI and .sc format version allowlists only through a tested release of inkmiragian. */
+      doc /* Reason: keeps callers and newly published SolidCraft releases from enabling untested versions at runtime. */
+    }
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-49");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R80'> MechanismProvenanceHash : InkReq {
+    subject digester : MechanismDigest;
+    attribute requirementId : String = "INK-R80";
+    doc /* mechanism_digest SHALL record the SHA-256 hash of the source CAD file and any linked files plus a canonical graph hash for provenance, treating unchanged hashes as a no-op and treating SolidCraft document revision ids as valid only within one process session. */
+    doc /* Reason: SolidCraft document revision ids change across separate openings, so persistent sync and idempotency must key on content hashes. */
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-50");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R81'> MechanismGraphPayload : InkReq {
+    subject digester : MechanismDigest;
+    attribute requirementId : String = "INK-R81";
+    doc /* mechanism_digest SHALL emit parts and expanded occurrences, joints with kind, solved axis, origin, values and limits, solved degrees of freedom, evaluated body mass properties, user parameters, and query-derived BOM metadata into the CAD-independent mechanism graph. */
+    doc /* Reason: provides agents with solved mechanical connectivity, kinematics, mass and BOM without needing the local CAD file. */
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-48");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R82'> UrdfCrossCheckOnly : InkReq {
+    subject digester : MechanismDigest;
+    attribute requirementId : String = "INK-R82";
+    doc /* mechanism_digest SHALL treat SolidCraft URDF export only as an optional cross-check and SHALL NOT use URDF as the primary source for joints or degrees of freedom. */
+    doc /* Reason: SolidCraft URDF export drops closed-loop joints and cannot represent non-tree linkages completely. */
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-51");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R83'> TailnetMemNetWrite : InkReq {
+    subject endpoint : TailnetMemNetEndpoint;
+    attribute requirementId : String = "INK-R83";
+    doc /* mechanism_digest SHALL support writing to an authenticated tailnet MemNet endpoint in addition to local loopback, using a Bearer credential from KeyStore over TLS for non-loopback hosts and refusing unauthenticated or public remote endpoints. */
+    doc /* Reason: lets any user run inkmiragian beside CAD on their PC while agents query the user's MemNet graph over the tailnet without touching CAD files. */
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-52");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R84'> SolidleafProposalStaging : InkReq {
+    subject proposal : SolidleafDigestProposal;
+    attribute requirementId : String = "INK-R84";
+    doc /* inkmiragian SHALL stage mechanism digest outputs as proposals on the online Solidleaf desk after verifying the canonical graph hash and current desk base revision, reporting conflicts on concurrent desk edits and preserving user-authored requirements and annotations outside the generated package. */
+    doc /* Reason: bridges local CAD digests into a shared team working graph without clobbering human engineering decisions. */
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-53");
+    :>> group = "mechanism-digest";
+  }
+
+  requirement <'INK-R85'> HumanGatedSaveInvariant : InkReq {
+    subject proposal : SolidleafDigestProposal;
+    attribute requirementId : String = "INK-R85";
+    doc /* inkmiragian SHALL NOT save, commit or merge any staged proposal on Solidleaf or any other online desk; every desk Save SHALL remain human-gated. */
+    doc /* Reason: preserves the InkMirage invariant that agents and local connectors stage only and a human authorizes every Save. */
+    :>> method = InkmiragianInterfaces::VerificationMethod::inspection;
+    :>> verifiedBy = ("VER-54");
+    :>> group = "mechanism-digest";
+  }
+}
+
+package InkmiragianMechanismBehaviour {
+  private import ScalarValues::*;
+  private import InkmiragianMechanismInterfaces::*;
+
+  action def MechanismDigestFlow {
+    doc /* Local CAD digest into MemNet (loopback or authenticated tailnet) and optional Solidleaf proposal staging (INK-R78 to INK-R85). */
+    action hashSourceFiles;
+    action checkPinnedSolidCraft;
+    action queryHeadlessMcp;
+    action optionalUrdfCrossCheck;
+    action buildMechanismGraph;
+    action writeMemNetGraph;
+    action stageSolidleafProposal;
+    first hashSourceFiles then checkPinnedSolidCraft;
+    first checkPinnedSolidCraft then queryHeadlessMcp;
+    first queryHeadlessMcp then optionalUrdfCrossCheck;
+    first optionalUrdfCrossCheck then buildMechanismGraph;
+    first buildMechanismGraph then writeMemNetGraph;
+    first writeMemNetGraph then stageSolidleafProposal;
+  }
+}
+
+package InkmiragianMechanismDeploy {
+  private import ScalarValues::*;
+  private import InkmiragianDeploy::*;
+  private import InkmiragianMechanismInterfaces::*;
+
+  part def SolidCraftLocalRuntime :> Node {
+    doc /* Headless SolidCraft CLI at a tested version running on the user's PC beside inkmiragian (INK-R79). CAD files stay on the user's machine. */
+    attribute testedCliVersions : String[1..*] = testedSolidCraftVersions.cliVersions;
+  }
+
+  part def TailnetMemNetService :> Node {
+    doc /* User's MemNet graph service reachable on 127.0.0.1 or over an authenticated tailnet endpoint; agents query it over the tailnet without CAD files (INK-R83). */
+    attribute requiresAuthOffLoopback : Boolean = true;
+  }
+
+  part def SolidleafDeskService :> Node {
+    doc /* Online Solidleaf mechanism working-graph desk at solidleaf.inkmirage.xyz; accepts staged proposals only from inkmiragian (INK-R84, INK-R85). */
+    attribute hostName : String = "solidleaf.inkmirage.xyz";
+  }
+
+  part def ToSolidCraftLocal :> Link {
+    doc /* Local stdio MCP to tested solidcraft-cli --headless (INK-R79). */
+  }
+
+  part def ToTailnetMemNet :> Link {
+    doc /* Loopback HTTP or authenticated tailnet HTTPS graph write; Bearer token from KeyStore (INK-R83). */
+  }
+
+  part def ToSolidleafStage :> Link {
+    doc /* HTTPS proposal staging only; no Save operation exposed (INK-R84, INK-R85). */
+  }
+}
+
+package InkmiragianMechanismVerification {
+  private import ScalarValues::*;
+  private import InkmiragianVerification::*;
+  private import InkmiragianMechanismInterfaces::*;
+  private import InkmiragianMechanismRequirements::*;
+
+  verification def <'VER-48'> VerifyMechanismDigestDryRunAndPayload {
+    subject digester : MechanismDigest;
+    objective {
+      verify MechanismDigestTool;
+      verify MechanismGraphPayload;
+    }
+    doc /* Run mechanism_digest with dryRun true on a sample hinge .sc fixture: confirm zero MemNet or network calls, sourceSha256 and canonicalGraphHash populated, solved joint axis (-X), DoF, mass properties, parameters and BOM counts returned, and no credentials or raw geometry in output. */
+  }
+
+  verification def <'VER-49'> VerifyPinnedSolidCraftRefusal {
+    subject digester : MechanismDigest;
+    objective {
+      verify PinnedSolidCraftRuntime;
+    }
+    doc /* Run mechanism_digest with SolidCraft CLI 0.77.0 and .sc format solidcraft/107, then use a test release whose allowlists contain several versions and run each listed CLI and format version: confirm every listed version is accepted. Separately run with a CLI version absent from the list and with a .sc format version absent from the list: confirm refusal with unpinnedSolidcraft / unknownFormatVersion respectively and zero MemNet or Solidleaf writes. Inspect the release and tool inputs: confirm only a tested inkmiragian release changes either allowlist. */
+  }
+
+  verification def <'VER-50'> VerifyMechanismProvenanceNoop {
+    subject digester : MechanismDigest;
+    objective {
+      verify MechanismProvenanceHash;
+    }
+    doc /* Run mechanism_digest twice on the same .sc fixture across separate SolidCraft openings (where document.revision differs): confirm second run reports noop true and writes zero rows. */
+  }
+
+  verification def <'VER-51'> VerifyUrdfCrossCheckBoundary {
+    subject digester : MechanismDigest;
+    objective {
+      verify UrdfCrossCheckOnly;
+    }
+    doc /* Run mechanism_digest on a closed-loop linkage fixture with crossCheckUrdf true: confirm closed-loop joint is preserved from headless MCP while URDF mismatch appears only as a cross-check warning. */
+  }
+
+  verification def <'VER-52'> VerifyTailnetMemNetAuthGuard {
+    subject endpoint : TailnetMemNetEndpoint;
+    objective {
+      verify TailnetMemNetWrite;
+    }
+    doc /* Test MemNet write against loopback 127.0.0.1, an authenticated tailnet HTTPS endpoint, an unauthenticated tailnet endpoint, and a public remote URL: confirm first two succeed and last two refuse with unauthenticatedEndpoint / nonTailnetRemoteHost. */
+  }
+
+  verification def <'VER-53'> VerifySolidleafStageAndConflict {
+    subject proposal : SolidleafDigestProposal;
+    objective {
+      verify SolidleafProposalStaging;
+    }
+    doc /* Stage a mechanism digest to a mock Solidleaf desk on current rev, then repeat after advancing the desk rev on the same element: confirm clean stage on current rev and staleDeskBase / concurrentDeskConflict refusal without overwriting user annotations. */
+  }
+
+  verification def <'VER-54'> VerifyNoAutoSaveInvariant {
+    subject proposal : SolidleafDigestProposal;
+    objective {
+      verify HumanGatedSaveInvariant;
+    }
+    doc /* Inspect SolidleafAdapter, SolidleafStagePort and McpToolSet: confirm no saveDesk or merge operation is callable from mechanism_digest or inkmiragian. */
+  }
+
+  part mechanismVerificationPlan {
+    part ver48 : VerificationCase { :>> id = "VER-48"; :>> exam = false; :>> covers = ("INK-R78", "INK-R81");
+      :>> steps = "Run mechanism_digest dryRun true on hinge .sc fixture: confirm zero writes, sourceSha256, canonicalGraphHash, solved axis, DoF, mass, parameters and BOM counts, no geometry or credentials."; }
+    part ver49 : VerificationCase { :>> id = "VER-49"; :>> exam = false; :>> covers = ("INK-R79");
+      :>> steps = "Run mechanism_digest with SolidCraft CLI 0.77.0 and .sc format solidcraft/107, then use a test release whose allowlists contain several versions and run each listed CLI and format version: confirm every listed version is accepted. Separately run with a CLI version absent from the list and with a .sc format version absent from the list: confirm refusal with unpinnedSolidcraft / unknownFormatVersion respectively and zero MemNet or Solidleaf writes. Inspect the release and tool inputs: confirm only a tested inkmiragian release changes either allowlist."; }
+    part ver50 : VerificationCase { :>> id = "VER-50"; :>> exam = false; :>> covers = ("INK-R80");
+      :>> steps = "Re-run mechanism_digest on unchanged .sc across two openings: confirm noop true despite differing session document.revision."; }
+    part ver51 : VerificationCase { :>> id = "VER-51"; :>> exam = false; :>> covers = ("INK-R82");
+      :>> steps = "Run mechanism_digest on a closed-loop linkage with crossCheckUrdf true: confirm closed-loop joint comes from headless MCP and URDF is cross-check only."; }
+    part ver52 : VerificationCase { :>> id = "VER-52"; :>> exam = false; :>> covers = ("INK-R83");
+      :>> steps = "Test loopback, authenticated tailnet HTTPS, unauthenticated remote, and public URL MemNet targets: confirm auth and tailnet guards."; }
+    part ver53 : VerificationCase { :>> id = "VER-53"; :>> exam = false; :>> covers = ("INK-R84");
+      :>> steps = "Stage digest to mock Solidleaf desk on current and stale revs: confirm proposal creation on current rev and conflict refusal preserving user annotations on stale rev."; }
+    part ver54 : VerificationCase { :>> id = "VER-54"; :>> exam = false; :>> covers = ("INK-R85");
+      :>> steps = "Inspect SolidleafAdapter and tool registry: confirm zero Save or merge operations exist in inkmiragian."; }
+  }
+}
+
+package InkmiragianMechanismSystem {
+  private import ScalarValues::*;
+  private import InkmiragianSystem::*;
+  private import InkmiragianMechanismInterfaces::*;
+  private import InkmiragianMechanismRequirements::*;
+  private import InkmiragianMechanismBehaviour::*;
+  private import InkmiragianMechanismDeploy::*;
+  private import InkmiragianMechanismVerification::*;
+
+  part def MechanismDigester :> Component {
+    doc /* Local mechanism digester component driving tested SolidCraft headless MCP, writing to loopback or authenticated tailnet MemNet, and optionally staging to Solidleaf (INK-R78 to INK-R85). */
+    port solidcraft : SolidCraftHeadlessPort;
+    port memnet : TailnetMemNetPort;
+    port solidleaf : SolidleafStagePort;
+    perform action digestFlow : MechanismDigestFlow;
+  }
+
+  part def SolidleafAdapter :> Component {
+    doc /* Proposal-only adapter for the online Solidleaf working-graph desk; stages digest proposals and never saves (INK-R84, INK-R85). */
+    attribute stub : Boolean = false;
+    port stagePort : SolidleafStagePort;
+  }
+
+  part inkmiragianMechanismSlice {
+    part mechanismDigester : MechanismDigester {
+      :>> satisfies = ("INK-R78", "INK-R79", "INK-R80", "INK-R81", "INK-R82", "INK-R83", "INK-R84", "INK-R85");
+    }
+    part solidleafAdapter : SolidleafAdapter {
+      :>> satisfies = ("INK-R84", "INK-R85");
+    }
+  }
+}
