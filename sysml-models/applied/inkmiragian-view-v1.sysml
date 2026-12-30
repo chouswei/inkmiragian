@@ -99,8 +99,11 @@ package InkmiragianModelViewRequirements {
   requirement <'INK-R102'> GraphViewSource : InkReq {
     subject viewer : GraphView;
     attribute requirementId : String = "INK-R102";
-    doc /* inkmiragian view and graph_view SHALL build the view only from working-graph data that inkmiragian already reads from the desk through its read-only desk graph reads (gql and pin_map, relayed by desk_call) or from the user's own MemNet, and SHALL NOT parse or render SysML v2 text. From the desk they read nodes and edges with gql, and a neighbourhood or traversal from a chosen node with pin_map at the requested depth. From MemNet they read the session that holds that desk's graph with bounded reads (gql-read, pin_map). They read the local stamp sysml-models/.desk-rev only for the desk project and revision it records, and verify the listed files as stamp_verify does. */
-    doc /* Reason: The desk working graph, not the SysML mirror text, is what the user wants to see, and using existing reads adds no new data path. Reuses the INK-R102 slot. */
+    doc /* systemiragian shall let agents ask the user's local MemNet or a desk for only the nodes or graph slices they need, selecting nodes by identifier or kind and limiting related nodes by depth, and receive a bounded response containing only that selection. */
+    requirement previousBehaviour {
+      doc /* inkmiragian view and graph_view SHALL build the view only from working-graph data that inkmiragian already reads from the desk through its read-only desk graph reads (gql and pin_map, relayed by desk_call) or from the user's own MemNet, and SHALL NOT parse or render SysML v2 text. From the desk they read nodes and edges with gql, and a neighbourhood or traversal from a chosen node with pin_map at the requested depth. From MemNet they read the session that holds that desk's graph with bounded reads (gql-read, pin_map). They read the local stamp sysml-models/.desk-rev only for the desk project and revision it records, and verify the listed files as stamp_verify does. */
+    }
+    doc /* Reason: The desk working graph, not the SysML mirror text, is what the user wants to see, and using existing reads adds no new data path. Reuses the INK-R102 slot. Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. This uses the existing read-only graph reads and filters (INK-R102, INK-R103, INK-R104) and read-only desk calls (INK-R11). Reads of the local MemNet still pass both own-graph checks (INK-R83). TBD: maximum traversal depth. TBD: maximum number of nodes returned for one selection. */
     requirement memnetRevision {
       doc /* A MemNet source SHALL be used only when the session records the desk project and desk revision of its graph; otherwise the view SHALL refuse with graphRevUnknown. */
     }
@@ -111,7 +114,7 @@ package InkmiragianModelViewRequirements {
       doc /* When a desk read reports a desk revision different from the stamp revision, the view SHALL refuse with deskRevMoved, naming both revisions, unless the caller asks to view the current desk revision. */
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
-    :>> verifiedBy = ("VER-67");
+    :>> verifiedBy = ("VER-67", "VER-108");
     :>> group = "graph-view";
   }
 
@@ -128,8 +131,11 @@ package InkmiragianModelViewRequirements {
   requirement <'INK-R104'> GraphViewKinds : InkReq {
     subject viewer : GraphView;
     attribute requirementId : String = "INK-R104";
-    doc /* inkmiragian view and graph_view SHALL offer four working-graph views adapted from the Spec42 view kinds: overview (all nodes and edges read, as General View and Grid View show a whole model), neighbourhood (the nodes and edges within a depth of a chosen node, as Interconnection View shows connected elements), traversal (the paths followed from a chosen node along edges up to a depth, as Action Flow, State Transition and Sequence views follow flows), and outline (nodes by containment, as Browser View shows the element tree). Each view SHALL show every node with its kind and label and every edge with its kind and direction. */
-    doc /* Reason: Spec42's view kinds are a proven set for model browsing; adapted to graph nodes and edges they cover what a desk working graph needs. Geometry View is left out because a working graph has no geometry. Reuses the INK-R104 slot. */
+    doc /* systemiragian shall let agents page through responses from its digest, desk and graph tools, with every response within a size cap of TBD bytes and a budget of TBD AI tokens, and with each incomplete response indicating how to retrieve the next page. */
+    requirement previousBehaviour {
+      doc /* inkmiragian view and graph_view SHALL offer four working-graph views adapted from the Spec42 view kinds: overview (all nodes and edges read, as General View and Grid View show a whole model), neighbourhood (the nodes and edges within a depth of a chosen node, as Interconnection View shows connected elements), traversal (the paths followed from a chosen node along edges up to a depth, as Action Flow, State Transition and Sequence views follow flows), and outline (nodes by containment, as Browser View shows the element tree). Each view SHALL show every node with its kind and label and every edge with its kind and direction. */
+    }
+    doc /* Reason: Spec42's view kinds are a proven set for model browsing; adapted to graph nodes and edges they cover what a desk working graph needs. Geometry View is left out because a working graph has no geometry. Reuses the INK-R104 slot. Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. Existing read caps only mark a graph view truncated (INK-R104) or refuse a graph write above the target session's row cap (INK-R55, INK-R78, INK-R91); those write caps remain separate. Paging attributes added to the JSON view format keep its stable fields (INK-R109). If the compact result of schematic_digest exceeds the cap, the schematic-digest package provides the bounded result so that INK-R58 still holds. TBD: response size cap in bytes. TBD: AI token budget per response. TBD: page size. */
     requirement kindFilters {
       doc /* The caller SHALL be able to filter any view by one or more node kinds and one or more edge kinds; an edge SHALL be shown only when both its ends are shown. */
     }
@@ -137,7 +143,7 @@ package InkmiragianModelViewRequirements {
       doc /* Neighbourhood and traversal SHALL take a depth of at least 1 with a default of 1, and SHALL mark the result truncated when a desk or MemNet read cap cuts it. */
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
-    :>> verifiedBy = ("VER-69");
+    :>> verifiedBy = ("VER-69", "VER-109");
     :>> group = "graph-view";
   }
 
@@ -295,6 +301,23 @@ package InkmiragianModelViewVerification {
     }
     doc /* Run the same view through the CLI, graph_view and a CI check with no display; confirm byte-identical JSON, and that each output shows the desk project, desk revision and stamp revision, with a MemNet source marked. Inspect the code and confirm all three call the same view engine. */
   }
+
+  verification def <'VER-108'> VerifySelectiveGraphContext {
+    subject viewer : InkmiragianModelViewInterfaces::GraphView;
+    objective {
+      verify GraphViewSource;
+    }
+    doc /* Against both a local MemNet and a mock desk holding the same graph, request a named node, a node kind filter, and the neighbourhood of a node at a chosen depth. Confirm each response contains only the requested nodes and the relations included by the selection, and that the source is asked only for that bounded read. Request a depth or selection above the limit, once the TBD limits are decided, and confirm the response is limited or refused and is marked accordingly. Confirm no read writes to either source. */
+  }
+
+  verification def <'VER-109'> VerifyBoundedPagedResponses {
+    subject viewer : InkmiragianModelViewInterfaces::GraphView;
+    objective {
+      verify GraphViewKinds;
+    }
+    doc /* Once the TBD response cap, token budget and page size are decided, use a test digest tool, desk diff tool, desk call and graph view against small and large fixtures. Confirm a small response is returned whole and marked complete. For each large response, measure every page and confirm it stays within the byte cap and token budget. Follow the next-page indications over unchanged data and confirm all parts are returned exactly once, with the last page marked complete. */
+  }
+
 }
 package InkmiragianModelViewBehaviour {
   action def GraphViewFlow {
