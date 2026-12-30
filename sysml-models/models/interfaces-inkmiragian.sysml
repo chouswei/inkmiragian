@@ -91,8 +91,8 @@ package InkmiragianInterfaces {
 
   part def McpToolSet {
     doc /*
-      Exactly eight tools (INK-R05 to INK-R11, INK-R48, INK-R78). No tool for login, token, save, commit or
-      merge exists (INK-R12, INK-R17). Only mechanism_digest writes to an online desk, by staging proposals as INK-R84 and INK-R85 allow under the user's own desk key.
+      Exactly nine tools (INK-R05 to INK-R11, INK-R48, INK-R78, INK-R86). No tool for login, token, save, commit or
+      merge exists (INK-R12, INK-R17). Only mechanism_digest and circuit_digest write to an online desk, by staging proposals as INK-R84, INK-R85 and INK-R94 allow under the user's own desk key.
     */
     perform action desksList : DesksList;
     perform action deskStatus : DeskStatus;
@@ -102,8 +102,9 @@ package InkmiragianInterfaces {
     perform action deskCall : DeskCall;
     perform action schematicDigest : SchematicDigest;
     perform action mechanismDigest : InkmiragianMechanismInterfaces::MechanismDigest;
-    attribute mutatingTools : String[1..*] = ("desk_pull", "schematic_digest", "mechanism_digest");  /* schematic_digest and mechanism_digest mutate only when dryRun is false (INK-R28) */
-    attribute toolNames : String[8] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest");
+    perform action circuitDigest : InkmiragianCircuitInterfaces::CircuitDigest;
+    attribute mutatingTools : String[1..*] = ("desk_pull", "schematic_digest", "mechanism_digest", "circuit_digest");  /* schematic_digest, mechanism_digest and circuit_digest mutate only when dryRun is false (INK-R28) */
+    attribute toolNames : String[9] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest", "circuit_digest");
   }
 
   /* ---- CLI (thin over the same core) ---- */
@@ -116,10 +117,11 @@ package InkmiragianInterfaces {
       inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI, with a score mode; INK-R43, INK-R59)
       inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Fusion/Eagle .sch to the MemNet circuit graph on the local memnet serve; INK-R48, INK-R49)
       inkmiragian mechanism digest <file>   (SolidCraft .sc to the MemNet mechanism graph and optional Solidleaf proposal; INK-R78 to INK-R85)
+      inkmiragian circuit digest <file>   (LibrePCB .lpp or .lppz to the user MemNet circuit graph, renders and Copperleaf read-back proposal; INK-R86 to INK-R96)
       inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
       Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
     */
-    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "atelier view", "schematic digest", "mechanism digest", "--help", "-h", "help");
+    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "atelier view", "schematic digest", "mechanism digest", "circuit digest", "--help", "-h", "help");
     attribute exitOk : Integer = 0;
     attribute exitDriftedOrRefused : Integer = 1;
     attribute exitUsage : Integer = 2;
@@ -130,7 +132,7 @@ package InkmiragianInterfaces {
     doc /*
       id, stampPath(), appliedPath(file), status(file) -> {projectId, rev, fileSha256},
       exportFile(file) -> bytes, optional diff(file), readOnlyCalls() -> allowlist for desk_call.
-      This generic adapter port has no propose, save, commit or merge operation (INK-R12); mechanism_digest stages proposals through the separate Solidleaf adapter (INK-R84, INK-R85).
+      This generic adapter port has no propose, save, commit or merge operation (INK-R12); mechanism_digest stages proposals through the separate Solidleaf adapter (INK-R84, INK-R85); circuit_digest stages proposals through the separate Copperleaf circuit adapter (INK-R94).
     */
     attribute id : DeskId;
     in item statusRequest : String;

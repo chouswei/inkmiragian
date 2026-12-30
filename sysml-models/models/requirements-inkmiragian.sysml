@@ -64,7 +64,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-09"); :>> group = "tools";
   }
   requirement <'INK-R12'> NoPropose : InkReq {
-    doc /* inkmiragian SHALL NOT save, commit or merge on any online desk; its only write to an online desk SHALL be staging proposals as INK-R84 and INK-R85 allow, under the user's own desk key; the human-gated Save SHALL remain with the desk. */
+    doc /* inkmiragian SHALL NOT save, commit or merge on any online desk; its only write to an online desk SHALL be staging proposals as INK-R84, INK-R85 and INK-R94 allow, under the user's own desk key; the human-gated Save SHALL remain with the desk. */
     doc /* Reason: preserves the human Save on every online desk while allowing mechanism digest proposals to be staged for review. */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01", "VER-09"); :>> group = "tools";
   }
@@ -127,7 +127,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
-    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49). */
+    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49), and, for mechanism_digest and circuit_digest, the user loopback or authenticated tailnet MemNet endpoint (INK-R83, INK-R91). */
     doc /* Reason: updated 2026-12-28 (t469s2200) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
   }
@@ -138,7 +138,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-09"); :>> group = "adapters";
   }
   requirement <'INK-R24'> StubAdapters : InkReq {
-    doc /* The Endleaf and Copperleaf adapters SHALL implement the port as stubs that refuse with adapterStub. Copperleaf is define-only; Endleaf has no export tool yet. */
+    doc /* The generic Endleaf and Copperleaf adapters SHALL implement the port as stubs that refuse with adapterStub. Copperleaf is define-only; Endleaf has no export tool yet. The separate Copperleaf circuit adapter MAY only read a circuit baseline and stage proposals as INK-R94 allows. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "adapters";
   }
   requirement <'INK-R25'> GuiPlaceholder : InkReq {
@@ -156,7 +156,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "tools";
   }
   requirement <'INK-R28'> MutatingAnnotation : InkReq {
-    doc /* desk_pull SHALL be annotated mutating in MCP tool annotations; schematic_digest SHALL be annotated mutating only when dryRun is false (INK-R48); mechanism_digest SHALL be annotated mutating only when dryRun is false (INK-R78); all other tools read-only. */
+    doc /* desk_pull SHALL be annotated mutating in MCP tool annotations; schematic_digest SHALL be annotated mutating only when dryRun is false (INK-R48); mechanism_digest SHALL be annotated mutating only when dryRun is false (INK-R78); circuit_digest SHALL be annotated mutating only when dryRun is false (INK-R86); all other tools read-only. */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-03"); :>> group = "tools";
   }
   requirement <'INK-R33'> Idempotent : InkReq {
