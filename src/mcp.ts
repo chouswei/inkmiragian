@@ -6,18 +6,19 @@ import type { Operations } from "./app.js";
 import { DOC_KEY_RE as CIRCUIT_DOC_RE, SESSION_KEY_RE as CIRCUIT_SESSION_RE } from "./circuit/digest.js";
 import { CIRCUIT_OPERATIONS, type CircuitDigestInput } from "./circuit/types.js";
 import { errorBody, scrub } from "./errors.js";
+import type { GraphViewInput } from "./graph-view/types.js";
 import { DOC_KEY_RE, SESSION_KEY_RE, type MechanismDigestInput } from "./mechanism/digest.js";
 import { RELEASE_RE } from "./stamp.js";
 import { VERSION } from "./version.js";
 
 /**
- * INK-R02, R05 to R11, R17, R28, R38, R48, R78, R86. The stdio MCP server: exactly nine tools and no listener. No tool
+ * INK-R02, R05 to R11, R17, R28, R38, R48, R78, R86, R101. The stdio MCP server: exactly ten tools and no listener. No tool
  * takes or returns a token or key; there is no login, save, commit or merge tool, and the only online desk writes are
  * the proposals mechanism_digest stages on Solidleaf and circuit_digest stages on Copperleaf (INK-R12, INK-R85,
  * INK-R94). Replies are compact JSON.
  * Each tool has its own strict input schema (INK-R38): unknown fields are refused, every string and list has a bound.
  */
-export const TOOL_NAMES = ["desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest", "circuit_digest"] as const;
+export const TOOL_NAMES = ["desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest", "circuit_digest", "graph_view"] as const;
 
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
 
@@ -96,6 +97,23 @@ export const INPUT_SCHEMAS = {
       copperleafProject: z.string().min(1).max(LIMITS.project).optional().describe("Copperleaf project id for proposals"),
       forwardProposalId: z.string().min(1).max(LIMITS.project).optional().describe("applyForwardUpdate: the forwardUpdate proposal a human saved"),
       exportFabricationTo: z.string().min(1).max(LIMITS.file).optional().describe("new local directory for fabrication files; they need human review and are never uploaded"),
+    })
+    .strict(),
+  // INK-R101: the same input as `inkmiragian view`. View, source and format are strings so the engine refuses a wrong one with its own code.
+  graph_view: z
+    .object({
+      rootDirectory: z.string().min(1).max(LIMITS.file).optional().describe("repo directory holding sysml-models/.desk-rev; default the working directory"),
+      desk: deskName.optional().describe("linked SysMLEdge desk; default the one of the stamp's project"),
+      source: z.string().max(16).optional().describe("desk (default) or memnet"),
+      memnetSession: z.string().regex(SESSION_KEY_RE, "memnetSession is not a valid MemNet session id").optional().describe("MemNet session that holds the desk graph (source memnet)"),
+      memnetEndpoint: z.string().min(1).max(LIMITS.url).optional().describe("MemNet gateway URL: http on loopback or https on a tailnet host; default the local memnet serve"),
+      viewKind: z.string().max(32).optional().describe("overview, neighbourhood, traversal or outline; default overview, or neighbourhood when fromNode is given"),
+      fromNode: z.string().min(1).max(1024).optional().describe("qualified name of the chosen node (neighbourhood, traversal)"),
+      depth: z.number().int().min(1).max(1000).optional().describe("default 1"),
+      nodeKinds: z.array(z.string().min(1).max(64)).max(32).optional(),
+      edgeKinds: z.array(z.string().min(1).max(64)).max(32).optional(),
+      outputFormat: z.string().max(16).optional().describe("html (default), text or json"),
+      currentRevision: z.boolean().optional().describe("view the graph although its desk revision differs from the stamp"),
     })
     .strict(),
 } as const;
@@ -189,6 +207,24 @@ export function buildServer(ops: Operations): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
     async (a: CircuitDigestInput) => reply(() => ops.circuitDigest(a), a.session ? [a.session] : [])(),
+  );
+  server.registerTool(
+    "graph_view",
+    {
+      description:
+        "Read-only view of a SysMLEdge desk's working graph (not a model document): overview, neighbourhood, traversal or outline, as self-contained HTML with inline SVG, text, or the inkmiragian-graph-view/1 JSON. Reads the desk with gql and pin_map, or your MemNet session that holds the graph, after checking the local stamp. Returns the content; writes no file and changes nothing.",
+      inputSchema: INPUT_SCHEMAS.graph_view,
+      annotations: RO,
+    },
+    async (a: GraphViewInput) => {
+      try {
+        // INK-R101, INK-R110: the content itself, byte for byte what the CLI prints.
+        return { content: [{ type: "text" as const, text: (await ops.graphView(a)).content }] };
+      } catch (e) {
+        const secrets = await ops.heldSecrets().catch(() => []);
+        return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(errorBody(e, [...secrets, a.memnetSession])) }] };
+      }
+    },
   );
   return server;
 }

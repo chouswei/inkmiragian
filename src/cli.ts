@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { writeFile } from "node:fs/promises";
+import type { GraphViewInput } from "./graph-view/types.js";
 import { loginWithAccountToken, loginWithDeskKey, login, logout, refresh, status as authStatus, switchAccount } from "./account.js";
 import { defaultDeps, operations, type Deps } from "./app.js";
 import { DEFAULT_ACCOUNT_HOST } from "./config.js";
@@ -8,11 +10,11 @@ import { CIRCUIT_OPERATIONS, type CircuitDigestInput } from "./circuit/types.js"
 import { ATELIER_KEY_NAME, ATELIER_TICKET_NAME, connectAtelier } from "./adapters/atelier.js";
 import { buildAtelierScoreSnapshot } from "./atelier-score.js";
 import { createAtelierSession } from "./atelier-session.js";
-import { buildAtelierGraphSnapshot, startAtelierViewServer } from "./atelier-view.js";
+import { buildAtelierGraphSnapshot, startAtelierViewServer, startLoopbackServer } from "./atelier-view.js";
 
 /**
  * INK-R04, R26. The CLI is a thin layer over the same operations as the MCP tools. Results are compact JSON on
- * stdout, human prompts go to stderr. Exit codes: 0 ok, 1 drifted or refused, 2 usage.
+ * stdout, human prompts go to stderr. Exit codes: 0 ok, 1 drifted or refused, 2 usage or another caller input error.
  */
 export interface Io {
   out(line: string): void;
@@ -30,7 +32,11 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open", "write", "prune", "ticket-stdin", "cross-check-urdf", "stage", "include-step", "include-renders"]);
+const BOOL_FLAGS = new Set(["with-token", "dry-run", "no-pr", "all", "no-open", "write", "prune", "ticket-stdin", "cross-check-urdf", "stage", "include-step", "include-renders", "current", "serve"]);
+/** Flags that may be given more than once; the values are joined with a comma. */
+const LIST_FLAGS = new Set(["node-kind", "edge-kind"]);
+/** INK-R105: refusals that mean the caller asked for something that is not there. */
+const INPUT_ERRORS = new Set(["usage", "unsupportedView", "nodeNotFound", "unknownKindFilter"]);
 
 function parse(argv: string[]): Parsed {
   const pos: string[] = [];
@@ -44,7 +50,8 @@ function parse(argv: string[]): Parsed {
         const v = argv[++i];
         // INK-R49: in --name=value the value may be a secret, so only the name is repeated.
         if (v === undefined) throw new Refusal("usage", `--${k.split("=")[0]} needs a value`);
-        flags.set(k, v);
+        const before = flags.get(k);
+        flags.set(k, LIST_FLAGS.has(k) && typeof before === "string" ? `${before},${v}` : v);
       }
     } else pos.push(a);
   }
@@ -56,6 +63,7 @@ inkmiragian auth login [--host H] | auth login --with-token [--host H | --desk N
 inkmiragian auth logout [--desk N] | auth status | auth switch [--host H] | auth refresh
 inkmiragian desk list | desk status|diff <desk> <file> | desk pull <desk> [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | desk call <desk> <tool> [argsJson]
 inkmiragian stamp verify [files...] [--stamp path]
+inkmiragian view [desk] [--view overview|neighbourhood|traversal|outline] [--from NODE] [--depth N] [--node-kind K]... [--edge-kind K]... [--format html|text|json] [--output NEWFILE | --serve [--port N] [--no-open]] [--source desk|memnet] [--memnet-session S] [--memnet-endpoint URL] [--current] [--root DIR]   (read-only view of a SysMLEdge desk's working graph; needs a fresh pull; writes to stdout, never overwrites a file)
 inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Eagle 6+ / Fusion .sch into a MemNet circuit graph; default is a dry run; --write needs the local serve started by: schematic-digest memnet up)
 inkmiragian mechanism digest <file> --doc D [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--cross-check-urdf] [--stage --project P]   (SolidCraft .sc through headless solidcraft-cli into a MemNet mechanism graph; default is a dry run; --write goes to the local memnet serve, or to --endpoint, a gateway on loopback http or tailnet https whose credential is stored with: auth login --with-token --desk memnet --adapter memnet --face URL; --stage also stages a proposal on your Solidleaf desk, never saved)
 inkmiragian circuit digest <file> --doc D [--operation digest|readBack|previewForwardUpdate|applyForwardUpdate] [--session S] [--endpoint URL] [--dry-run | --write] [--prune] [--include-step] [--include-renders] [--stage] [--project P] [--proposal ID] [--export-fabrication DIR]   (native PCBCraft project folder, project.json or .pc through headless pcbcraft-cli into a MemNet circuit graph; default is a dry run; --stage and readBack stage a proposal on your Copperleaf desk, never saved; a preview ends with the command, so apply a saved preview from the MCP server that made it)
@@ -297,6 +305,58 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
         return 0;
       }
     }
+    if (a === "view") {
+      // INK-R101: the same input and engine as the graph_view tool. The session id is never echoed.
+      const known = ["view", "from", "depth", "node-kind", "edge-kind", "format", "output", "serve", "port", "no-open", "source", "memnet-session", "memnet-endpoint", "current", "root"];
+      const session = flag("memnet-session");
+      if (session) secrets = [...secrets, session];
+      const [, desk, extra] = pos;
+      if (extra !== undefined || [...flags.keys()].some((k) => !known.includes(k))) throw new Refusal("usage", USAGE);
+      const serve = flags.has("serve");
+      const output = flag("output");
+      const format = flag("format");
+      if (serve && output !== undefined) throw new Refusal("usage", "give --serve or --output, not both");
+      if (serve && format !== undefined && format !== "html") throw new Refusal("usage", "--serve serves the HTML page; leave --format out");
+      if (!serve && (flags.has("port") || flags.has("no-open"))) throw new Refusal("usage", "--port and --no-open go with --serve");
+      const port = flag("port") === undefined ? 0 : Number(flag("port"));
+      if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Refusal("usage", "--port must be 0 to 65535");
+      const set = <K extends keyof GraphViewInput>(key: K, value: GraphViewInput[K] | undefined): Partial<GraphViewInput> => (value === undefined ? {} : { [key]: value });
+      const view = await ops.graphView({
+        ...set("rootDirectory", flag("root")),
+        ...set("desk", desk),
+        ...set("source", flag("source")),
+        ...set("memnetSession", session),
+        ...set("memnetEndpoint", flag("memnet-endpoint")),
+        ...set("viewKind", flag("view")),
+        ...set("fromNode", flag("from")),
+        ...set("depth", flag("depth") === undefined ? undefined : Number(flag("depth"))),
+        ...set("nodeKinds", flag("node-kind")?.split(",")),
+        ...set("edgeKinds", flag("edge-kind")?.split(",")),
+        ...set("outputFormat", format),
+        ...set("currentRevision", flags.has("current") ? true : undefined),
+      });
+      if (output !== undefined) {
+        try {
+          await writeFile(output, `${view.content}\n`, { flag: "wx" });
+        } catch (e) {
+          if ((e as { code?: string }).code === "EEXIST") throw new Refusal("viewOutputExists", `${output} already exists; --output only creates a new file`);
+          throw new Refusal("usage", `--output ${output} cannot be created`);
+        }
+        print({ ok: true, output });
+      } else if (serve) {
+        const server = await startLoopbackServer({ bindPort: port }, (path, res, send) =>
+          path === "/" ? send(res, 200, "text/html; charset=utf-8", view.content) : send(res, 404, "application/json", JSON.stringify({ ok: false, code: "usage", message: "not found" })),
+        );
+        try {
+          print({ ok: true, url: server.url, port: server.port, readOnly: true });
+          if (!flags.has("no-open")) (io.openUrl ?? openUrl)(server.url);
+          await (io.waitForStop ?? waitForSignal)();
+        } finally {
+          await server.close();
+        }
+      } else io.out(view.content);
+      return 0;
+    }
     if (a === "atelier" && b === "view") {
       // INK-R46: neither credential is ever an argument. The flag is not echoed, since its name may carry a value.
       if ([...flags.keys()].some((k) => !["session", "port", "no-open", "ticket-stdin"].includes(k))) {
@@ -340,6 +400,6 @@ export async function main(argv: string[], io: Io, depsIn?: Deps): Promise<numbe
   } catch (e) {
     const body = errorBody(e, secrets);
     io.out(JSON.stringify(body));
-    return body.code === "usage" ? 2 : 1;
+    return INPUT_ERRORS.has(body.code) ? 2 : 1;
   }
 }

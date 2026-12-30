@@ -11,6 +11,8 @@ export const REFUSAL_CODES = [
   "staleDeskBase", "concurrentDeskConflict", "saveForbidden", // INK-R84, INK-R85
   "pcbcraftNotFound", "unpinnedPcbcraft", "unsupportedFormat", "pcbcraftFailed", "sourceChanged", // INK-R87, INK-R88, INK-R89
   "docKeyConflict", "pendingProposalConflict", "forwardUpdateNotSaved", // INK-R91, INK-R92, INK-R95
+  "graphSourceMissing", "stampMissing", "legacyStamp", "stalePull", "deskRevMoved", "graphRevUnknown", // INK-R102, INK-R108
+  "nodeNotFound", "unsupportedView", "unknownKindFilter", "viewOutputExists", // INK-R101, INK-R105
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
@@ -53,7 +55,7 @@ export function scrub(text: string, secrets: Iterable<string | null | undefined>
 }
 
 /** Compact JSON body for a refusal or failure. */
-export function errorBody(e: unknown, secrets: Iterable<string | null | undefined> = []): { ok: false; code: string; message: string; reason?: string; nextAction?: string } {
+export function errorBody(e: unknown, secrets: Iterable<string | null | undefined> = []): { ok: false; code: string; message: string; reason?: string; nextAction?: string; detail?: string; supportedKinds?: readonly string[] } {
   const held = [...secrets];
   const message = scrub(e instanceof Error ? e.message : "failed", held);
   if (e instanceof AtelierError) {
@@ -62,6 +64,11 @@ export function errorBody(e: unknown, secrets: Iterable<string | null | undefine
       ...(e.nextAction !== undefined ? { nextAction: scrub(e.nextAction, held) } : {}),
     };
     return { ok: false, code: scrub(e.code, held), message, ...extra };
+  }
+  // INK-R105: a graph view refusal also carries its detail and, for an unknown view, the supported kinds.
+  if (e instanceof Refusal && "supportedKinds" in e) {
+    const kinds = e.supportedKinds as readonly string[];
+    return { ok: false, code: e.code, message, detail: message, ...(kinds.length ? { supportedKinds: kinds } : {}) };
   }
   // INK-R58: a refusal of the schematic-digest package keeps its own code.
   return { ok: false, code: e instanceof Refusal || e instanceof PackageRefusal ? e.code : "error", message };
