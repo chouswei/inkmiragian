@@ -1,6 +1,6 @@
 //! INK-R86 to INK-R96: the core of circuit_digest and `systemiragian circuit digest`. Order: check versions, hash,
 //! export through a read-only PCBCraft session, build the graph, check the files did not change, read the Copperleaf
-//! baseline, write MemNet, stage a proposal. A PCBCraft project is written only by the desk-gated update (INK-R95).
+//! baseline through its adapter, write MemNet, stage a proposal through the adapter. A PCBCraft project is written only by the desk-gated update (INK-R95).
 
 mod findings;
 mod graph;
@@ -16,7 +16,8 @@ use base64::Engine;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 
-use crate::adapters::copperleaf_circuit::{CircuitBaseline, CopperleafCircuit};
+use crate::adapters::copperleaf_circuit::CircuitBaseline;
+use crate::adapters::{self, CircuitDesk};
 use crate::app::{self, Deps};
 use crate::errors::{Error, Refusal, RefusalCode};
 use crate::gateway::Gateway;
@@ -693,9 +694,19 @@ async fn memnet_session(g: &Gateway, input: &Input, dir: &Path) -> Result<String
 }
 
 struct Once<'a> {
+    /// The Copperleaf adapter: everything asked of that desk goes through it.
+    copperleaf: &'a dyn CircuitDesk,
     dry_run: bool,
     stage: bool,
     gateway: Option<&'a Gateway>,
+}
+
+async fn stage_on(
+    copperleaf: &dyn CircuitDesk,
+    proposal: Map<String, Value>,
+) -> Result<String, Error> {
+    let staged = copperleaf.stage_proposal(&Value::Object(proposal)).await?;
+    Ok(js::string(js::get(&staged, "proposalId")))
 }
 
 /// digest and readBack: the graph into MemNet and, when asked, the difference onto Copperleaf.
@@ -726,14 +737,29 @@ async fn digest_in(
         return Ok(result_of(&local, &made, true, false, None));
     }
 
-    let mut desk: Option<(CopperleafCircuit, String, CircuitBaseline)> = None;
+    let mut desk: Option<(String, CircuitBaseline)> = None;
+    let mut unreachable_face = None;
     let mut snaps = None;
     let mut changes: Vec<Value> = Vec::new();
     let mut all = local.findings.clone();
+    let mut asked = None;
     if o.stage {
-        let (stage, project_id) =
-            app::copperleaf_client(&deps.account, input.copperleaf_project.as_deref()).await?;
-        let base = stage.read(&project_id, &input.doc_key).await?;
+        let project_id =
+            app::copperleaf_project(&deps.account, input.copperleaf_project.as_deref())?;
+        match o
+            .copperleaf
+            .read_baseline(&project_id, &input.doc_key)
+            .await
+        {
+            Ok(base) => asked = Some((project_id, base)),
+            // With no face there is nothing to compare or stage, but the MemNet write below still runs.
+            Err(Error::Refusal(r)) if r.code == RefusalCode::CopperleafFaceUnavailable => {
+                unreachable_face = Some((project_id, r));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    if let Some((project_id, base)) = asked {
         let saved = base.saved.as_ref();
         snaps = Some(proposal_snapshots(&local, saved));
         let (compared, found) = netlist_diff(session, &local, saved).await;
@@ -751,14 +777,14 @@ async fn digest_in(
             saved,
             base.desk.as_ref(),
         ));
-        desk = Some((stage, project_id, base));
+        desk = Some((project_id, base));
     }
     let made = assemble(&local, all);
 
     let doc = &input.doc_key;
     let known: HashSet<String> = desk
         .iter()
-        .flat_map(|d| d.2.saved_findings.iter())
+        .flat_map(|d| d.1.saved_findings.iter())
         .map(|f| graph::finding_key(doc, f))
         .collect();
     // A new or a resolved finding also needs a human Save, so that it is recorded or cleared (INK-R93).
@@ -769,7 +795,7 @@ async fn digest_in(
         .collect();
     let mut proposal = None;
     let mut reused = None;
-    if let (Some((_, project_id, base)), Some(snaps)) = (&desk, snaps) {
+    if let (Some((project_id, base)), Some(snaps)) = (&desk, snaps) {
         if base.saved.is_none() || !changes.is_empty() || current != known {
             let pending: Vec<_> = base
                 .pending
@@ -836,8 +862,20 @@ async fn digest_in(
 
     let noop = noop && proposal.is_none();
     let mut staged = reused;
-    if let (Some((stage, _, base)), Some(proposal)) = (&desk, proposal) {
-        staged = Some((stage.stage(proposal).await?, base.current_rev.clone()));
+    if let (Some((_, base)), Some(proposal)) = (&desk, proposal) {
+        let id = stage_on(o.copperleaf, proposal).await?;
+        staged = Some((id, base.current_rev.clone()));
+    }
+    if let Some((project_id, refusal)) = unreachable_face {
+        // The adapter gives the refusal of the staging itself.
+        let asked = json!({ "projectId": project_id, "docKey": doc });
+        let e = o.copperleaf.stage_proposal(&asked).await.err();
+        let e = e.unwrap_or(Error::Refusal(refusal));
+        return Err(if o.gateway.is_some() {
+            app::after_memnet(e)
+        } else {
+            e
+        });
     }
     Ok(result_of(&local, &made, false, noop, staged))
 }
@@ -849,6 +887,7 @@ async fn preview(
     cli: &Cli,
     project: Project,
     forwards: &mut Forwards,
+    copperleaf: &dyn CircuitDesk,
 ) -> Result<Map<String, Value>, Error> {
     if project.board.is_none() {
         return Err(usage("this project has no board to update"));
@@ -860,7 +899,7 @@ async fn preview(
         }
     }
     let mut session = cli.open(&project.path, dry_run).await?;
-    match preview_in(deps, input, cli, project, &mut session).await {
+    match preview_in(deps, input, cli, project, &mut session, copperleaf).await {
         Ok((result, Some(held))) => {
             forwards.insert(input.doc_key.clone(), held.into_held(session));
             Ok(result)
@@ -905,6 +944,7 @@ async fn preview_in(
     cli: &Cli,
     project: Project,
     session: &mut Session,
+    copperleaf: &dyn CircuitDesk,
 ) -> Result<(Map<String, Value>, Option<Pending>), Error> {
     let local = read_local(input, cli, project, session).await?;
     let made = assemble(&local, local.findings.clone());
@@ -939,9 +979,10 @@ async fn preview_in(
         "previewChanges": without_token(&body),
         "deferredChanges": deferred,
     });
-    let (stage, project_id) =
-        app::copperleaf_client(&deps.account, input.copperleaf_project.as_deref()).await?;
-    let base = stage.read(&project_id, &input.doc_key).await?;
+    let project_id = app::copperleaf_project(&deps.account, input.copperleaf_project.as_deref())?;
+    let base = copperleaf
+        .read_baseline(&project_id, &input.doc_key)
+        .await?;
     let proposal = proposal_of(
         "forwardUpdate",
         &project_id,
@@ -953,7 +994,7 @@ async fn preview_in(
         input.include_renders,
         Some(&forward_update),
     );
-    let proposal_id = stage.stage(proposal).await?;
+    let proposal_id = stage_on(copperleaf, proposal).await?;
     let staged = (proposal_id.clone(), base.current_rev.clone());
     let result = result_of(&local, &made, false, false, Some(staged));
     let held = Pending {
@@ -979,6 +1020,7 @@ async fn apply(
     cli: &Cli,
     project: Project,
     forwards: &mut Forwards,
+    copperleaf: &dyn CircuitDesk,
 ) -> Result<Map<String, Value>, Error> {
     if input.dry_run != Some(false) {
         return Err(usage(
@@ -990,11 +1032,10 @@ async fn apply(
         .as_deref()
         .filter(|p| !p.is_empty())
         .ok_or_else(|| usage("applyForwardUpdate needs forwardProposalId"))?;
-    let (stage, project_id) =
-        app::copperleaf_client(&deps.account, input.copperleaf_project.as_deref()).await?;
+    let project_id = app::copperleaf_project(&deps.account, input.copperleaf_project.as_deref())?;
     let not_saved = |m: &str| refuse(RefusalCode::ForwardUpdateNotSaved, m);
-    let state = stage
-        .proposal(&project_id, proposal_id)
+    let state = copperleaf
+        .read_proposal(&project_id, proposal_id)
         .await?
         .filter(|s| {
             s.proposal["proposalKind"] == "forwardUpdate"
@@ -1033,7 +1074,7 @@ async fn apply(
     };
     let Some(mut held) = held else {
         let why = stale.unwrap_or("the PCBCraft session of that preview has ended");
-        return again(deps, input, cli, forwards, why).await;
+        return again(deps, input, cli, forwards, why, copperleaf).await;
     };
 
     let mut params = json!({
@@ -1049,7 +1090,7 @@ async fn apply(
     if applied.is_error {
         held.session.close().await;
         let why = format!("PCBCraft refused the preview ({})", applied.error_code());
-        return again(deps, input, cli, forwards, &why).await;
+        return again(deps, input, cli, forwards, &why, copperleaf).await;
     }
     let result = without_token(&applied.body["board_update_result"]);
     let saved = held.session.execute("file.save", json!({})).await;
@@ -1063,6 +1104,7 @@ async fn apply(
 
     let after = || read_project(&input.file_path);
     let dry = || Once {
+        copperleaf,
         dry_run: true,
         stage: false,
         gateway: None,
@@ -1071,6 +1113,7 @@ async fn apply(
         Some(note) => note,
         None => {
             let write = Once {
+                copperleaf,
                 dry_run: false,
                 stage: true,
                 gateway: None,
@@ -1107,9 +1150,10 @@ async fn again(
     cli: &Cli,
     forwards: &mut Forwards,
     why: &str,
+    copperleaf: &dyn CircuitDesk,
 ) -> Result<Map<String, Value>, Error> {
     let project = read_project(&input.file_path)?;
-    let mut out = preview(deps, input, cli, project, forwards).await?;
+    let mut out = preview(deps, input, cli, project, forwards, copperleaf).await?;
     let note =
         format!("nothing was applied: {why}. A new preview is staged and needs a new human Save");
     out.insert("forwardUpdateNote".to_owned(), note.into());
@@ -1139,7 +1183,18 @@ fn fabrication_dir(target: &str, project: &Project) -> Result<PathBuf, Error> {
 
 /// Refusals keep their code; every error loses absolute paths (INK-R91).
 pub async fn digest(deps: &Deps, input: &Input, forwards: &mut Forwards) -> Result<Value, Error> {
-    match dispatch(deps, input, forwards).await {
+    let copperleaf = adapters::copperleaf_adapter();
+    digest_through(deps, input, forwards, &copperleaf).await
+}
+
+/// `digest` with the Copperleaf adapter to use. The tool and the CLI always use the registry's.
+pub async fn digest_through(
+    deps: &Deps,
+    input: &Input,
+    forwards: &mut Forwards,
+    copperleaf: &dyn CircuitDesk,
+) -> Result<Value, Error> {
+    match dispatch(deps, input, forwards, copperleaf).await {
         Ok(result) => Ok(Value::Object(result)),
         Err(Error::Refusal(mut r)) => {
             r.message = scrub_paths(&r.message);
@@ -1154,6 +1209,7 @@ async fn dispatch(
     deps: &Deps,
     input: &Input,
     forwards: &mut Forwards,
+    copperleaf: &dyn CircuitDesk,
 ) -> Result<Map<String, Value>, Error> {
     let operation = input.operation.as_deref().unwrap_or("digest");
     let dry_run = input.dry_run != Some(false);
@@ -1177,10 +1233,10 @@ async fn dispatch(
     let cli = Cli::tested(&deps.env).await?;
     let project = read_project(&input.file_path)?;
     if operation == "previewForwardUpdate" {
-        return preview(deps, input, &cli, project, forwards).await;
+        return preview(deps, input, &cli, project, forwards, copperleaf).await;
     }
     if operation == "applyForwardUpdate" {
-        return apply(deps, input, &cli, project, forwards).await;
+        return apply(deps, input, &cli, project, forwards, copperleaf).await;
     }
 
     if input.export_fabrication_to.is_some() && dry_run {
@@ -1197,11 +1253,12 @@ async fn dispatch(
     let gateway = if dry_run {
         None
     } else {
-        Some(Gateway::open(&deps.env, &deps.account.dir, deps.account.store.as_ref()).await?)
+        Some(Gateway::open(&deps.env, &deps.account.dir).await?)
     };
     let stage = !dry_run && (operation == "readBack" || input.stage_to_copperleaf);
     let path = project.path.to_string_lossy().into_owned();
     let once = Once {
+        copperleaf,
         dry_run,
         stage,
         gateway: gateway.as_ref(),

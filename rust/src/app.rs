@@ -8,8 +8,8 @@ use serde_json::{Map, Value};
 use crate::account::{
     self, held_secrets, known_desks, resolve_desk, AccountDeps, LinkKind, ResolvedDesk,
 };
-use crate::adapters::{self, copperleaf_circuit, read_only_for, solidleaf, unavailable, DeskId};
-use crate::config::{config_dir, load_legacy_links, GATEWAY_TOKEN_ENV, GATEWAY_TOKEN_KEY};
+use crate::adapters::{self, read_only_for, unavailable, DeskId};
+use crate::config::{config_dir, GATEWAY_TOKEN_ENV};
 use crate::core::{
     assert_safe_file, desk_diff, desk_status, pull, stamp_verify, ClientFs, DeskAdapter, Fut,
     PullOpts, Runner,
@@ -319,92 +319,37 @@ pub fn held(deps: &Deps) -> Result<Vec<String>, Error> {
             .filter(|t| !t.is_empty())
             .cloned(),
     );
-    all.extend(
-        deps.account
-            .store
-            .get(GATEWAY_TOKEN_KEY)?
-            .filter(|t| !t.is_empty()),
-    );
     Ok(all)
 }
 
-/// INK-R83: the MemNet credential for one origin, kept like a desk key under a link with adapter `memnet`.
-pub fn memnet_credential(account: &AccountDeps, origin: &str) -> Result<Option<String>, Error> {
-    let same = |face: &str| {
-        url::Url::parse(face).is_ok_and(|u| u.origin().ascii_serialization() == origin)
-    };
-    for l in load_legacy_links(&account.dir) {
-        if l.link.adapter == "memnet" && same(&l.link.face_url) {
-            return account.store.get(&format!("desk:{}", l.link.desk));
-        }
-    }
-    Ok(None)
-}
-
-/// A desk key link of one adapter: the one naming the project, else the only one naming none. With no project, the
-/// only link. An account token is never sent to Solidleaf or Copperleaf.
-fn key_link(
-    account: &AccountDeps,
-    adapter: &str,
-    project_id: Option<&str>,
-) -> Result<Option<(String, Option<String>)>, Error> {
+/// The project of the user's only link of one adapter. An account token is never sent to Solidleaf or Copperleaf.
+fn linked_project(account: &AccountDeps, adapter: &str) -> Result<Option<String>, Error> {
     let links: Vec<_> = known_desks(account)?
         .into_iter()
         .filter(|k| k.kind == LinkKind::Legacy && k.link.adapter == adapter)
-        .map(|k| (k.link.desk, k.link.project_id))
         .collect();
-    let only = |l: Vec<(String, Option<String>)>| (l.len() == 1).then(|| l[0].clone());
-    Ok(match project_id {
-        None => only(links),
-        Some(p) => links
-            .iter()
-            .find(|l| l.1.as_deref() == Some(p))
-            .cloned()
-            .or_else(|| only(links.iter().filter(|l| l.1.is_none()).cloned().collect())),
+    Ok(match links.as_slice() {
+        [only] => only.link.project_id.clone(),
+        _ => None,
     })
 }
 
-/// INK-R154, R155: with no face of that kind linked at all, the desk's face is unavailable.
-fn no_key_desk(account: &AccountDeps, name: &str, id: &str, code: RefusalCode) -> Error {
-    let linked = known_desks(account).is_ok_and(|all| all.iter().any(|k| k.link.adapter == id));
-    Refusal::new(
-        if linked { RefusalCode::NoSuchDesk } else { code },
-        format!("no linked {name} desk for that project; store your desk key with: systemiragian auth login --with-token --desk {id} --adapter {id} --face <url> --project <id> (key on stdin)"),
-    )
-    .into()
+/// A staging refusal that follows a MemNet write says that the write stands. The code is the adapter's.
+pub(crate) fn after_memnet(e: Error) -> Error {
+    match e {
+        Error::Refusal(mut r) => {
+            r.message = format!("{} (the digest was written to MemNet)", r.message);
+            Error::Refusal(r)
+        }
+        other => other,
+    }
 }
 
-/// INK-R84: the user's own Solidleaf link for a project.
-pub async fn solidleaf_client(
-    account: &AccountDeps,
-    project_id: &str,
-) -> Result<solidleaf::SolidleafStage, Error> {
-    let (desk, _) = key_link(account, "solidleaf", Some(project_id))?.ok_or_else(|| {
-        no_key_desk(
-            account,
-            "Solidleaf",
-            "solidleaf",
-            RefusalCode::SolidleafFaceUnavailable,
-        )
-    })?;
-    solidleaf::connect(&resolve_desk(account, &desk, false).await?).await
-}
-
-/// INK-R94: the user's own Copperleaf link and the project it is used for.
-pub async fn copperleaf_client(
-    account: &AccountDeps,
-    project_id: Option<&str>,
-) -> Result<(copperleaf_circuit::CopperleafCircuit, String), Error> {
-    let none = || {
-        no_key_desk(
-            account,
-            "Copperleaf",
-            "copperleaf",
-            RefusalCode::CopperleafFaceUnavailable,
-        )
-    };
-    let (desk, linked) = key_link(account, "copperleaf", project_id)?.ok_or_else(none)?;
-    let project = project_id.map(str::to_owned).or(linked).ok_or_else(none)?;
-    let r = resolve_desk(account, &desk, false).await?;
-    Ok((copperleaf_circuit::connect(&r).await?, project))
+/// INK-R94: the Copperleaf project a circuit proposal is for: the one given, else the one of the user's own Copperleaf
+/// link. Empty when there is neither; the adapter decides what it can do.
+pub fn copperleaf_project(account: &AccountDeps, given: Option<&str>) -> Result<String, Error> {
+    if let Some(project) = given {
+        return Ok(project.to_owned());
+    }
+    Ok(linked_project(account, "copperleaf")?.unwrap_or_default())
 }

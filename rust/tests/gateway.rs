@@ -9,7 +9,7 @@ use systemiragian::errors::{Error, RefusalCode};
 use systemiragian::gateway::Gateway as Client;
 
 async fn open(deps: &systemiragian::app::Deps) -> Result<Client, Error> {
-    Client::open(&deps.env, &deps.account.dir, deps.account.store.as_ref()).await
+    Client::open(&deps.env, &deps.account.dir).await
 }
 
 fn code(r: Result<Client, Error>) -> RefusalCode {

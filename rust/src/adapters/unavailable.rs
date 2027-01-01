@@ -3,7 +3,8 @@
 
 use serde_json::{Map, Value};
 
-use super::AdapterSpec;
+use super::copperleaf_circuit::{CircuitBaseline, ProposalState};
+use super::{AdapterSpec, CircuitDesk};
 use crate::core::{DeskAdapter, Fut, RemoteStatus};
 use crate::errors::{Error, Refusal, RefusalCode};
 use crate::graph_view::DeskRead;
@@ -62,6 +63,19 @@ impl DeskAdapter for Unavailable {
         self.nope()
     }
     fn read_lessons(&self) -> Fut<'_, Vec<crate::lesson::Lesson>> {
+        self.nope()
+    }
+}
+
+impl CircuitDesk for Unavailable {
+    fn read_baseline<'a>(&'a self, _project: &'a str, _doc: &'a str) -> Fut<'a, CircuitBaseline> {
+        self.nope()
+    }
+    fn read_proposal<'a>(
+        &'a self,
+        _project: &'a str,
+        _proposal: &'a str,
+    ) -> Fut<'a, Option<ProposalState>> {
         self.nope()
     }
 }

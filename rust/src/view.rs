@@ -55,7 +55,7 @@ impl ViewDeps for AppView<'_> {
 
     async fn memnet(&self) -> Result<Gateway, Error> {
         let account = &self.0.account;
-        Gateway::open(&self.0.env, &account.dir, account.store.as_ref()).await
+        Gateway::open(&self.0.env, &account.dir).await
     }
 
     fn secrets(&self) -> Result<Vec<String>, Error> {

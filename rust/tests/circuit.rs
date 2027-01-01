@@ -13,10 +13,16 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use support::*;
 use systemiragian::account::{login_with_desk_key, DeskKeyLogin};
-use systemiragian::circuit::{close_held_previews, digest, Forwards, Input};
+use systemiragian::account::{LinkKind, ResolvedDesk};
+use systemiragian::adapters::copperleaf_circuit::{
+    self, CircuitBaseline, CopperleafCircuit, ProposalState,
+};
+use systemiragian::adapters::CircuitDesk;
+use systemiragian::circuit::{close_held_previews, digest, digest_through, Forwards, Input};
+use systemiragian::core::{DeskAdapter, Fut, RemoteStatus};
 use systemiragian::errors::RefusalCode;
 
 const GOLDEN: &str = include_str!("golden/circuit.json");
@@ -48,6 +54,72 @@ fn input(file: &Path, given: &Value) -> Input {
         export_fabrication_to: text("exportFabricationTo"),
         ..Input::default()
     }
+}
+
+/// The Copperleaf client behind the adapter port, standing in for the face this release cannot reach. The tool and the
+/// CLI use the registry's adapter, which refuses.
+struct Face(CopperleafCircuit);
+
+impl DeskAdapter for Face {
+    fn id(&self) -> &'static str {
+        "copperleaf"
+    }
+    fn stamp_path(&self) -> String {
+        unreachable!()
+    }
+    fn applied_path(&self, _: &str) -> String {
+        unreachable!()
+    }
+    fn read_only_calls(&self) -> &'static [&'static str] {
+        unreachable!()
+    }
+    fn status<'a>(&'a self, _: &'a str) -> Fut<'a, RemoteStatus> {
+        unreachable!()
+    }
+    fn export_file<'a>(&'a self, _: &'a str) -> Fut<'a, Vec<u8>> {
+        unreachable!()
+    }
+    fn list_files(&self) -> Fut<'_, Vec<String>> {
+        unreachable!()
+    }
+    fn call_tool<'a>(&'a self, _: &'a str, _: Map<String, Value>) -> Fut<'a, Value> {
+        unreachable!()
+    }
+    fn stage_proposal<'a>(&'a self, proposal: &'a Value) -> Fut<'a, Value> {
+        Box::pin(async move {
+            let id = self.0.stage(proposal.as_object().unwrap().clone()).await?;
+            Ok(json!({ "proposalId": id }))
+        })
+    }
+}
+
+impl CircuitDesk for Face {
+    fn read_baseline<'a>(
+        &'a self,
+        project_id: &'a str,
+        doc_key: &'a str,
+    ) -> Fut<'a, CircuitBaseline> {
+        Box::pin(self.0.read(project_id, doc_key))
+    }
+    fn read_proposal<'a>(
+        &'a self,
+        project_id: &'a str,
+        proposal_id: &'a str,
+    ) -> Fut<'a, Option<ProposalState>> {
+        Box::pin(self.0.proposal(project_id, proposal_id))
+    }
+}
+
+async fn face(url: &str) -> Face {
+    let resolved = ResolvedDesk {
+        link: serde_json::from_value(
+            json!({ "desk": "copperleaf", "adapter": "copperleaf", "faceUrl": url }),
+        )
+        .unwrap(),
+        bearer: "desk-key-good-0001".to_owned(),
+        kind: LinkKind::Legacy,
+    };
+    Face(copperleaf_circuit::connect(&resolved).await.unwrap())
 }
 
 /// A PC with the stub PCBCraft and the reference project of one golden run.
@@ -114,6 +186,7 @@ async fn results_and_traffic_match_the_node_release_byte_for_byte() {
     )
     .unwrap();
 
+    let copperleaf = face(&desk.base).await;
     let mut forwards = Forwards::new();
     let mut seen_calls = 0;
     for run in &runs {
@@ -129,7 +202,8 @@ async fn results_and_traffic_match_the_node_release_byte_for_byte() {
                 .map(|c| c["reply"].as_str().unwrap().to_owned()),
         );
 
-        let result = digest(&d, &input(&pc.project, &run["input"]), &mut forwards).await;
+        let given = input(&pc.project, &run["input"]);
+        let result = digest_through(&d, &given, &mut forwards, &copperleaf).await;
 
         let want = run["result"].as_str().unwrap();
         match result {
@@ -204,6 +278,98 @@ async fn a_write_without_a_gateway_stops_before_pcbcraft_opens_the_project() {
     }
     assert_eq!(silent.connections(), 0);
     assert!(!pc.log().contains("\"mcp\""));
+}
+
+#[tokio::test]
+async fn staging_writes_memnet_and_then_refuses_with_the_copperleaf_adapter_code() {
+    let runs = runs();
+    let write = runs.iter().find(|r| r["name"] == "write").unwrap();
+    let recorded = write["requests"].as_array().unwrap();
+    // Both ways of asking for a proposal from a digest.
+    for ask in [
+        json!({ "dryRun": false, "operation": "readBack" }),
+        json!({ "dryRun": false, "stage": true }),
+    ] {
+        let pc = Pc::new(&runs[0]);
+        let gateway = Gateway::start(GRAPH_ID);
+        // A linked Copperleaf face: nothing may be sent to it.
+        let desk = Silent::start();
+        let d = deps(
+            pc.work.path(),
+            &[
+                ("PCBCRAFT_CLI", pc.cli.to_str().unwrap()),
+                ("SYSTEMIRAGIAN_GATEWAY_URL", &gateway.url),
+                ("SYSTEMIRAGIAN_GATEWAY_TOKEN", TOKEN),
+            ],
+        );
+        configure(
+            &d,
+            &json!({ "memnetGraphId": GRAPH_ID, "memnetHostAllowlist": ["127.0.0.1"] }),
+        );
+        login_with_desk_key(
+            &d.account,
+            &DeskKeyLogin {
+                desk: "copperleaf",
+                adapter: "copperleaf",
+                face_url: &desk.url(),
+                key: "desk-key-good-0001",
+                project_id: Some("cl-1"),
+            },
+        )
+        .unwrap();
+        gateway.expect(recorded.iter().map(|r| r["reply"].clone()));
+        let mut given = input(&pc.project, &ask);
+        given.stage_to_copperleaf = ask["stage"] == true;
+
+        let refused = digest(&d, &given, &mut Forwards::new()).await.unwrap_err();
+
+        assert_eq!(
+            refused.refusal_code(),
+            Some(RefusalCode::CopperleafFaceUnavailable),
+            "{ask}"
+        );
+        assert!(
+            refused.to_string().contains("written to MemNet"),
+            "{refused}"
+        );
+        let mut sent = gateway.take();
+        assert_eq!(sent.remove(0).args, ["graph", "id"]);
+        // The same graph a digest without staging writes.
+        assert_eq!(sent.len(), recorded.len(), "{ask}");
+        for (got, want) in sent.iter().zip(recorded) {
+            assert_eq!(json!(got.args), want["args"], "{ask}");
+            assert_eq!(got.stdin, want["stdin"].as_str().unwrap(), "{ask}");
+        }
+        assert_eq!(desk.connections(), 0);
+    }
+}
+
+#[tokio::test]
+async fn a_forward_update_is_refused_with_the_copperleaf_adapter_code_and_changes_nothing() {
+    let runs = runs();
+    let pc = Pc::new(&runs[0]);
+    let d = deps(
+        pc.work.path(),
+        &[("PCBCRAFT_CLI", pc.cli.to_str().unwrap())],
+    );
+    for operation in ["previewForwardUpdate", "applyForwardUpdate"] {
+        let run = runs.iter().find(|r| r["name"] == "preview").unwrap();
+        std::fs::write(&pc.config, run["config"].to_string()).unwrap();
+        write_files(&pc.project, &run["files"]);
+        let asked = json!({ "dryRun": false, "operation": operation, "forwardProposalId": "p-3" });
+        let mut forwards = Forwards::new();
+        let refused = digest(&d, &input(&pc.project, &asked), &mut forwards)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refused.refusal_code(),
+            Some(RefusalCode::CopperleafFaceUnavailable),
+            "{operation}"
+        );
+        assert!(forwards.is_empty());
+    }
+    let log = pc.log();
+    assert!(!log.contains("pcb.apply_update") && !log.contains("file.save"));
 }
 
 /// A .pc archive of stored entries.

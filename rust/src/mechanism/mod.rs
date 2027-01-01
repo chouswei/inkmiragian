@@ -1,6 +1,6 @@
 //! INK-R78 to INK-R84, INK-R98, INK-R100: the one core behind the mechanism_digest tool and
 //! `systemiragian mechanism digest`. Hash the files, check the tested versions, query headless SolidCraft, optionally
-//! cross-check against URDF, build the graph, stage a Solidleaf proposal when asked, then write MemNet. A dry run (the
+//! cross-check against URDF, build the graph, write MemNet, then stage through the Solidleaf adapter when asked. A dry run (the
 //! default) writes nowhere and contacts neither MemNet nor Solidleaf.
 
 mod graph;
@@ -14,8 +14,10 @@ use regex::Regex;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
+use crate::adapters;
 use crate::adapters::solidleaf::SolidleafDigestProposal;
 use crate::app::{self, Deps};
+use crate::core::DeskAdapter;
 use crate::errors::{Error, Refusal, RefusalCode};
 use crate::gateway::Gateway;
 use crate::js;
@@ -372,17 +374,7 @@ pub async fn digest(deps: &Deps, input: &Input) -> Result<Value, Error> {
     let gateway = if input.dry_run {
         None
     } else {
-        Some(Gateway::open(&deps.env, &deps.account.dir, deps.account.store.as_ref()).await?)
-    };
-    let desk = match project {
-        Some(p) if !input.dry_run && input.stage_to_solidleaf => {
-            Some((app::solidleaf_client(&deps.account, p).await?, p))
-        }
-        _ => None,
-    };
-    let base_rev = match &desk {
-        Some((stage, p)) => Some(stage.base_rev(p).await?),
-        None => None,
+        Some(Gateway::open(&deps.env, &deps.account.dir).await?)
     };
     let x = extract(input, deps).await?;
     let graph = graph::build(&input.doc_key, &x.replies)?;
@@ -427,27 +419,6 @@ pub async fn digest(deps: &Deps, input: &Input) -> Result<Value, Error> {
         return Ok(Value::Object(result));
     };
 
-    // INK-R98: staging comes first; whatever it refuses ends the run before MemNet is touched.
-    let mut staged = None;
-    if let (Some((stage, p)), Some(base_rev)) = (&desk, &base_rev) {
-        let proposal = SolidleafDigestProposal {
-            project_id: (*p).to_owned(),
-            base_rev: base_rev.clone(),
-            doc_key: input.doc_key.clone(),
-            source_sha256: x.source_sha256.clone(),
-            canonical_graph_hash: hash.clone(),
-            solidcraft_version: x.version.clone(),
-            cad_format_version: x.format.clone(),
-            digest_schema_version: "1",
-            human_save_required: true,
-        };
-        let nodes = graph.nodes.iter().map(graph::Node::json).collect();
-        let edges = graph.edges.iter().map(graph::Edge::json).collect();
-        let id = stage.stage(&proposal, nodes, edges).await?;
-        result.insert("stagedProposalId".to_owned(), id.clone().into());
-        result.insert("stagedBaseRev".to_owned(), base_rev.clone().into());
-        staged = Some(id);
-    }
     let written = async {
         let (id, limits) = session(&gateway, input, &deps.account.dir).await?;
         let provenance = write::Provenance {
@@ -468,18 +439,7 @@ pub async fn digest(deps: &Deps, input: &Input) -> Result<Value, Error> {
         .await
     }
     .await;
-    let counts = written.map_err(|e| {
-        let Some(id) = &staged else { return e };
-        let message =
-            format!("{e} (the MemNet write failed; proposal {id} remains staged on Solidleaf)");
-        match e {
-            Error::Refusal(mut r) => {
-                r.message = message;
-                Error::Refusal(r)
-            }
-            _ => Error::Failed(message),
-        }
-    })?;
+    let counts = written?;
     for (k, v) in [
         ("noop", Value::from(counts.noop)),
         ("created", counts.created.into()),
@@ -489,6 +449,36 @@ pub async fn digest(deps: &Deps, input: &Input) -> Result<Value, Error> {
         ("pruned", counts.pruned.into()),
     ] {
         result.insert(k.to_owned(), v);
+    }
+
+    // Staging goes only through the desk's adapter, after the MemNet write, which stands whatever staging answers.
+    if let Some(project) = project.filter(|_| input.stage_to_solidleaf) {
+        let proposal = SolidleafDigestProposal {
+            project_id: project.to_owned(),
+            // The adapter reads the desk revision it stages against and returns it.
+            base_rev: String::new(),
+            doc_key: input.doc_key.clone(),
+            source_sha256: x.source_sha256.clone(),
+            canonical_graph_hash: hash.clone(),
+            solidcraft_version: x.version.clone(),
+            cad_format_version: x.format.clone(),
+            digest_schema_version: "1",
+            human_save_required: true,
+        };
+        let mut payload =
+            serde_json::to_value(&proposal).map_err(|e| Error::Failed(e.to_string()))?;
+        payload["nodes"] = graph.nodes.iter().map(graph::Node::json).collect();
+        payload["edges"] = graph.edges.iter().map(graph::Edge::json).collect();
+        let staged = adapters::solidleaf_adapter()
+            .stage_proposal(&payload)
+            .await
+            .map_err(app::after_memnet)?;
+        for (to, from) in [
+            ("stagedProposalId", "proposalId"),
+            ("stagedBaseRev", "baseRev"),
+        ] {
+            result.insert(to.to_owned(), js::get(&staged, from).clone());
+        }
     }
     Ok(Value::Object(result))
 }

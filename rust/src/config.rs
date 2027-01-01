@@ -9,7 +9,7 @@ use url::Url;
 
 use crate::errors::{scrub, Error, Refusal, RefusalCode};
 use crate::rename::{default_config_dir, env_var, Env, EnvSuffix, Say};
-use crate::store::{write_private, SecretStore};
+use crate::store::write_private;
 
 pub fn config_dir(env: &Env, say: &Say) -> PathBuf {
     match env_var(env, EnvSuffix::ConfigDir, say).value {
@@ -195,8 +195,6 @@ pub const GATEWAY_URL_ENV: &str = "SYSTEMIRAGIAN_GATEWAY_URL";
 pub const GATEWAY_TOKEN_ENV: &str = "SYSTEMIRAGIAN_GATEWAY_TOKEN";
 /// The file in the configuration directory that may hold `{"gatewayUrl": "..."}`.
 pub const CONFIG_FILE: &str = "config.json";
-/// The `SecretStore` key of a configured gateway credential (INK-R16). It is never read from `config.json`.
-pub const GATEWAY_TOKEN_KEY: &str = "gateway:token";
 
 /// A credential. It is not printable by accident.
 #[derive(Clone, PartialEq, Eq)]
@@ -231,9 +229,10 @@ impl std::fmt::Debug for Gateway {
     }
 }
 
-/// INK-R83: the gateway URL and its credential, each from a non-empty environment value, else from the configuration.
-/// There is no default, loopback included. Nothing is connected here.
-pub fn gateway(env: &Env, dir: &Path, store: &dyn SecretStore) -> Result<Gateway, Error> {
+/// INK-R83: the gateway URL, from a non-empty environment value, else from `config.json`, and its credential, from the
+/// environment only: neither `config.json` nor the key store is read for it. There is no default, loopback included.
+/// Nothing is connected here.
+pub fn gateway(env: &Env, dir: &Path) -> Result<Gateway, Error> {
     let set = |name: &str| env.get(name).filter(|v| !v.is_empty()).cloned();
     let configured = || {
         let config: Value = read_json(&dir.join(CONFIG_FILE))?;
@@ -249,11 +248,7 @@ pub fn gateway(env: &Env, dir: &Path, store: &dyn SecretStore) -> Result<Gateway
             ),
         )
     })?;
-    let token = match set(GATEWAY_TOKEN_ENV) {
-        Some(token) => Some(token),
-        None => store.get(GATEWAY_TOKEN_KEY)?.filter(|t| !t.is_empty()),
-    };
-    let token = token.ok_or_else(|| {
+    let token = set(GATEWAY_TOKEN_ENV).ok_or_else(|| {
         Refusal::new(
             RefusalCode::GatewayCredentialUnset,
             format!("no MemNet gateway credential is configured; set {GATEWAY_TOKEN_ENV}"),
@@ -269,7 +264,6 @@ pub fn gateway(env: &Env, dir: &Path, store: &dyn SecretStore) -> Result<Gateway
 mod tests {
     use super::*;
     use crate::rename::testing::{env, recorder, turn};
-    use crate::store::FileSecretStore;
 
     #[test]
     fn plain_http_to_a_non_loopback_host_and_url_credentials_are_refused() {
@@ -375,48 +369,22 @@ mod tests {
         assert_eq!(load_legacy_links(dir), [link]);
     }
 
-    struct Holds(Result<&'static str, &'static str>);
-
-    impl SecretStore for Holds {
-        fn kind(&self) -> crate::store::StoreKind {
-            crate::store::StoreKind::Keychain
-        }
-        fn get(&self, _: &str) -> Result<Option<String>, Error> {
-            match self.0 {
-                Ok(v) => Ok(Some(v.to_owned())),
-                Err(e) => Err(Error::Failed(e.to_owned())),
-            }
-        }
-        fn set(&self, _: &str, _: &str) -> Result<(), Error> {
-            unreachable!()
-        }
-        fn delete(&self, _: &str) -> Result<(), Error> {
-            unreachable!()
-        }
-    }
-
     #[test]
-    fn an_empty_stored_token_is_unset_a_store_error_is_kept_and_debug_hides_url_credentials() {
+    fn debug_hides_the_credential_and_url_credentials() {
         let tmp = tempfile::tempdir().unwrap();
-        let e = env(&[(GATEWAY_URL_ENV, "https://u:hunter2pw@g.example")]);
-        let empty = gateway(&e, tmp.path(), &Holds(Ok(""))).unwrap_err();
-        assert_eq!(
-            empty.refusal_code(),
-            Some(RefusalCode::GatewayCredentialUnset)
-        );
-        let broken = gateway(&e, tmp.path(), &Holds(Err("locked"))).unwrap_err();
-        assert_eq!(broken.to_string(), "locked");
-        let held = gateway(&e, tmp.path(), &Holds(Ok("tok-stored"))).unwrap();
-        let shown = format!("{held:?}");
-        assert!(!shown.contains("hunter2pw") && !shown.contains("tok-stored"));
+        let e = env(&[
+            (GATEWAY_URL_ENV, "https://u:hunter2pw@g.example"),
+            (GATEWAY_TOKEN_ENV, "tok-env"),
+        ]);
+        let shown = format!("{:?}", gateway(&e, tmp.path()).unwrap());
+        assert!(!shown.contains("hunter2pw") && !shown.contains("tok-env"));
     }
 
     #[test]
     fn the_gateway_has_no_default_and_the_environment_wins() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
-        let store = FileSecretStore::new(dir.join("secrets"));
-        let code = |e: &Env| gateway(e, dir, &store).unwrap_err().refusal_code();
+        let code = |e: &Env| gateway(e, dir).unwrap_err().refusal_code();
 
         assert_eq!(code(&env(&[])), Some(RefusalCode::GatewayUrlUnset));
         assert_eq!(
@@ -433,17 +401,19 @@ mod tests {
         .unwrap();
         assert_eq!(code(&env(&[])), Some(RefusalCode::GatewayCredentialUnset));
 
-        store.set(GATEWAY_TOKEN_KEY, "tok-stored").unwrap();
-        let from_config = gateway(&env(&[(GATEWAY_TOKEN_ENV, "")]), dir, &store).unwrap();
-        assert_eq!(from_config.url, "https://g.example");
-        assert_eq!(from_config.token.expose(), "tok-stored");
-        assert!(!format!("{from_config:?}").contains("tok-stored"));
+        // Only the environment holds the credential: an empty value is unset, whatever `config.json` says.
+        assert_eq!(
+            code(&env(&[(GATEWAY_TOKEN_ENV, "")])),
+            Some(RefusalCode::GatewayCredentialUnset)
+        );
+        let e = env(&[(GATEWAY_TOKEN_ENV, "tok-env")]);
+        assert_eq!(gateway(&e, dir).unwrap().url, "https://g.example");
 
         let e = env(&[
             (GATEWAY_URL_ENV, "http://127.0.0.1:1"),
             (GATEWAY_TOKEN_ENV, "tok-env"),
         ]);
-        let from_env = gateway(&e, dir, &store).unwrap();
+        let from_env = gateway(&e, dir).unwrap();
         assert_eq!(from_env.url, "http://127.0.0.1:1");
         assert_eq!(from_env.token.expose(), "tok-env");
     }

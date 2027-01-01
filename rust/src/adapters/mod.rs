@@ -14,7 +14,8 @@ pub use datumleaf::{DATUMLEAF_FACE_URL, DATUMLEAF_READ_ONLY};
 pub use sysmledge::SYSMLEDGE_READ_ONLY;
 
 use crate::account::ResolvedDesk;
-use crate::core::DeskAdapter;
+use crate::adapters::copperleaf_circuit::{CircuitBaseline, ProposalState};
+use crate::core::{DeskAdapter, Fut};
 use crate::errors::{Error, Refusal, RefusalCode};
 use crate::store::SecretStore;
 
@@ -186,6 +187,36 @@ pub fn spec_of(adapter: &str) -> Option<&'static AdapterSpec> {
 /// INK-R38: each adapter's read-only allowlist.
 pub fn read_only_for(adapter: &str) -> &'static [&'static str] {
     spec_of(adapter).map_or(&[], |s| s.read_only)
+}
+
+/// What circuit_digest asks of the Copperleaf adapter besides `stage_proposal` (INK-R92, R95).
+pub trait CircuitDesk: DeskAdapter {
+    fn read_baseline<'a>(
+        &'a self,
+        project_id: &'a str,
+        doc_key: &'a str,
+    ) -> Fut<'a, CircuitBaseline>;
+    fn read_proposal<'a>(
+        &'a self,
+        project_id: &'a str,
+        proposal_id: &'a str,
+    ) -> Fut<'a, Option<ProposalState>>;
+}
+
+/// The adapter mechanism_digest stages through (INK-R84). Its face is unavailable in this release.
+pub fn solidleaf_adapter() -> unavailable::Unavailable {
+    unavailable::Unavailable(face_unavailable(
+        DeskId::Solidleaf,
+        RefusalCode::SolidleafFaceUnavailable,
+    ))
+}
+
+/// The adapter circuit_digest stages through (INK-R94). Its face is unavailable in this release.
+pub fn copperleaf_adapter() -> unavailable::Unavailable {
+    unavailable::Unavailable(face_unavailable(
+        DeskId::Copperleaf,
+        RefusalCode::CopperleafFaceUnavailable,
+    ))
 }
 
 /// Picks the adapter named by the desk link. A face-unavailable adapter sends nothing.

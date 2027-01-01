@@ -12,7 +12,6 @@ use url::Url;
 use crate::config::{self, Secret, CONFIG_FILE};
 use crate::errors::{Error, Refusal, RefusalCode};
 use crate::rename::Env;
-use crate::store::SecretStore;
 
 const MAX_REPLY: usize = 8 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -142,8 +141,8 @@ fn check_allowlist(settings: &Value, url: &Url) -> Result<(), Error> {
 
 impl Gateway {
     /// Checks everything that needs no connection, then reads the graph id (INK-R140) and returns only on a match.
-    pub async fn open(env: &Env, dir: &Path, store: &dyn SecretStore) -> Result<Gateway, Error> {
-        let settings = config::gateway(env, dir, store)?;
+    pub async fn open(env: &Env, dir: &Path) -> Result<Gateway, Error> {
+        let settings = config::gateway(env, dir)?;
         let url = endpoint(&settings.url)?;
         let file: Value = std::fs::read(dir.join(CONFIG_FILE))
             .ok()

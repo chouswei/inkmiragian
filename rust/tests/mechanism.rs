@@ -8,6 +8,7 @@ mod support;
 
 use serde_json::{json, Value};
 use support::*;
+use systemiragian::account::{login_with_desk_key, DeskKeyLogin};
 use systemiragian::mechanism::{digest, Input};
 
 const GOLDEN: &str = include_str!("golden/mechanism.json");
@@ -131,4 +132,100 @@ async fn an_untested_format_or_version_is_refused() {
         code(digest(&d, &input(&file, &run)).await.unwrap_err()),
         "unpinnedSolidcraft"
     );
+}
+
+#[tokio::test]
+async fn a_missing_gateway_credential_is_refused_without_touching_the_key_store() {
+    let work = tempfile::tempdir().unwrap();
+    let file = work.path().join("hinge.sc");
+    std::fs::write(&file, r#"{"format":"solidcraft/107"}"#).unwrap();
+    let silent = Silent::start();
+    let url = silent.url();
+    for token in [None, Some("")] {
+        let mut env = vec![("SYSTEMIRAGIAN_GATEWAY_URL", url.as_str())];
+        env.extend(token.map(|t| ("SYSTEMIRAGIAN_GATEWAY_TOKEN", t)));
+        let mut d = deps(work.path(), &env);
+        d.account.store = Box::new(Untouchable);
+        let write = Input {
+            file_path: file.to_string_lossy().into_owned(),
+            doc_key: "hinge".to_owned(),
+            ..Input::default()
+        };
+        let refused = digest(&d, &write).await.unwrap_err();
+        assert_eq!(
+            refused.refusal_code().unwrap().to_string(),
+            "gatewayCredentialUnset"
+        );
+    }
+    assert_eq!(silent.connections(), 0);
+}
+
+#[tokio::test]
+async fn staging_writes_memnet_and_then_refuses_with_the_solidleaf_adapter_code() {
+    let golden: Value = serde_json::from_str(GOLDEN).unwrap();
+    let run = golden["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "first")
+        .unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let file = work.path().join("hinge.sc");
+    std::fs::write(&file, golden["file"].as_str().unwrap()).unwrap();
+    let config = work.path().join("solidcraft.json");
+    let program = stub(work.path(), "stub-solidcraft.mjs", &config);
+    std::fs::write(&config, run["config"].to_string()).unwrap();
+    let gateway = Gateway::start(GRAPH_ID);
+    // A linked Solidleaf face: nothing may be sent to it.
+    let desk = Silent::start();
+    let d = deps(
+        work.path(),
+        &[
+            ("SOLIDCRAFT_CLI", program.to_str().unwrap()),
+            ("SYSTEMIRAGIAN_GATEWAY_URL", &gateway.url),
+            ("SYSTEMIRAGIAN_GATEWAY_TOKEN", TOKEN),
+        ],
+    );
+    configure(
+        &d,
+        &json!({ "memnetGraphId": GRAPH_ID, "memnetHostAllowlist": ["127.0.0.1"] }),
+    );
+    login_with_desk_key(
+        &d.account,
+        &DeskKeyLogin {
+            desk: "solidleaf",
+            adapter: "solidleaf",
+            face_url: &desk.url(),
+            key: "desk-key-good-0001",
+            project_id: Some("sl-1"),
+        },
+    )
+    .unwrap();
+    let recorded = run["requests"].as_array().unwrap();
+    gateway.expect(recorded.iter().map(|r| r["reply"].clone()));
+
+    let staging = Input {
+        stage_to_solidleaf: true,
+        solidleaf_project: Some("sl-1".to_owned()),
+        ..input(&file, run)
+    };
+    let refused = digest(&d, &staging).await.unwrap_err();
+
+    assert_eq!(
+        refused.refusal_code().unwrap().to_string(),
+        "solidleafFaceUnavailable"
+    );
+    assert!(
+        refused.to_string().contains("written to MemNet"),
+        "{refused}"
+    );
+    let mut sent = gateway.take();
+    assert_eq!(sent.remove(0).args, ["graph", "id"]);
+    assert_eq!(sent.len(), recorded.len());
+    for (got, want) in sent.iter().zip(recorded) {
+        assert_eq!(json!(got.args), want["args"]);
+        assert_eq!(got.stdin, want["stdin"].as_str().unwrap());
+    }
+    assert_eq!(gateway.left(), 0);
+    assert_eq!(desk.connections(), 0);
 }

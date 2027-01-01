@@ -177,3 +177,21 @@ pub fn deps(root: &Path, env: &[(&str, &str)]) -> Deps {
 pub fn configure(deps: &Deps, config: &Value) {
     std::fs::write(deps.account.dir.join("config.json"), config.to_string()).unwrap();
 }
+
+/// A key store that fails the test when anything reads or writes it.
+pub struct Untouchable;
+
+impl systemiragian::store::SecretStore for Untouchable {
+    fn kind(&self) -> systemiragian::store::StoreKind {
+        systemiragian::store::StoreKind::File
+    }
+    fn get(&self, key: &str) -> Result<Option<String>, systemiragian::errors::Error> {
+        panic!("the key store was read: {key}")
+    }
+    fn set(&self, key: &str, _: &str) -> Result<(), systemiragian::errors::Error> {
+        panic!("the key store was written: {key}")
+    }
+    fn delete(&self, key: &str) -> Result<(), systemiragian::errors::Error> {
+        panic!("the key store was written: {key}")
+    }
+}

@@ -167,7 +167,6 @@ async fn ink_r140_lessons_move_unchanged_and_only_through_the_users_own_graph() 
     let graph = LocalGraph {
         env: &d.env,
         dir: &d.account.dir,
-        store: d.account.store.as_ref(),
         session: "lessons-session",
     };
     let desk = LessonDesk {
@@ -217,7 +216,6 @@ async fn ink_r140_a_desk_with_no_lesson_interface_refuses_before_memnet() {
     let graph = LocalGraph {
         env: &d.env,
         dir: &d.account.dir,
-        store: d.account.store.as_ref(),
         session: "lessons-session",
     };
     for spec in systemiragian::adapters::ADAPTERS {

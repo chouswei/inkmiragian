@@ -11,7 +11,6 @@ use crate::errors::{Error, Refusal, RefusalCode};
 use crate::gateway::Gateway;
 use crate::memnet::{self, Kind};
 use crate::rename::Env;
-use crate::store::SecretStore;
 
 const LABEL: &str = "LSN";
 const ROW_CAP: usize = 1000;
@@ -27,7 +26,6 @@ pub struct Lesson {
 pub struct LocalGraph<'a> {
     pub env: &'a Env,
     pub dir: &'a Path,
-    pub store: &'a dyn SecretStore,
     pub session: &'a str,
 }
 
@@ -40,7 +38,7 @@ fn kind() -> Kind {
 
 impl LocalGraph<'_> {
     async fn open(&self) -> Result<Gateway, Error> {
-        Gateway::open(self.env, self.dir, self.store).await
+        Gateway::open(self.env, self.dir).await
     }
 }
 
