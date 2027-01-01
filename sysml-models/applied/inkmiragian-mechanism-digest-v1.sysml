@@ -65,13 +65,13 @@ package InkmiragianMechanismInterfaces {
   }
 
   enum def MemNetTransportMode {
-    doc /* Allowed transports for MemNet writes: local loopback or authenticated tailnet (INK-R83). */
+    doc /* Allowed transports to the shared MemNet gateway: loopback HTTP or authenticated tailnet HTTPS (INK-R83). */
     enum loopbackHttp;
     enum tailnetHttps;
   }
 
   attribute def TailnetMemNetEndpoint {
-    doc /* Target MemNet endpoint configuration for mechanism_digest writes (INK-R83). Credentials come from KeyStore, never from tool inputs or results. */
+    doc /* Target MemNet endpoint configuration for mechanism_digest writes (INK-R83). The gateway URL and its credential come from the user's configuration or the environment; credentials never appear in tool inputs or results. */
     attribute endpointUrl : String;
     attribute transportMode : MemNetTransportMode;
     attribute requiresBearerAuth : Boolean = true;
@@ -82,7 +82,7 @@ package InkmiragianMechanismInterfaces {
     attribute filePath : String;
     attribute docKey : String;
     attribute sessionKey : String[0..1];
-    attribute memnetEndpoint : String[0..1];
+    attribute gatewayUrl : String[0..1];   /* shared MemNet gateway URL resolved from the user's configuration or environment; no default, no credential in tool input (INK-R83) */
     attribute dryRun : Boolean = true;
     attribute prune : Boolean = false;
     attribute crossCheckUrdf : Boolean = false;
@@ -143,7 +143,7 @@ package InkmiragianMechanismInterfaces {
   }
 
   port def TailnetMemNetPort {
-    doc /* Authenticated MemNet write interface over loopback or tailnet (INK-R83). */
+    doc /* Authenticated write interface to the shared MemNet gateway over loopback or tailnet (INK-R83). */
     out item graphWriteBatch : String;
     in item graphWriteAck : String;
   }
@@ -155,7 +155,7 @@ package InkmiragianMechanismInterfaces {
   }
 
   action def MechanismDigest {
-    doc /* Thin tool: drives mechanism-digest against tested SolidCraft headless CLI/MCP, writes to local or authenticated tailnet MemNet, and optionally stages a proposal on Solidleaf without saving (INK-R78 to INK-R85). */
+    doc /* Thin tool: drives mechanism-digest against tested SolidCraft headless CLI/MCP, writes to the user's MemNet only through the shared MemNet gateway on loopback or authenticated tailnet HTTPS, and optionally stages a proposal on Solidleaf without saving (INK-R78 to INK-R85). */
     in input : MechanismDigestInput;
     out result : MechanismDigestResult;
   }
@@ -231,19 +231,28 @@ package InkmiragianMechanismRequirements {
   requirement <'INK-R83'> TailnetMemNetWrite : InkReq {
     subject endpoint : TailnetMemNetEndpoint;
     attribute requirementId : String = "INK-R83";
-    doc /* mechanism_digest SHALL support writing to an authenticated tailnet MemNet endpoint in addition to local loopback, using a Bearer credential from KeyStore over TLS for non-loopback hosts and refusing unauthenticated or public remote endpoints. */
-    doc /* Reason: lets any user run inkmiragian beside CAD on their PC while agents query the user's MemNet graph over the tailnet without touching CAD files. */
+    doc /* mechanism_digest SHALL read and write the user's MemNet only through the shared MemNet gateway, on loopback or on an authenticated tailnet host, using a Bearer credential from the user's configuration or the environment, over TLS for non-loopback hosts and refusing unauthenticated or public remote endpoints and any direct connection to a MemNet engine. */
+    doc /* Reason: lets any user run inkmiragian beside CAD on their PC while agents query the user's MemNet graph over the tailnet without touching CAD files. Derived from inkmirage-platform@95fcc9ec58315c44e7fe9a9bef8b89039c1e1d63 SM-R-22: all SysteMirage products reach MemNet through the one shared MemNet gateway, not a private or per-product engine connection. */
+    requirement gatewayConfiguration {
+      doc /* The shared MemNet gateway SHALL be the only MemNet target of every systemiragian operation. The former servePort input SHALL be replaced by gatewayUrl and a gateway credential, each read from the user's configuration (INK-R117) or the environment: SYSTEMIRAGIAN_GATEWAY_URL and SYSTEMIRAGIAN_GATEWAY_TOKEN. A non-empty environment value SHALL take precedence over the configuration value for that setting. Neither setting SHALL have a default, including a loopback default. The credential SHALL NOT be accepted through an MCP tool input or a CLI argument, and a credential kept by the configuration SHALL be stored under INK-R16. Every gateway URL SHALL still pass the host allowlist check and the graph id check. */
+      requirement missingGatewayUrl {
+        doc /* When an operation needs MemNet and gatewayUrl is unset or empty in both the configuration and the environment, systemiragian SHALL refuse with gatewayUrlUnset before opening any connection, and SHALL write nothing. */
+      }
+      requirement missingGatewayCredential {
+        doc /* When an operation needs MemNet, gatewayUrl is set and the gateway credential is unset or empty in both the configuration and the environment, systemiragian SHALL refuse with gatewayCredentialUnset before opening any connection, including to a loopback gateway, and SHALL write nothing. */
+      }
+    }
     requirement noOnlineMemNet {
       doc /* Before using any MemNet, for a read or a write, systemiragian SHALL confirm that the target is the user's own graph by both the host allowlist check and the graph id check. The user's own-graph id and host allowlist SHALL be values configured by the user, with no default. This applies to mechanism_digest, circuit_digest (INK-R91), schematic_digest, graph_view (INK-R108) and lesson storage and transfer (INK-R139, INK-R140). If either check fails, systemiragian SHALL refuse with a code and send no graph content, lesson or write, and SHALL open no session and change no graph. The online MemNet fails either check and is refused, whether it is named over the tailnet, loopback or the public web. Being on the tailnet or holding a valid credential SHALL NOT make a target the user's own graph. */
       requirement hostAllowlist {
-        doc /* Before opening any connection to a MemNet, systemiragian SHALL check the target host against the user's configured allowlist of their own MemNet hosts; the allowlist MAY contain only loopback hosts and the user's own tailnet hosts. A host that is not on the allowlist, or an unset or empty allowlist, SHALL fail this check, and systemiragian SHALL refuse without connecting to or sending anything to that host. */
+        doc /* Before opening any connection to a MemNet, systemiragian SHALL check the host of the shared MemNet gateway it would connect to against the user's configured allowlist of their own MemNet hosts; the allowlist MAY contain only loopback hosts and the user's own tailnet hosts. A host that is not on the allowlist, or an unset or empty allowlist, SHALL fail this check, and systemiragian SHALL refuse without connecting to or sending anything to that host. */
       }
       requirement graphIdCheck {
-        doc /* On a host that passed the host allowlist check, systemiragian SHALL read the target graph's id with a read-only request before any write and before any other read of the graph. That id SHALL match the user's configured own-graph id. A different, missing or unreadable target id, or an unset own-graph id, SHALL fail this check even when the host is on the allowlist. */
+        doc /* On a gateway host that passed the host allowlist check, systemiragian SHALL read, through the shared MemNet gateway, the id of the graph behind it with a read-only request before any write and before any other read of the graph. That id SHALL match the user's configured own-graph id. A different, missing or unreadable target id, or an unset own-graph id, SHALL fail this check even when the host is on the allowlist. */
       }
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
-    :>> verifiedBy = ("VER-52", "VER-105", "VER-106");
+    :>> verifiedBy = ("VER-52", "VER-105", "VER-106", "VER-118");
     :>> group = "mechanism-digest";
   }
 
@@ -334,7 +343,7 @@ package InkmiragianMechanismBehaviour {
   private import InkmiragianMechanismInterfaces::*;
 
   action def MechanismDigestFlow {
-    doc /* Local CAD digest into MemNet (loopback or authenticated tailnet) and optional Solidleaf proposal staging (INK-R78 to INK-R85). */
+    doc /* Local CAD digest into MemNet only through the shared MemNet gateway (loopback or authenticated tailnet) and optional Solidleaf proposal staging (INK-R78 to INK-R85). */
     action hashSourceFiles;
     action checkPinnedSolidCraft;
     action queryHeadlessMcp;
@@ -366,7 +375,7 @@ package InkmiragianMechanismDeploy {
   }
 
   part def TailnetMemNetService :> Node {
-    doc /* User's MemNet graph service reachable on 127.0.0.1 or over an authenticated tailnet endpoint; agents query it over the tailnet without CAD files (INK-R83). */
+    doc /* User's MemNet graph reached through the shared MemNet gateway on loopback or over an authenticated tailnet endpoint; agents query it over the tailnet without CAD files (INK-R83). */
     attribute requiresAuthOffLoopback : Boolean = true;
   }
 
@@ -381,7 +390,7 @@ package InkmiragianMechanismDeploy {
   }
 
   part def ToTailnetMemNet :> Link {
-    doc /* Loopback HTTP or authenticated tailnet HTTPS graph write; Bearer token from KeyStore (INK-R83). */
+    doc /* Loopback HTTP or authenticated tailnet HTTPS graph write to the shared MemNet gateway; Bearer credential from the user's configuration or the environment (INK-R83). */
   }
 
   part def ToSolidleafStage :> Link {
@@ -433,7 +442,7 @@ package InkmiragianMechanismVerification {
     objective {
       verify TailnetMemNetWrite;
     }
-    doc /* Test MemNet write against loopback 127.0.0.1, an authenticated tailnet HTTPS endpoint, an unauthenticated tailnet endpoint, and a public remote URL: confirm first two succeed and last two refuse with unauthenticatedEndpoint / nonTailnetRemoteHost. For the first two, put each host on the user's configured allowlist and serve the user's configured own-graph id. */
+    doc /* Test MemNet write against the shared MemNet gateway on loopback 127.0.0.1, the shared MemNet gateway on an authenticated tailnet HTTPS endpoint, an unauthenticated tailnet endpoint, and a public remote URL: confirm first two succeed and last two refuse with unauthenticatedEndpoint / nonTailnetRemoteHost. For the first two, put each host on the user's configured allowlist and serve the user's configured own-graph id. */
   }
 
   verification def <'VER-105'> VerifyMemNetGraphIdCheck {
@@ -503,7 +512,7 @@ package InkmiragianMechanismVerification {
     part ver51 : VerificationCase { :>> id = "VER-51"; :>> exam = false; :>> covers = ("INK-R82");
       :>> steps = "Run mechanism_digest on a closed-loop linkage with crossCheckUrdf true: confirm closed-loop joint comes from headless MCP and URDF is cross-check only."; }
     part ver52 : VerificationCase { :>> id = "VER-52"; :>> exam = false; :>> covers = ("INK-R83");
-      :>> steps = "Test loopback, authenticated tailnet HTTPS, unauthenticated remote, and public URL MemNet targets: confirm auth and tailnet guards."; }
+      :>> steps = "Test the shared MemNet gateway on loopback and authenticated tailnet HTTPS, and unauthenticated remote and public URL MemNet targets: confirm auth and tailnet guards."; }
     part ver53 : VerificationCase { :>> id = "VER-53"; :>> exam = false; :>> covers = ("INK-R84");
       :>> steps = "Stage digest to mock Solidleaf desk on current and stale revs: confirm proposal creation on current rev and conflict refusal preserving user annotations on stale rev."; }
     part ver54 : VerificationCase { :>> id = "VER-54"; :>> exam = false; :>> covers = ("INK-R85");
@@ -527,7 +536,7 @@ package InkmiragianMechanismSystem {
   private import InkmiragianMechanismVerification::*;
 
   part def MechanismDigester :> Component {
-    doc /* Local mechanism digester component driving tested SolidCraft headless MCP, writing to loopback or authenticated tailnet MemNet, and optionally staging to Solidleaf (INK-R78 to INK-R85). */
+    doc /* Local mechanism digester component driving tested SolidCraft headless MCP, writing to the user's MemNet only through the shared MemNet gateway on loopback or authenticated tailnet HTTPS, and optionally staging to Solidleaf (INK-R78 to INK-R85). */
     port solidcraft : SolidCraftHeadlessPort;
     port memnet : TailnetMemNetPort;
     port solidleaf : SolidleafStagePort;
@@ -548,4 +557,12 @@ package InkmiragianMechanismSystem {
       :>> satisfies = ("INK-R84", "INK-R85", "INK-R97", "INK-R99", "INK-R100");
     }
   }
+  verification def <'VER-118'> VerifyGatewayConfigurationRefusal {
+    subject endpoint : TailnetMemNetEndpoint;
+    objective {
+      verify TailnetMemNetWrite;
+    }
+    doc /* For each of mechanism_digest, circuit_digest, schematic_digest after Rust schematic parity, graph_view, lesson storage and lesson transfer, run an operation that needs MemNet with neither gatewayUrl nor the gateway credential set in configuration or environment, and again with each one empty: confirm refusal with gatewayUrlUnset. Set gatewayUrl and leave the credential unset or empty: confirm refusal with gatewayCredentialUnset. In all refusals confirm no connection is opened, including to 127.0.0.1 on the former default port, and nothing is written. Set both values in configuration, then override them through SYSTEMIRAGIAN_GATEWAY_URL and SYSTEMIRAGIAN_GATEWAY_TOKEN: confirm the effective values reach the shared MemNet gateway after both own-graph checks. Confirm the former servePort input is no longer accepted and that no output, log or error contains the credential. */
+  }
+
 }

@@ -1,7 +1,7 @@
 /*
   inkmiragian -- local, read-only view of a SysMLEdge desk's working graph
   (the MemNet-based graph that is the desk's working truth), built from data
-  inkmiragian already reads from the desk or from the user's MemNet.
+  inkmiragian already reads from the desk or, through the shared MemNet gateway, from the user's MemNet.
   Supersedes the earlier saved content of this file, which specified a viewer
   of SysML v2 text driven by an external renderer binary.
   Spec42 (https://github.com/elan8/spec42, MIT, Copyright (c) 2026 Elan8) is a
@@ -135,7 +135,7 @@ package InkmiragianModelViewRequirements {
     requirement previousBehaviour {
       doc /* inkmiragian view and graph_view SHALL offer four working-graph views adapted from the Spec42 view kinds: overview (all nodes and edges read, as General View and Grid View show a whole model), neighbourhood (the nodes and edges within a depth of a chosen node, as Interconnection View shows connected elements), traversal (the paths followed from a chosen node along edges up to a depth, as Action Flow, State Transition and Sequence views follow flows), and outline (nodes by containment, as Browser View shows the element tree). Each view SHALL show every node with its kind and label and every edge with its kind and direction. */
     }
-    doc /* Reason: Spec42's view kinds are a proven set for model browsing; adapted to graph nodes and edges they cover what a desk working graph needs. Geometry View is left out because a working graph has no geometry. Reuses the INK-R104 slot. Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. Existing read caps only mark a graph view truncated (INK-R104) or refuse a graph write above the target session's row cap (INK-R55, INK-R78, INK-R91); those write caps remain separate. Paging attributes added to the JSON view format keep its stable fields (INK-R109). If the compact result of schematic_digest exceeds the cap, the schematic-digest package provides the bounded result so that INK-R58 still holds. TBD: response size cap in bytes. TBD: AI token budget per response. TBD: page size. */
+    doc /* Reason: Spec42's view kinds are a proven set for model browsing; adapted to graph nodes and edges they cover what a desk working graph needs. Geometry View is left out because a working graph has no geometry. Reuses the INK-R104 slot. Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. Existing read caps only mark a graph view truncated (INK-R104) or refuse a graph write above the target session's row cap (INK-R55, INK-R78, INK-R91); those write caps remain separate. Paging attributes added to the JSON view format keep its stable fields (INK-R109). If the compact result of schematic_digest exceeds the cap, the Rust schematic reader provides the same bounded result as the schematic-digest reference so that INK-R58 still holds. TBD: response size cap in bytes. TBD: AI token budget per response. TBD: page size. */
     requirement kindFilters {
       doc /* The caller SHALL be able to filter any view by one or more node kinds and one or more edge kinds; an edge SHALL be shown only when both its ends are shown. */
     }
@@ -163,7 +163,7 @@ package InkmiragianModelViewRequirements {
     doc /* inkmiragian view and graph_view SHALL render with code inside the inkmiragian package only: a self-contained HTML page with inline SVG served on 127.0.0.1 by a loopback, GET-only local server in the pattern of inkmiragian atelier view, terminal text, or the JSON view format. They SHALL reuse the page, SVG drawing and loopback server code of the existing atelier view where it fits. They SHALL NOT use an external binary, a fork, a native crate or a new runtime dependency. */
     doc /* Reason: The atelier view already draws a read-only node and edge graph locally with no dependency, so reusing it is lighter than any new renderer. The earlier content of this slot, a pinned external renderer binary, is superseded. Reuses the INK-R106 slot. */
     requirement layout {
-      doc /* The layout SHALL be a small layered layout written in TypeScript inside inkmiragian, in place of the ELK layout engine (elkrs) that Spec42 uses; the JavaScript port elkjs SHALL NOT be added, because it unpacks to about 8 MB against about 205 KB for the whole inkmiragian package and is licensed EPL-2.0 OR GPL-3.0-or-later, unlike inkmiragian's Apache-2.0. */
+      doc /* The layout SHALL be a small layered layout written inside systemiragian, in place of the ELK layout engine (elkrs) that Spec42 uses; the JavaScript port elkjs SHALL NOT be added, because it unpacks to about 8 MB against about 205 KB for the whole inkmiragian package and is licensed EPL-2.0 OR GPL-3.0-or-later, unlike inkmiragian's Apache-2.0. */
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-71");
@@ -183,7 +183,7 @@ package InkmiragianModelViewRequirements {
   requirement <'INK-R108'> GraphViewOfflinePrivacy : InkReq {
     subject viewer : GraphView;
     attribute requirementId : String = "INK-R108";
-    doc /* inkmiragian view and graph_view SHALL render entirely on the user's PC. Offline, they SHALL render from the user's MemNet on the same machine or tailnet when it holds the desk graph, and otherwise SHALL refuse with graphSourceMissing, naming the desk and MemNet sources; they SHALL NOT rebuild the graph from the pulled SysML text. They SHALL send no data anywhere except the user's own read calls to the linked desk and to the user's MemNet, SHALL pass no credential to the page or the output, and the HTML output SHALL be self-contained with no external resources. */
+    doc /* inkmiragian view and graph_view SHALL render entirely on the user's PC. Offline, they SHALL render from the user's MemNet through the shared MemNet gateway on the same machine or tailnet when it holds the desk graph, and otherwise SHALL refuse with graphSourceMissing, naming the desk and MemNet sources; they SHALL NOT rebuild the graph from the pulled SysML text. They SHALL send no data anywhere except the user's own read calls to the linked desk and to the user's MemNet, SHALL pass no credential to the page or the output, and the HTML output SHALL be self-contained with no external resources. */
     doc /* Reason: The working graph is the user's design data; viewing must not disclose it or depend on a hosted renderer. The last pull holds the SysML mirror and the stamp, not the graph, so offline viewing relies on MemNet. Reuses the INK-R108 slot. */
     requirement loopbackOnly {
       doc /* A local page server SHALL bind 127.0.0.1 only, answer GET only and refuse a foreign Host header, as the atelier view server does. */
@@ -283,7 +283,7 @@ package InkmiragianModelViewVerification {
     objective {
       verify GraphViewOfflinePrivacy;
     }
-    doc /* Disable outside networking and monitor connections, then view from the user's MemNet offline and confirm success; with no MemNet graph, confirm graphSourceMissing. With the desk online, confirm connections go only to the linked desk and the user's MemNet. Confirm the page server binds 127.0.0.1, answers GET only, refuses a foreign Host header, and that no output contains a credential or an external resource. */
+    doc /* Disable outside networking and monitor connections, then view from the user's MemNet through the shared MemNet gateway offline and confirm success; with no MemNet graph, confirm graphSourceMissing. With the desk online, confirm connections go only to the linked desk and the shared MemNet gateway for the user's MemNet. Confirm the page server binds 127.0.0.1, answers GET only, refuses a foreign Host header, and that no output contains a credential or an external resource. */
   }
 
   verification def <'VER-74'> VerifyGraphViewJsonFormat {

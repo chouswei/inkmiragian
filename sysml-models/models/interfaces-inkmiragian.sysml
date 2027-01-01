@@ -20,11 +20,14 @@ package InkmiragianInterfaces {
     enum notXml;  /* schematic file is not Eagle XML, or is older than Eagle 6 (INK-R48) */
     enum sessionRequired;  /* schematic_digest write without a target MemNet session (INK-R48) */
     enum schemaMissing;  /* target MemNet session lacks a circuit node label (INK-R48) */
-    enum memnetUnavailable;  /* local memnet serve on 127.0.0.1 not reachable or refused the write (INK-R49) */
-    enum nonLoopbackHost;  /* memnet serve host is not loopback (INK-R49) */
+    enum memnetUnavailable;  /* shared MemNet gateway not reachable or refused the write (INK-R49, INK-R83) */
+    enum nonLoopbackHost;  /* legacy code of the Node release: a former MemNet host was not loopback (INK-R49); the Rust build checks the shared gateway against the user's host allowlist (INK-R83) */
     enum graphExceedsCap;  /* circuit graph has more rows than the target session's actual row cap; nothing written (INK-R55) */
-    enum memnetNotFound;  /* passed through from the schematic-digest package: memnet 0.23.x not found (INK-R58) */
-    enum memnetNotRunning;  /* schematic_digest write while the schematic-digest package's own local memnet serve is not running; start it with schematic-digest memnet up (INK-R58) */
+    enum memnetNotFound;  /* legacy code of the Node release, passed through from the schematic-digest package when its memnet installation was not found (INK-R58) */
+    enum memnetNotRunning;  /* legacy code of the Node release for a schematic_digest write when MemNet was not running; the Rust build reports an unreachable shared MemNet gateway as memnetUnavailable (INK-R58, INK-R83) */
+    enum notYetPorted;  /* the Rust build refuses schematic_digest until its Rust schematic reader passes parity; use the Node release (INK-R58, INK-R142) */
+    enum gatewayUrlUnset;  /* an operation needs MemNet and gatewayUrl is unset or empty in the configuration and the environment (INK-R83) */
+    enum gatewayCredentialUnset;  /* an operation needs MemNet and the gateway credential is unset or empty in the configuration and the environment (INK-R83) */
   }
 
   attribute def StampFile {
@@ -115,7 +118,7 @@ package InkmiragianInterfaces {
       inkmiragian desk list | status | diff | pull [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call
       inkmiragian stamp verify [files...] [--stamp path]
       inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI, with a score mode; INK-R43, INK-R59)
-      inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune] [--port N]   (Fusion/Eagle .sch to the MemNet circuit graph on the local memnet serve; INK-R48, INK-R49)
+      inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune]   (Fusion/Eagle .sch to the MemNet circuit graph through the shared MemNet gateway configured by gatewayUrl and its credential from configuration or environment; INK-R48, INK-R49, INK-R83)
       inkmiragian mechanism digest <file>   (SolidCraft .sc to the MemNet mechanism graph and optional Solidleaf proposal; INK-R78 to INK-R85)
       inkmiragian circuit digest <file>   (PCBCraft project folder, project.json or .pc to the user MemNet circuit graph, renders and Copperleaf proposals; INK-R86 to INK-R96)
       inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
@@ -283,13 +286,13 @@ package InkmiragianInterfaces {
   }
 
   attribute def SchematicDigestInput {
-    doc /* Input of schematic_digest and of inkmiragian schematic digest (INK-R48). No credential field. */
+    doc /* Input of schematic_digest and of inkmiragian schematic digest (INK-R48). No credential field. gatewayUrl is resolved by systemiragian from the user's configuration or environment and is not an MCP tool argument. */
     attribute file : String;            /* local path of an Autodesk Fusion / Eagle .sch XML file */
     attribute docKey : String;          /* document key: the key prefix of every node of this schematic */
-    attribute session : String[0..1];   /* optional explicit MemNet session id, overrides the stored session of this doc; when missing, the schematic-digest package reuses the doc's stored session or opens one with raised rows (INK-R58) */
+    attribute session : String[0..1];   /* optional explicit MemNet session id, overrides the stored session of this doc; when missing, the Rust schematic reader reuses the doc's stored session or opens one with raised rows (INK-R58) */
     attribute dryRun : Boolean = true;  /* true: parse and report only, no connection to MemNet */
     attribute prune : Boolean = false;  /* true: delete stale imported items of this doc (INK-R51) */
-    attribute servePort : Integer[0..1];  /* local memnet serve port on 127.0.0.1; default 18765 */
+    attribute gatewayUrl : String[0..1];  /* shared MemNet gateway URL resolved from the user's configuration or SYSTEMIRAGIAN_GATEWAY_URL, with the gateway credential from the same sources; no default; missing settings refuse with gatewayUrlUnset or gatewayCredentialUnset (INK-R83, INK-R142) */
   }
 
   attribute def SchematicDigestResult {
@@ -305,17 +308,17 @@ package InkmiragianInterfaces {
     attribute unchanged : Integer;
     attribute stale : Integer;
     attribute pruned : Integer;
-    attribute rowCap : Integer[0..1];  /* actual row cap of the target session, read before writing by the schematic-digest package; absent on dryRun (INK-R58) */
+    attribute rowCap : Integer[0..1];  /* actual row cap of the target session, read before writing by the schematic reader through the shared MemNet gateway; absent on dryRun (INK-R58) */
   }
 
   action def SchematicDigest {
-    doc /* Thin tool: calls digestSchematic of the schematic-digest package and returns its result unchanged. Mutating only when dryRun is false (INK-R48, INK-R58). */
+    doc /* Reads the schematic with the Rust reader ported from the schematic-digest package and returns the equivalent result; refuses with notYetPorted until that reader passes parity. Mutating only when dryRun is false (INK-R48, INK-R58). */
     in input : SchematicDigestInput;
     out result : SchematicDigestResult;
   }
 
   attribute def SchematicDigestDependency {
-    doc /* npm dependency schematic-digest, called in process through its library API digestSchematic (INK-R58). The circuit graph schema, readers, writer, local serve control and session state file are defined by that package. */
+    doc /* The schematic-digest package is the reference for the Rust schematic reader: it defines the circuit graph schema, readers, writer and session state file (INK-R58). The Rust build ports the reader and does not depend on or spawn Node. */
     attribute packageName : String = "schematic-digest";
   }
 

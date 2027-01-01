@@ -41,7 +41,7 @@ package InkmiragianSystem {
   }
 
   part def SchematicDigester :> Component {
-    doc /* Thin part: calls digestSchematic of the schematic-digest package and returns its result unchanged (INK-R48, INK-R58). */
+    doc /* Reads schematics with the Rust schematic reader and returns the same result as the schematic-digest reference; until that reader passes parity, refuses with notYetPorted. Calls no Node package and reaches the user's MemNet only through the shared MemNet gateway (INK-R48, INK-R58, INK-R83). */
   }
 
   part inkmiragian {

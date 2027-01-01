@@ -53,7 +53,7 @@ package InkmiragianCircuitInterfaces {
     attribute filePath : String;
     attribute docKey : String;
     attribute operation : CircuitOperation = CircuitOperation::digest;
-    attribute memnetEndpoint : String[0..1];
+    attribute gatewayUrl : String[0..1];   /* shared MemNet gateway URL resolved from the user's configuration or environment; no default, no credential in tool input (INK-R83) */
     attribute session : String[0..1];
     attribute dryRun : Boolean = true;
     attribute prune : Boolean = false;
@@ -133,6 +133,7 @@ package InkmiragianCircuitInterfaces {
     in item result : PcbCraftOutput;
   }
   port def CircuitMemNetPort {
+    doc /* Graph exchange with the user's MemNet only through the shared MemNet gateway (INK-R83, INK-R91). */
     out item graphBatch : CircuitGraphBatch;
     in item graphAck : CircuitGraphAck;
   }
@@ -168,7 +169,7 @@ package InkmiragianCircuitRequirements {
       doc /* Reason: Lets the user inspect a digest before anything leaves the PC. */
     }
     requirement existingReaders {
-      doc /* schematic_digest and the schematic-digest package readers, including the Eagle / Fusion reader, SHALL remain unchanged (INK-R48 to INK-R58). */
+      doc /* The reader behaviour of schematic_digest, including the Eagle / Fusion reader, SHALL remain unchanged by the PCBCraft bridge and remain separate from it, including in the Rust schematic reader (INK-R48 to INK-R58, INK-R142). */
       doc /* Reason: Existing readers remain separate from the PCBCraft bridge. */
     }
     requirement process {
@@ -275,7 +276,7 @@ package InkmiragianCircuitRequirements {
   requirement <'INK-R91'> CircuitMemNetWrite : InkReq {
     subject digester : CircuitDigest;
     attribute requirementId : String = "INK-R91";
-    doc /* circuit_digest SHALL write to the user MemNet over local loopback or an authenticated tailnet HTTPS endpoint using the transport and credential rules of INK-R83, SHALL refuse with graphExceedsCap before writing when the graph exceeds the target session row cap, and SHALL refuse with schemaMissing when the target session lacks a required node label. */
+    doc /* circuit_digest SHALL write to the user MemNet only through the shared MemNet gateway, on loopback or on an authenticated tailnet host, using the configured gatewayUrl and credential and the transport and own-graph check rules of INK-R83, SHALL refuse with graphExceedsCap before writing when the graph exceeds the target session row cap, and SHALL refuse with schemaMissing when the target session lacks a required node label. */
     doc /* Reason: Any user can run the bridge locally while agents query that user graph over the tailnet. Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. The circuit graph kept here is part of the user's local graph that the next pass starts from; INK-R139 adds validated results and lessons. */
     requirement prune {
       doc /* circuit_digest SHALL touch only nodes of its own docKey; when that docKey belongs to another reader, another circuit editor or another PCBCraft project it SHALL refuse with docKeyConflict; it SHALL delete stale nodes only with prune true. */
@@ -465,7 +466,7 @@ package InkmiragianCircuitVerification {
     objective {
       verify CircuitMemNetWrite;
     }
-    doc /* Write to loopback and authenticated tailnet MemNet; confirm unauthenticated and public remote endpoints refuse. Repeat unchanged input: confirm no-op. Change a nested file during export: confirm sourceChanged. Try another reader docKey and exceed the row cap: confirm refusal without writes. Confirm pruning affects only this document and no credential or absolute path appears. */
+    doc /* Write to the shared MemNet gateway over loopback and authenticated tailnet HTTPS; confirm unauthenticated and public remote endpoints refuse. Repeat unchanged input: confirm no-op. Change a nested file during export: confirm sourceChanged. Try another reader docKey and exceed the row cap: confirm refusal without writes. Confirm pruning affects only this document and no credential or absolute path appears. */
   }
 
   verification def <'VER-59'> VerifyCircuitReadBack {
@@ -501,7 +502,7 @@ package InkmiragianCircuitVerification {
     part ver57 : VerificationCase { :>> id = "VER-57"; :>> exam = false; :>> covers = ("INK-R89", "INK-R90");
       :>> steps = "Digest a multi-variant PCBCraft project with one board and nets with and without persistent UUIDs: confirm every part, terminal connection, board package, placement and variant BOM entry matches project.export_netlist, pcb.export_netlist and project.bom, traversals work, and renders and requested STEP are retrievable from MemNet. Make STEP fail: confirm the graph remains and missingArtifact is recorded. Digest a project without a board and a populated board without a baseline: confirm the schematic graph remains and the missing board export is flagged."; }
     part ver58 : VerificationCase { :>> id = "VER-58"; :>> exam = false; :>> covers = ("INK-R91");
-      :>> steps = "Write to loopback and authenticated tailnet MemNet; confirm unauthenticated and public remote endpoints refuse. Repeat unchanged input: confirm no-op. Change a nested file during export: confirm sourceChanged. Try another reader docKey and exceed the row cap: confirm refusal without writes. Confirm pruning affects only this document and no credential or absolute path appears."; }
+      :>> steps = "Write to the shared MemNet gateway over loopback and authenticated tailnet HTTPS; confirm unauthenticated and public remote endpoints refuse. Repeat unchanged input: confirm no-op. Change a nested file during export: confirm sourceChanged. Try another reader docKey and exceed the row cap: confirm refusal without writes. Confirm pruning affects only this document and no credential or absolute path appears."; }
     part ver59 : VerificationCase { :>> id = "VER-59"; :>> exam = false; :>> covers = ("INK-R92");
       :>> steps = "Save manual PCBCraft edits to a schematic part value, a connection, a board placement and a BOM assembly choice, without back-annotation, then run readBack: confirm one Copperleaf proposal containing each difference from the last saved desk digest. Repeat while pending: confirm no duplicate. Save the proposal as a human and rerun: confirm no proposal. Change another element while a different proposal is pending: confirm pendingProposalConflict."; }
     part ver60 : VerificationCase { :>> id = "VER-60"; :>> exam = false; :>> covers = ("INK-R93");
