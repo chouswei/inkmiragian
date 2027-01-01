@@ -9,7 +9,7 @@ package SystemiragianRename {
   private import InkmiragianRequirements::*;
 
   part def RenamedLocalDesk {
-    doc /* The SysteMirage local desk, formerly inkmiragian. The model source remains the SysMLEdge desk inkmiragian. */
+    doc /* systemiragian is the bridge between the human, the AI agents, the online desks, and the applications in the user's PC. Formerly inkmiragian. The model source remains the SysMLEdge desk inkmiragian. */
     attribute brand : String = "SysteMirage";
     attribute packageName : String = "systemiragian";
     attribute cliName : String = "systemiragian";
@@ -84,8 +84,8 @@ package SystemiragianRename {
   requirement <'INK-R116'> LegacyEnvironmentFallback : InkReq {
     subject client : RenamedLocalDesk;
     attribute requirementId : String = "INK-R116";
-    doc /* For each of the three configuration environment variables, systemiragian SHALL use the corresponding INKMIRAGIAN_ variable with one warning on standard error when the new SYSTEMIRAGIAN_ variable is unset or empty. */
-    doc /* Reason: A non-empty new variable takes precedence; an invalid non-empty new value is refused and does not fall back. The warning names the variables and never prints their values. */
+    doc /* For each of SYSTEMIRAGIAN_CONFIG_DIR, SYSTEMIRAGIAN_KEYCHAIN and SYSTEMIRAGIAN_ATELIER_SESSION, systemiragian SHALL use the corresponding INKMIRAGIAN_ variable with one warning on standard error when the new SYSTEMIRAGIAN_ variable is unset or empty. */
+    doc /* Reason: A non-empty new variable takes precedence; an invalid non-empty new value is refused and does not fall back. The warning names the variables and never prints their values. INK-R115 lists six SYSTEMIRAGIAN_ variables; SYSTEMIRAGIAN_FEEDBACK_URL, SYSTEMIRAGIAN_GATEWAY_URL and SYSTEMIRAGIAN_GATEWAY_TOKEN have no former INKMIRAGIAN_ variable and no fallback. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-81");
     :>> group = "rename";

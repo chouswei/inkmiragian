@@ -7,7 +7,7 @@
 package InkmiragianInterfaces {
   private import ScalarValues::*;
 
-  enum def DeskId { enum sysmledge; enum endleaf; enum copperleaf; enum datumleaf; enum solidleaf; }  /* datumleaf: read-only parts dictionary, no export, no stamp (INK-R40) */
+  enum def DeskId { enum sysmledge; enum atelier; enum solidleaf; enum copperleaf; enum datumleaf; enum endleaf; enum syngraph; }  /* the seven product desks; datumleaf: read-only parts dictionary, no export, no stamp (INK-R40) */
   enum def SyncState { enum inSync; enum drifted; enum noFile; enum localEdit; }
   enum def VerificationMethod { enum test; enum inspection; enum analysisMethod; enum demonstration; }
   enum def RefusalCode {
@@ -94,8 +94,8 @@ package InkmiragianInterfaces {
 
   part def McpToolSet {
     doc /*
-      Exactly nine tools (INK-R05 to INK-R11, INK-R48, INK-R78, INK-R86). No tool for login, token, save, commit or
-      merge exists (INK-R12, INK-R17). Only mechanism_digest, circuit_digest and lesson transfer write to an online desk, by staging proposals as INK-R84, INK-R85, INK-R94 and INK-R140 allow under the user's own desk key.
+      Exactly eleven tools (INK-R05 to INK-R11, INK-R48, INK-R78, INK-R86, graph_view INK-R101, report_feedback INK-R128). No tool for login, token, save, commit or
+      merge exists (INK-R12, INK-R17). Only mechanism_digest, circuit_digest, schematic_digest in the Rust build, and lesson transfer write to an online desk, by staging proposals as INK-R84, INK-R85, INK-R94, INK-R140 and INK-R145 allow under the user's own desk key.
     */
     perform action desksList : DesksList;
     perform action deskStatus : DeskStatus;
@@ -107,16 +107,18 @@ package InkmiragianInterfaces {
     perform action mechanismDigest : InkmiragianMechanismInterfaces::MechanismDigest;
     perform action circuitDigest : InkmiragianCircuitInterfaces::CircuitDigest;
     attribute mutatingTools : String[1..*] = ("desk_pull", "schematic_digest", "mechanism_digest", "circuit_digest", "report_feedback");  /* schematic_digest, mechanism_digest and circuit_digest mutate only when dryRun is false (INK-R28) */
-    attribute toolNames : String[9] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest", "circuit_digest");
+    attribute toolNames : String[11] = ("desks_list", "desk_status", "desk_diff", "desk_pull", "stamp_verify", "desk_call", "schematic_digest", "mechanism_digest", "circuit_digest", "graph_view", "report_feedback");
   }
 
   /* ---- CLI (thin over the same core) ---- */
   part def CliSurface {
     doc /*
-      inkmiragian mcp [--http --port N]
+      systemiragian mcp   (stdio only; no --http option, INK-R03 is later)
       inkmiragian auth login [--host H] | logout | status | switch | refresh | login --with-token (stdin)
       inkmiragian desk list | status | diff | pull [files...|--all] [--dry-run] [--no-pr] [--base B] [--title T] [--release Name@Letter] | call
       inkmiragian stamp verify [files...] [--stamp path]
+      systemiragian view [desk] [--view overview|neighbourhood|traversal|outline] [--from NODE] [--depth N]   (read-only working-graph view; INK-R101)
+      systemiragian feedback ["<sentence>"]   (one sentence of feedback, at most 280 characters; INK-R128)
       inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI, with a score mode; INK-R43, INK-R59)
       inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune]   (Fusion/Eagle .sch to the MemNet circuit graph through the shared MemNet gateway configured by gatewayUrl and its credential from configuration or environment; INK-R48, INK-R49, INK-R83)
       inkmiragian mechanism digest <file>   (SolidCraft .sc to the MemNet mechanism graph and optional Solidleaf proposal; INK-R78 to INK-R85)
@@ -124,18 +126,18 @@ package InkmiragianInterfaces {
       inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
       Exit codes: 0 ok, 1 drifted or refused, 2 usage (INK-R26).
     */
-    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "atelier view", "schematic digest", "mechanism digest", "circuit digest", "--help", "-h", "help");
+    attribute commands : String[1..*] = ("mcp", "auth login", "auth logout", "auth status", "auth switch", "auth refresh", "desk list", "desk status", "desk diff", "desk pull", "desk call", "stamp verify", "view", "feedback", "atelier view", "schematic digest", "mechanism digest", "circuit digest", "--help", "-h", "help");
     attribute exitOk : Integer = 0;
     attribute exitDriftedOrRefused : Integer = 1;
     attribute exitUsage : Integer = 2;
   }
 
-  /* ---- Adapter port (INK-R23, INK-R24) ---- */
+  /* ---- Adapter port (INK-R23, INK-R24, INK-R146) ---- */
   port def DeskAdapterPort {
     doc /*
       id, stampPath(), appliedPath(file), status(file) -> {projectId, rev, fileSha256},
       exportFile(file) -> bytes, optional diff(file), readOnlyCalls() -> allowlist for desk_call.
-      This generic adapter port has no propose, save, commit or merge operation (INK-R12); mechanism_digest stages proposals through the separate Solidleaf adapter (INK-R84, INK-R85); circuit_digest stages proposals through the separate Copperleaf circuit adapter (INK-R94); lesson transfer stages proposals through the chosen product desk's own proposal interface (INK-R140).
+      The generic adapter port also reads the desk's saved state as a graph (readGraph: nodes and typed edges at one revision) and stages proposals (stageProposal), and has no save, commit or merge operation (INK-R12, INK-R146). In the Rust build, mechanism_digest stages proposals through the Solidleaf adapter (INK-R84, INK-R85), circuit_digest and schematic_digest through the Copperleaf adapter (INK-R94, INK-R145), and lesson transfer through the chosen product desk's adapter (INK-R140).
     */
     attribute id : DeskId;
     in item statusRequest : String;

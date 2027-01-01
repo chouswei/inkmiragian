@@ -161,8 +161,8 @@ package InkmiragianMechanismInterfaces {
   }
 
   attribute def MechanismDigestDependency {
-    doc /* Standalone mechanism-digest package invoked by inkmiragian mechanism_digest (INK-R78). */
-    attribute packageName : String = "mechanism-digest";
+    doc /* Mechanism digest implementation inside the systemiragian Rust binary, used by mechanism_digest (INK-R78, INK-R142). The Node release invokes the standalone mechanism-digest package. */
+    attribute implementation : String = "systemiragian Rust binary";
     attribute testedCliVersions : String[1..*] = testedSolidCraftVersions.cliVersions;
     attribute testedScFormatVersions : String[1..*] = testedSolidCraftVersions.scFormatVersions;
   }
