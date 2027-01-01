@@ -2,6 +2,9 @@
 
 use std::cmp::Ordering;
 
+use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
+use base64::engine::DecodePaddingMode;
+use base64::{alphabet, Engine};
 use serde_json::{Map, Value};
 
 use crate::redact::{js_number, js_stringify};
@@ -130,4 +133,70 @@ pub fn clip(s: &str, n: usize) -> String {
             used <= n
         })
         .collect()
+}
+
+/// `Number(v)`; a missing value is `None` and gives NaN.
+pub fn to_number(v: Option<&Value>) -> f64 {
+    match v {
+        None => f64::NAN,
+        Some(Value::Null) => 0.0,
+        Some(Value::Bool(b)) => f64::from(u8::from(*b)),
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(Value::String(s)) => match s.trim() {
+            "" => 0.0,
+            t => t.parse().unwrap_or(f64::NAN),
+        },
+        Some(_) => f64::NAN,
+    }
+}
+
+/// `Buffer.from(s, "base64")`: other characters are skipped, padding ends the data and may be absent.
+pub fn base64(s: &str) -> Vec<u8> {
+    let config = GeneralPurposeConfig::new()
+        .with_decode_padding_mode(DecodePaddingMode::RequireNone)
+        .with_decode_allow_trailing_bits(true);
+    let mut clean: String = s
+        .chars()
+        .take_while(|c| *c != '=')
+        .filter_map(|c| match c {
+            '-' => Some('+'),
+            '_' => Some('/'),
+            c => (c.is_ascii_alphanumeric() || c == '+' || c == '/').then_some(c),
+        })
+        .collect();
+    // One character on its own carries no whole byte.
+    if clean.len() % 4 == 1 {
+        clean.pop();
+    }
+    GeneralPurpose::new(&alphabet::STANDARD, config)
+        .decode(clean)
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn base64_is_as_lenient_as_node() {
+        for text in ["aGk=", "aGk", "aG\nk=\n", " aGk=tail", "aGl"] {
+            assert_eq!(base64(text), b"hi", "{text:?}");
+        }
+        assert_eq!(base64("aGkaG"), [0x68, 0x69, 0x1a]);
+        assert!(base64("a").is_empty() && base64("").is_empty());
+    }
+
+    #[test]
+    fn to_number_follows_javascript() {
+        for (value, expected) in [
+            (json!("3"), 3.0),
+            (json!(null), 0.0),
+            (json!(" "), 0.0),
+            (json!(true), 1.0),
+        ] {
+            assert_eq!(to_number(Some(&value)), expected, "{value}");
+        }
+        assert!(to_number(None).is_nan() && to_number(Some(&json!("x"))).is_nan());
+    }
 }

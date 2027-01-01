@@ -237,7 +237,7 @@ async fn export_all(session: &mut Session, project: &Project) -> Result<Exports,
 
 fn image(reply: &pcbcraft::Reply) -> Option<Vec<u8>> {
     let data = reply.image.as_deref().filter(|_| !reply.is_error)?;
-    STANDARD.decode(data).ok().filter(|d| !d.is_empty())
+    Some(js::base64(data)).filter(|d| !d.is_empty())
 }
 
 /// INK-R90: optional renders. A failed one is named in a missingArtifact finding and the graph is kept.
@@ -928,7 +928,7 @@ async fn preview_in(
     let mut deferred: Vec<Value> = Vec::new();
     for c in js::array(&body["change_choices"]) {
         if !c["blocked_by"].is_null() {
-            let id = js::number(c["id"].as_f64().unwrap_or(f64::NAN));
+            let id = js::number(js::to_number(c.get("id")));
             if !deferred.contains(&id) {
                 deferred.push(id);
             }
