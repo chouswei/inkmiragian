@@ -811,10 +811,10 @@ package InkmiragianRequirements {
   requirement <'INK-R141'> BoundedOperationPerformance : InkReq {
     subject client : InkmiragianInterfaces::McpToolSet;
     attribute requirementId : String = "INK-R141";
-    doc /* systemiragian shall let the user and agents run digests, desk calls and local MemNet queries with bounded latency and bounded memory use, coming from a model-defined design with appropriate algorithms, with each operation completing within a latency limit of TBD and using at most TBD memory. */
-    doc /* Reason: Derived from inkmirage-platform@915953049ac9a1c95190e829846f5c24287cefaf SM-R-8 performWell, a requirement of the platform under SM-R-1. Existing requirements describe retries and row caps (INK-R38, INK-R55, INK-R78, INK-R91) but set no latency or memory limit for these operations. Incremental refresh (INK-R67) and bounded responses (INK-R104) reduce the work of repeated reads. TBD: latency limit for digests, desk calls and local MemNet queries. TBD: memory limit for these operations. TBD: reference input size for measuring both limits. */
+    doc /* systemiragian shall let the user and agents run digests, desk calls and local MemNet queries with bounded latency and bounded memory use, coming from a model-defined design with appropriate algorithms, with the Rust build starting cold in under 50 ms, completing warm calls in under 100 ms at p95 excluding network time, and using peak memory under 64 MB on the 200-sheet schematic fixture. */
+    doc /* Reason: Derived from inkmirage-platform@915953049ac9a1c95190e829846f5c24287cefaf SM-R-8 performWell, a requirement of the platform under SM-R-1. Existing requirements describe retries and row caps (INK-R38, INK-R55, INK-R78, INK-R91) but set no latency or memory limit for these operations. Incremental refresh (INK-R67) and bounded responses (INK-R104) reduce the work of repeated reads. The Rust build limits are: cold start under 50 ms; warm calls under 100 ms at p95, excluding network time; peak memory under 64 MB. The reference input is the 200-sheet schematic fixture. */
     requirement modelDefinedAlgorithms {
-      doc /* The performance of systemiragian SHALL come from a model-defined design with appropriate algorithms: bounded-complexity digest, diff and graph-slice algorithms, with no whole-file or whole-history scans where a graph query suffices. Each such algorithm and its complexity bound SHALL trace to this model before the code implements it. TBD: complexity bounds for digest, diff and graph-slice algorithms. */
+      doc /* The performance of systemiragian SHALL come from a model-defined design with appropriate algorithms: bounded-complexity digest, diff and graph-slice algorithms, with no whole-file or whole-history scans where a graph query suffices. Each such algorithm and its complexity bound SHALL trace to this model before the code implements it. Digest SHALL run in O(n log n) time in the number n of input elements. Diff SHALL run in O((n+m) log(n+m)) time over the two element sets of sizes n and m, keyed by stable id. Graph slice SHALL run in O(V+E) time within the depth limit, where V and E are the nodes and edges within that depth; the existing maximum depth of 5 and the row caps of INK-R102 (150 rows per desk graph read and 500 rows per MemNet graph read) SHALL be hard stops. Memory use SHALL be linear in the input. */
     }
     requirement exceeded {
       doc /* When an operation reaches its latency limit or memory limit, systemiragian SHALL stop that operation and report a refusal or a clearly marked partial result, without saving to any online desk. */
@@ -851,7 +851,7 @@ package InkmiragianRequirements {
       doc /* Bridge additions exception: the Rust build SHALL add the seven desk adapters and their refusal codes, desks_list entries for all seven product desks with their adapter status, graph reads and proposal staging on the generic adapter, the Datumleaf parts path and the Solidleaf return report (INK-R143 to INK-R164). These additions SHALL NOT change the behaviour of any existing interface except as this requirement and the shared gateway exception state. */
     }
     requirement parityLimits {
-      doc /* TBD: the size of the reference fixture set, and any latency or memory comparison between the two builds (INK-R141). The repository holds two fixtures, test/fixtures/two-sheet.sch and test/fixtures/graph-view-overview.json; that count is not a decided set size. */
+      doc /* The reference fixture set SHALL hold at least 10 parity fixtures, including the 2-sheet schematic, the 200-sheet schematic, one mechanism fixture, one circuit fixture, one PCB fixture, and one fixture per desk adapter (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph). On this set, the Rust build SHALL meet the latency and memory limits of INK-R141. */
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-113", "VER-114", "VER-115");
@@ -900,7 +900,7 @@ package SystemiragianLocalLessonsVerification {
     objective {
       verify BoundedOperationPerformance;
     }
-    doc /* Once the TBD limits and reference input are decided, measure the elapsed time and peak memory of each digest tool, a desk call and a local MemNet query on the reference input: confirm each completes within its latency limit and uses no more than its memory limit. Simulate a slow desk, a slow digest and a large local graph that reach each limit: confirm the operation stops, reports a refusal or a clearly marked partial result, and saves nothing to an online desk. */
+    doc /* On the 200-sheet schematic fixture, measure the Rust build: confirm a cold start completes in under 50 ms, repeat warm calls of each digest tool, a desk call and a local MemNet query and confirm their p95 is under 100 ms excluding network time, and confirm peak memory is under 64 MB on that fixture. Simulate a slow desk, a slow digest and a large local graph that reach each limit: confirm the operation stops, reports a refusal or a clearly marked partial result, and saves nothing to an online desk. */
   }
 
   verification def <'VER-112'> VerifyModelDefinedAlgorithms {
@@ -908,7 +908,7 @@ package SystemiragianLocalLessonsVerification {
     objective {
       verify BoundedOperationPerformance;
     }
-    doc /* Inspect the model for the digest, diff and graph-slice algorithms and their complexity bounds, and trace each to its implementing code. Run a digest, a repeated digest of unchanged input, desk_diff and a graph-slice query against instrumented fixtures that contain a large unrelated graph, unrelated files and a long history. Confirm that the repeated digest uses recorded content hashes, that desk_diff and the graph-slice query return the expected result, and that whenever a graph query suffices the operation queries the graph rather than scanning whole files or histories. Measure the work as the fixture grows and confirm it stays within the TBD complexity bounds once they are decided. */
+    doc /* Inspect the model for the digest, diff and graph-slice algorithms and their complexity bounds, and trace each to its implementing code. Run a digest, a repeated digest of unchanged input, desk_diff and a graph-slice query against instrumented fixtures that contain a large unrelated graph, unrelated files and a long history. Confirm that the repeated digest uses recorded content hashes, that desk_diff and the graph-slice query return the expected result, and that whenever a graph query suffices the operation queries the graph rather than scanning whole files or histories. Time digest, diff and graph-slice queries, and measure their memory, on the fixture ladder, where each step doubles the input. Confirm that the growth ratio of each measured time and of memory stays under 2.5x per doubling of input, consistent with the complexity bounds of INK-R141. Run a graph-slice query deeper than 5 and above the row caps, and confirm it stops at the depth limit and the row caps. */
   }
 
   verification def <'VER-113'> VerifyRustBehaviourParity {
@@ -916,7 +916,7 @@ package SystemiragianLocalLessonsVerification {
     objective {
       verify RustBehaviourParity;
     }
-    doc /* Run the behavioural test corpus of the Node release as black-box tests, through the MCP server over stdio and through the CLI, against the Node release and against the Rust binary on each release target: confirm both pass and give the same tool list, schemas, annotations, outputs, exit codes and refusal codes. Exercise the lesson bridge, the own-graph checks, credential redaction, the feedback tool and attempts to save on a desk: confirm the same results and that neither build saves. Compare MCP transcripts and CLI output of both builds on the same inputs, normalising only the version string. */
+    doc /* Run the behavioural test corpus of the Node release as black-box tests, through the MCP server over stdio and through the CLI, against the Node release and against the Rust binary on each release target: confirm both pass and give the same tool list, schemas, annotations, outputs, exit codes and refusal codes. Exercise the lesson bridge, the own-graph checks, credential redaction, the feedback tool and attempts to save on a desk: confirm the same results and that neither build saves. Compare MCP transcripts and CLI output of both builds on the same inputs, normalising only the version string. Include the reference fixture set of INK-R142: at least 10 parity fixtures, including the 2-sheet schematic, the 200-sheet schematic, one mechanism fixture, one circuit fixture, one PCB fixture, and one fixture per desk adapter (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph); apply the named exceptions of INK-R142 to the bridge additions. Fail if any required fixture is missing. */
   }
 
   verification def <'VER-114'> VerifyIdenticalDigestOutput {
@@ -924,7 +924,7 @@ package SystemiragianLocalLessonsVerification {
     objective {
       verify RustBehaviourParity;
     }
-    doc /* Run schematic_digest, mechanism_digest and circuit_digest, as dry runs and as writes against a mock shared MemNet gateway, and graph_view JSON, on the reference fixtures with the Node release and with the Rust binary: compare the output bytes and the graph content written to the mock gateway, and confirm they are identical, including digestSchemaVersion. Record the fixture set used; its size stays TBD until decided. */
+    doc /* Run schematic_digest, mechanism_digest and circuit_digest, as dry runs and as writes against a mock shared MemNet gateway, and graph_view JSON, on the reference fixtures with the Node release and with the Rust binary: compare the output bytes and the graph content written to the mock gateway, and confirm they are identical, including digestSchemaVersion. The check fails unless the reference fixture set holds at least 10 parity fixtures, including the 2-sheet schematic, the 200-sheet schematic, one mechanism fixture, one circuit fixture, one PCB fixture, and one fixture per desk adapter (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph) (INK-R142). Also run each desk adapter on its fixture, with the named exceptions of INK-R142 applied. Record the fixture set used. */
   }
   verification def <'VER-115'> VerifySchematicTransitionRefusal {
     subject client : InkmiragianInterfaces::McpToolSet;
