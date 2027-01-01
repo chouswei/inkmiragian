@@ -9,7 +9,9 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 
 use crate::account::{self, DeskKeyLogin};
+use crate::adapters::atelier::{self, AtelierOpts, ATELIER_KEY_NAME, ATELIER_TICKET_NAME};
 use crate::app::{self, Deps, DeskOp, RepoFs};
+use crate::atelier::Screens;
 use crate::circuit;
 use crate::config::DEFAULT_ACCOUNT_HOST;
 use crate::core::PullOpts;
@@ -348,10 +350,7 @@ async fn command(argv: &[String], env: &Env, secrets: &mut Vec<String>) -> Resul
         }
         "desk" => desk(&deps, &p, b).await,
         "view" => graph_view(&deps, &p, secrets).await,
-        "atelier" if b == Some("view") => {
-            atelier_view(env, &p)?;
-            Err(app::not_yet_ported("atelier view").into())
-        }
+        "atelier" if b == Some("view") => atelier_view(&deps, &p, secrets).await,
         _ => Err(usage()),
     }
 }
@@ -593,7 +592,8 @@ fn write_new(output: &str, content: &str) -> Result<(), Error> {
 }
 
 /// INK-R46: neither credential is ever an argument. The page server is not ported yet, so no key or ticket is read.
-fn atelier_view(env: &Env, p: &Parsed) -> Result<(), Error> {
+async fn atelier_view(deps: &Deps, p: &Parsed, secrets: &mut Vec<String>) -> Result<u8, Error> {
+    // INK-R46: neither credential is ever an argument. The flag is not echoed, since its name may carry a value.
     if !p.only(&["session", "port", "no-open", "ticket-stdin"]) {
         return Err(usage_error(
             "atelier view takes only --session, --port, --no-open and --ticket-stdin; a key or ticket is never an argument",
@@ -601,12 +601,52 @@ fn atelier_view(env: &Env, p: &Parsed) -> Result<(), Error> {
     }
     let session = p
         .text("session")
-        .or_else(|| env_var(env, EnvSuffix::AtelierSession, &stderr_say()).value);
-    if session.is_none_or(|s| s.is_empty()) {
+        .or_else(|| env_var(&deps.env, EnvSuffix::AtelierSession, &stderr_say()).value)
+        .filter(|s| !s.is_empty());
+    let Some(session) = session else {
         return Err(usage_error(
             "atelier view needs --session <name> (or SYSTEMIRAGIAN_ATELIER_SESSION)",
         ));
+    };
+    let port = port(p.flag("port"))?;
+    let piped = match p.has("ticket-stdin") {
+        true => Some(stdin_text()?.trim().to_owned()),
+        false => None,
+    };
+    if piped.as_deref() == Some("") {
+        return Err(usage_error("put the ticket on stdin"));
     }
-    port(p.flag("port"))?;
-    Ok(())
+    let store = deps.account.store.as_ref();
+    secrets.extend(app::held(deps)?);
+    let stored = [
+        store.get(ATELIER_KEY_NAME)?,
+        store.get(ATELIER_TICKET_NAME)?,
+    ];
+    secrets.extend(stored.into_iter().flatten().map(|s| s.trim().to_owned()));
+    secrets.extend(piped.clone());
+    let opts = AtelierOpts {
+        face_url: None,
+        ticket: piped.as_deref(),
+        session: Some(&session),
+    };
+    let reader = atelier::connect(store, opts).await?;
+    let sources = view::AtelierSources { deps, reader };
+    // INK-R67: one cache for both pages, for as long as the server runs.
+    let screens = Screens::new(sources, &session, secrets.clone());
+    let (listener, port, url) = view::bind(port).await?;
+    print(
+        &json!({ "ok": true, "url": url, "scoreUrl": format!("{url}score"), "port": port,
+        "session": session, "readOnly": true }),
+    );
+    if !p.has("no-open") {
+        view::open_url(&url);
+    }
+    let screens = &screens;
+    view::serve(
+        listener,
+        |path: String| async move { screens.route(&path).await },
+        view::stop_signal(),
+    )
+    .await;
+    Ok(0)
 }

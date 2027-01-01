@@ -11,7 +11,9 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 use crate::account;
+use crate::adapters::atelier::AtelierReader;
 use crate::app::{self, Deps, DeskOp, RepoFs};
+use crate::atelier::{Reply, Sources};
 use crate::config::GATEWAY_TOKEN_ENV;
 use crate::core::ClientFs;
 use crate::errors::Error;
@@ -248,4 +250,43 @@ pub fn open_url(url: &str) {
         .stdout(null())
         .stderr(null())
         .spawn();
+}
+
+/// What `atelier view` reads from: Atelier, the linked SysMLEdge desk and the public Datumleaf desk.
+pub struct AtelierSources<'a> {
+    pub deps: &'a Deps,
+    pub reader: AtelierReader,
+}
+
+impl Sources for AtelierSources<'_> {
+    fn atelier<'a>(&'a self, tool: &'a str, args: Map<String, Value>) -> Reply<'a> {
+        Box::pin(self.reader.call(tool, args))
+    }
+
+    fn desk_rev<'a>(&'a self, project_id: &'a str) -> Reply<'a> {
+        Box::pin(async move {
+            let row = app::desks_list(self.deps)?
+                .into_iter()
+                .find(|d| d.adapter == "sysmledge" && d.project_id.as_deref() == Some(project_id));
+            let Some(row) = row else {
+                return Ok(Value::Null);
+            };
+            let op = DeskOp::Call {
+                tool: "rev_status".into(),
+                args_json: "{}".into(),
+            };
+            let reply = app::desk_op(self.deps, &row.desk, op).await?;
+            Ok(reply["rev.sha"].clone())
+        })
+    }
+
+    fn datumleaf<'a>(&'a self, tool: &'a str, args: Map<String, Value>) -> Reply<'a> {
+        Box::pin(async move {
+            let op = DeskOp::Call {
+                tool: tool.to_owned(),
+                args_json: Value::Object(args).to_string(),
+            };
+            app::desk_op(self.deps, "datumleaf", op).await
+        })
+    }
 }

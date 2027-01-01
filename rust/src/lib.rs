@@ -1,12 +1,13 @@
 //! systemiragian: the Rust port of the local desk client. Ported: errors, configuration, the rename fallbacks,
 //! redaction, the key store, the stamp, account sign-in, the desk adapters, the MCP server, the CLI, the shared MemNet
-//! gateway, the mechanism and circuit digests, the graph view and feedback. The schematic digest is still to come.
+//! gateway, the mechanism and circuit digests, the graph and Atelier views and feedback. The schematic digest is still to come.
 //! Behaviour matches the Node release except for the shared MemNet gateway (INK-R142) and the 256 KiB response cap.
 #![deny(clippy::correctness)]
 
 pub mod account;
 pub mod adapters;
 pub mod app;
+pub mod atelier;
 pub mod bridge;
 pub mod child;
 pub mod circuit;
