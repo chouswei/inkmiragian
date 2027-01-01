@@ -158,7 +158,7 @@ package InkmiragianCircuitRequirements {
   requirement <'INK-R86'> CircuitDigestTool : InkReq {
     subject digester : CircuitDigest;
     attribute requirementId : String = "INK-R86";
-    doc /* inkmiragian SHALL use PCBCraft (https://github.com/tangency-labs/pcbcraft) as its only supported local circuit editor and SHALL expose circuit_digest as its ninth MCP tool and inkmiragian circuit digest <file> as the CLI command with the same result, for a native PCBCraft project folder, its project.json or a packed .pc archive. */
+    doc /* inkmiragian SHALL use PCBCraft (https://github.com/tangency-labs/pcbcraft) as its only supported local circuit editor and SHALL expose circuit_digest as an MCP tool and inkmiragian circuit digest <file> as the CLI command with the same result, for a native PCBCraft project folder, its project.json or a packed .pc archive. */
     doc /* Reason: PCBCraft replaces the hosted KiCad render route; it runs on any user PC beside inkmiragian. */
     requirement defaults {
       doc /* circuit_digest SHALL default dryRun to true, prune to false and operation to digest; operation readBack SHALL stage the read-back difference on Copperleaf. */
@@ -406,7 +406,7 @@ package InkmiragianCircuitRequirements {
       doc /* Reason: Applying an update changes the PCBCraft session before the project is saved. */
     }
     requirement human {
-      doc /* inkmiragian SHALL write to a PCBCraft project only through this desk-gated update, SHALL NOT initialize a board baseline, place components or route copper, and SHALL leave placement and routing to the human in PCBCraft; accepted Copperleaf edits to the schematic SHALL be made by the human in PCBCraft before requesting an update preview. */
+      doc /* inkmiragian SHALL write to a PCBCraft project on disk only through this desk-gated update, after a human Save, and that write SHALL refresh the working copy from saved Copperleaf state (INK-R165). A remote edit command, including placement or routing, MAY run in PCBCraft when the human or an agent asks, and its result SHALL return to Copperleaf only as a staged proposal, without saving the working copy. inkmiragian SHALL NOT initialize a board baseline. Placement and routing that the human does directly in PCBCraft remain the human's work, and SHALL reach Copperleaf as a read-back proposal. */
       doc /* Reason: PCBCraft Update PCB transfers schematic changes to the board; placement and routing remain human work. */
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
@@ -568,7 +568,7 @@ package InkmiragianCircuitSystem {
     perform action digestFlow : CircuitDigestFlow;
   }
   part def CopperleafCircuitAdapter :> Component {
-    doc /* Separate proposal-only adapter for circuit digests; the generic CopperleafAdapter stub remains (INK-R24, INK-R94). */
+    doc /* Proposal-only adapter for circuit digests (INK-R94). In the Rust build it is part of the one Copperleaf desk adapter under the root part (INK-R146, INK-R155); the Node release keeps the generic CopperleafAdapter stub (INK-R24). */
     port stagePort : CopperleafCircuitStagePort;
   }
   part inkmiragianCircuitSlice {

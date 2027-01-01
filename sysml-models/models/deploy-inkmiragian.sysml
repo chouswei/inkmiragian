@@ -71,9 +71,11 @@ package InkmiragianDeploy {
     part customer : CustomerMachine { :>> name = "customer machine"; }
     part account : AccountService { :>> name = "inkmirage-account"; }
     part sysmledgeDesk : OnlineDesk { :>> name = "SysMLEdge desk"; :>> desk = DeskId::sysmledge; }
-    part endleafDesk : OnlineDesk { :>> name = "Endleaf (stub)"; :>> desk = DeskId::endleaf; }
-    part copperleafDesk : OnlineDesk { :>> name = "Copperleaf (define-only)"; :>> desk = DeskId::copperleaf; }
+    part endleafDesk : OnlineDesk { :>> name = "Endleaf"; :>> desk = DeskId::endleaf; }
+    part copperleafDesk : OnlineDesk { :>> name = "Copperleaf"; :>> desk = DeskId::copperleaf; }
     part datumleaf : PartsDictionary { :>> name = "Datumleaf parts dictionary"; }
+    part solidleafDesk : OnlineDesk { :>> name = "Solidleaf"; :>> desk = DeskId::solidleaf; }
+    part syngraphDesk : OnlineDesk { :>> name = "Syngraph"; :>> desk = DeskId::syngraph; }
     part dictionaryLink : ToDictionary;
     part atelier : AtelierService { :>> name = "Atelier"; }
     part atelierLink : ToAtelier;

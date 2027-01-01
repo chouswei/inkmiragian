@@ -103,7 +103,7 @@ package InkmiragianModelViewRequirements {
     requirement previousBehaviour {
       doc /* inkmiragian view and graph_view SHALL build the view only from working-graph data that inkmiragian already reads from the desk through its read-only desk graph reads (gql and pin_map, relayed by desk_call) or from the user's own MemNet, and SHALL NOT parse or render SysML v2 text. From the desk they read nodes and edges with gql, and a neighbourhood or traversal from a chosen node with pin_map at the requested depth. From MemNet they read the session that holds that desk's graph with bounded reads (gql-read, pin_map). They read the local stamp sysml-models/.desk-rev only for the desk project and revision it records, and verify the listed files as stamp_verify does. */
     }
-    doc /* Reason: The desk working graph, not the SysML mirror text, is what the user wants to see, and using existing reads adds no new data path. Reuses the INK-R102 slot. Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. This uses the existing read-only graph reads and filters (INK-R102, INK-R103, INK-R104) and read-only desk calls (INK-R11). Reads of the local MemNet still pass both own-graph checks (INK-R83). TBD: maximum traversal depth. TBD: maximum number of nodes returned for one selection. */
+    doc /* Reason: The desk working graph, not the SysML mirror text, is what the user wants to see, and using existing reads adds no new data path. Reuses the INK-R102 slot. Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. This uses the existing read-only graph reads and filters (INK-R102, INK-R103, INK-R104) and read-only desk calls (INK-R11). Reads of the local MemNet still pass both own-graph checks (INK-R83). The maximum traversal depth SHALL be 5, the deepest neighbourhood the desk graph read requests; a deeper request SHALL be read to depth 5 and marked truncated. One desk graph read SHALL return at most 150 rows, and one MemNet graph read at most 500 rows; a read cut by its cap SHALL be marked truncated. */
     requirement memnetRevision {
       doc /* A MemNet source SHALL be used only when the session records the desk project and desk revision of its graph; otherwise the view SHALL refuse with graphRevUnknown. */
     }
@@ -307,7 +307,7 @@ package InkmiragianModelViewVerification {
     objective {
       verify GraphViewSource;
     }
-    doc /* Against both a local MemNet and a mock desk holding the same graph, request a named node, a node kind filter, and the neighbourhood of a node at a chosen depth. Confirm each response contains only the requested nodes and the relations included by the selection, and that the source is asked only for that bounded read. Request a depth or selection above the limit, once the TBD limits are decided, and confirm the response is limited or refused and is marked accordingly. Confirm no read writes to either source. */
+    doc /* Against both a local MemNet and a mock desk holding the same graph, request a named node, a node kind filter, and the neighbourhood of a node at a chosen depth. Confirm each response contains only the requested nodes and the relations included by the selection, and that the source is asked only for that bounded read. Request a depth above 5 and a selection above 150 rows, and confirm the response is limited or refused and is marked accordingly. Confirm no read writes to either source. */
   }
 
   verification def <'VER-109'> VerifyBoundedPagedResponses {

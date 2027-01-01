@@ -18,13 +18,23 @@ package InkmiragianRequirements {
 
   /* ---------- Product shape ---------- */
   requirement <'INK-R01'> LocalDesk : InkReq {
-    doc /* systemiragian shall let the user, working with agents on their PC, exchange local hardware and software work with their online desks as reviewed changes matching the model, and send every gap found in local work back to the relevant desk model as a proposal or a flagged difference, with all online desk writes limited to proposals that only a human can save. */
+    doc /* systemiragian is the bridge between the human, the AI agents, the online desks, and the applications in the user's PC. */
     requirement detailedBehaviour {
-      doc /* inkmiragian SHALL be a local desk on the customer's machine that links online InkMirage desks through one core and one adapter per desk. */
+      doc /* systemiragian SHALL be the single local bridge on the user's PC, with one core and one adapter per desk, between the user's tools and files, all seven online desks (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph), and the user's own MemNet graph, which it reaches only through the shared MemNet gateway. */
+    }
+    requirement graphExchange {
+      doc /* Exchanges between systemiragian and a desk SHALL carry graphs; SysML and other text or exchange formats SHALL be produced only at the boundary, for the user's files. */
+    }
+    requirement reviewedChanges {
+      doc /* systemiragian SHALL let the user, working with agents on their PC, exchange local hardware and software work with their online desks as reviewed changes matching the model, and send every gap found in local work back to the relevant desk model as a proposal or a flagged difference, with all online desk writes limited to proposals that only a human can save. */
+    }
+    requirement fourEnds {
+      doc /* The root part shall model the four ends as SystemiragianDeskAdapters::HumanEnd, AgentEnd, OnlineDesksEnd and PcApplicationsEnd, joined by the paths appToDesk, deskToApp, agentToDesk, agentToApp, humanToApp, deskToHuman, humanToSave and appToDatumleafParts (INK-R164, INK-R165). */
     }
     doc /* Reason: Derived from inkmirage-platform@426cfa56 SM-R-4, a step of the platform root SM-R-1. Local hardware tools: INK-R48, INK-R78 and INK-R86. Desk listing, status, differences, pull and stamp verification: INK-R05 to INK-R10. Reviewed pull requests, proposals and human Save: INK-R12, INK-R13, INK-R84, INK-R85 and INK-R94. Gaps returned from local work: INK-R92 to INK-R94. The existing limits on what is sent to desks still apply (INK-R17, INK-R21). */
-    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "shape";
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01", "VER-132"); :>> group = "shape";
   }
+
   requirement <'INK-R02'> StdioMcp : InkReq {
     doc /* The main surface SHALL be an MCP server over stdio, started by the agent. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-04"); :>> group = "shape";
@@ -40,7 +50,7 @@ package InkmiragianRequirements {
 
   /* ---------- Tools ---------- */
   requirement <'INK-R05'> ToolDesksList : InkReq {
-    doc /* desks_list SHALL return each linked desk with host, project, signedIn and entitled, and never a token or key. */
+    doc /* desks_list SHALL return each linked desk with host, project, signedIn and entitled, and never a token or key. In the Rust build it SHALL also list all seven product desks (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph), each with its adapter status: available, or unavailable with the refusal code of that desk (INK-R144). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-14"); :>> group = "tools";
   }
   requirement <'INK-R06'> ToolDeskStatus : InkReq {
@@ -105,7 +115,7 @@ package InkmiragianRequirements {
 
   /* ---------- Stamp and CI ---------- */
   requirement <'INK-R18'> StampFormat : InkReq {
-    doc /* The stamp sysml-models/.desk-rev version 2 SHALL hold projectId, rev, desk: sysmledge|endleaf|copperleaf, stampVersion: 2, and one line file: <repo path> <sha256> (64 hex of that applied file's bytes) per applied file. A legacy single-file stamp (projectId, rev, sha256) SHALL still parse. Parsers SHALL ignore unknown lines. An optional line release: <Name@Letter> SHALL name the release a pull was of. Absent for a plain pull. */
+    doc /* The stamp sysml-models/.desk-rev version 2 SHALL hold projectId, rev, desk: sysmledge|atelier|solidleaf|copperleaf|datumleaf|endleaf|syngraph, stampVersion: 2, and one line file: <repo path> <sha256> (64 hex of that applied file's bytes) per applied file. A legacy single-file stamp (projectId, rev, sha256) SHALL still parse. Parsers SHALL ignore unknown lines. An optional line release: <Name@Letter> SHALL name the release a pull was of. Absent for a plain pull. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-07", "VER-11"); :>> group = "stamp";
   }
   requirement <'INK-R19'> CiStampVerify : InkReq {
@@ -142,7 +152,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-03", "VER-09"); :>> group = "adapters";
   }
   requirement <'INK-R24'> StubAdapters : InkReq {
-    doc /* The generic Endleaf and Copperleaf adapters SHALL implement the port as stubs that refuse with adapterStub. Copperleaf is define-only; Endleaf has no export tool yet. The separate Copperleaf circuit adapter MAY only read a circuit baseline, read the human Save state of a circuit proposal as INK-R95 requires, and stage proposals as INK-R94 allows. */
+    doc /* In the Rust build, the Endleaf and Copperleaf adapters SHALL be desk adapters under INK-R146, INK-R155 and INK-R157, no longer stubs: each serves the operations its desk's public face provides and refuses an operation the face does not yet provide with that desk's named code (endleafExportUnavailable, copperleafFaceUnavailable), writing nothing. The Node release keeps its adapterStub refusals. The Copperleaf circuit adapter MAY only read a circuit baseline, read the human Save state of a circuit proposal as INK-R95 requires, and stage proposals as INK-R94 allows. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "adapters";
   }
   requirement <'INK-R25'> GuiPlaceholder : InkReq {
@@ -819,7 +829,7 @@ package InkmiragianRequirements {
   requirement <'INK-R142'> RustBehaviourParity : InkReq {
     subject client : InkmiragianInterfaces::McpToolSet;
     attribute requirementId : String = "INK-R142";
-    doc /* The Rust build of systemiragian shall keep the behaviour and interfaces of the Node release unchanged for the user and for agents, with one named exception for reaching MemNet through the shared MemNet gateway. */
+    doc /* The Rust build of systemiragian shall keep the behaviour and interfaces of the Node release unchanged for the user and for agents, with two named exceptions: reaching MemNet through the shared MemNet gateway, and the bridge additions. */
     doc /* Reason: A change of implementation language must not change what users and agents see. The Node release stays supported until parity is shown (INK-R34). */
     requirement sameInterfaces {
       doc /* The Rust build SHALL keep the MCP tool names, input and result schemas and annotations, the CLI commands, flags, output and exit codes, the refusal codes, the digest output formats including digestSchemaVersion, the lesson bridge, the own-graph checks, credential redaction, the feedback tool and the human-gated Save rule unchanged from the Node release, except as the shared gateway exception below states. */
@@ -837,8 +847,11 @@ package InkmiragianRequirements {
       doc /* Shared gateway exception: the Rust build SHALL use the shared MemNet gateway as its only MemNet target. It SHALL replace the servePort input of schematic_digest, its CLI --port flag, and the memnetEndpoint inputs of mechanism_digest and circuit_digest and their CLI --endpoint flag with gatewayUrl and a gateway credential, both taken from the user's configuration or the environment, with no loopback default and with no default MemNet target of any kind. If gatewayUrl is unset, the operation needing MemNet SHALL refuse with gatewayUrlUnset; if the credential is unset, it SHALL refuse with gatewayCredentialUnset (INK-R83). */
       doc /* Reason: Derived from inkmirage-platform@95fcc9ec58315c44e7fe9a9bef8b89039c1e1d63 SM-R-22, which requires every SysteMirage product and desk to reach MemNet only through the one shared MemNet gateway and forbids a private or per-product engine process. */
     }
+    requirement bridgeAdditionsException {
+      doc /* Bridge additions exception: the Rust build SHALL add the seven desk adapters and their refusal codes, desks_list entries for all seven product desks with their adapter status, graph reads and proposal staging on the generic adapter, the Datumleaf parts path and the Solidleaf return report (INK-R143 to INK-R164). These additions SHALL NOT change the behaviour of any existing interface except as this requirement and the shared gateway exception state. */
+    }
     requirement parityLimits {
-      doc /* TBD: the size of the reference fixture set, and any latency or memory comparison between the two builds (INK-R141). */
+      doc /* TBD: the size of the reference fixture set, and any latency or memory comparison between the two builds (INK-R141). The repository holds two fixtures, test/fixtures/two-sheet.sch and test/fixtures/graph-view-overview.json; that count is not a decided set size. */
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-113", "VER-114", "VER-115");
