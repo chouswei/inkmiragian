@@ -11,7 +11,8 @@ use crate::rename::{env_var, notice_once, Env, EnvSuffix, Say, LEGACY_NAME, NAME
 
 mod os;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum StoreKind {
     Keychain,
     File,

@@ -2,19 +2,27 @@
 
 use std::process::ExitCode;
 
-use clap::{CommandFactory, Parser};
-use systemiragian::rename;
-
-/// SysteMirage local desk client (Rust port in progress: no commands are ported yet; use the Node release).
-#[derive(Parser)]
-#[command(name = rename::NAME, version = systemiragian::version::VERSION)]
-struct Cli {}
+use systemiragian::{cli, rename};
 
 fn main() -> ExitCode {
-    // INK-R113: the deprecated command name is told from how the process was started.
+    // INK-R113, INK-R126: the deprecated command name is told from how the process was started.
     rename::announce_alias(std::env::args_os().next().as_deref(), &rename::stderr_say());
-    let Cli {} = Cli::parse();
-    // Nothing to run yet. stderr only: stdout stays reserved for results.
-    eprint!("{}", Cli::command().render_help());
-    ExitCode::from(2)
+    let argv: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{}: could not start: {e}", rename::NAME);
+            return ExitCode::FAILURE;
+        }
+    };
+    let code = runtime.block_on(cli::run(&argv, &rename::process_env()));
+    // The stdin reader thread of `mcp` must not keep the process alive.
+    runtime.shutdown_background();
+    ExitCode::from(code)
 }

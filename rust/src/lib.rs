@@ -1,16 +1,22 @@
-//! systemiragian: the Rust port of the local desk client. Slices 1 to 4 of the port: errors and refusal codes, version,
-//! configuration, the rename fallbacks, redaction and the key store. Behaviour matches the Node release except for the
-//! shared MemNet gateway (INK-R142).
+//! systemiragian: the Rust port of the local desk client. Ported so far: errors, configuration, the rename fallbacks,
+//! redaction, the key store, the stamp, account sign-in, the desk adapters, the MCP server and the CLI. The digest,
+//! view and feedback features are still to come. Behaviour matches the Node release except for the shared MemNet
+//! gateway (INK-R142).
 #![deny(clippy::correctness)]
 
-// Declared for the later slices of the port and not used yet.
-use chrono as _;
-use reqwest as _;
-use zip as _;
-
+pub mod account;
+pub mod adapters;
+pub mod app;
+pub mod cli;
 pub mod config;
+pub mod core;
 pub mod errors;
+pub mod mcp;
+pub mod mcp_client;
 pub mod redact;
+pub mod relay;
 pub mod rename;
+pub mod stamp;
 pub mod store;
 pub mod version;
+pub mod zip;

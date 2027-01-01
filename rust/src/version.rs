@@ -1,17 +1,15 @@
 //! INK-R36: product code traces to a requirement id.
 
-/// The version of this build. Cargo.toml is kept equal to the repository's package.json (a test checks it).
+/// The version of this build.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// INK-R34: the first Rust release is 0.6.0, after the Node 0.5 line.
     #[test]
-    fn version_matches_package_json() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../package.json");
-        let pkg: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        assert_eq!(pkg["version"].as_str(), Some(VERSION));
+    fn the_first_rust_release_is_0_6_0() {
+        assert_eq!(VERSION, "0.6.0");
     }
 }
