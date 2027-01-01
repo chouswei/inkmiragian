@@ -85,6 +85,20 @@ mod imp {
             })
         }
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// The entry format of the Node release: `secret-tool ... service <name> key <key>`.
+        #[test]
+        fn entries_are_named_as_secret_tool_names_them() {
+            assert_eq!(
+                attributes("inkmiragian", "desk:d"),
+                HashMap::from([("service", "inkmiragian"), ("key", "desk:d")])
+            );
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -144,6 +158,9 @@ mod imp {
 #[cfg(windows)]
 mod imp {
     use keyring::{Entry as Item, Error};
+    use windows_sys::Win32::Security::Credentials::{
+        CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
+    };
 
     use crate::rename::NAME;
     use crate::store::{Entry, Keychain, KeychainFailure};
@@ -167,9 +184,25 @@ mod imp {
         }
 
         fn write(&self, service: &str, key: &str, value: &str) -> Result<(), KeychainFailure> {
-            item(service, key)?
-                .set_secret(value.as_bytes())
-                .map_err(|_| KeychainFailure)
+            let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain([0]).collect() };
+            let mut target = wide(&format!("{service}:{key}"));
+            let mut user = wide(NAME);
+            let mut blob = value.as_bytes().to_vec();
+            // SAFETY: CREDENTIALW is plain data, for which all zeroes means "not set".
+            let mut credential: CREDENTIALW = unsafe { std::mem::zeroed() };
+            credential.Type = CRED_TYPE_GENERIC;
+            // This machine only, as the Node release wrote it: a token must not roam with the user's profile.
+            credential.Persist = CRED_PERSIST_LOCAL_MACHINE;
+            credential.TargetName = target.as_mut_ptr();
+            credential.UserName = user.as_mut_ptr();
+            credential.CredentialBlobSize =
+                u32::try_from(blob.len()).map_err(|_| KeychainFailure)?;
+            credential.CredentialBlob = blob.as_mut_ptr();
+            // SAFETY: every pointer refers to a buffer that outlives the call, and the strings end in NUL.
+            if unsafe { CredWriteW(&credential, 0) } == 0 {
+                return Err(KeychainFailure);
+            }
+            Ok(())
         }
 
         fn remove(&self, service: &str, key: &str) -> Result<(), KeychainFailure> {

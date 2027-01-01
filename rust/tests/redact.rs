@@ -209,3 +209,31 @@ fn redact_value_covers_strings_object_keys_numbers_and_nested_json_text_which_st
     let untouched = json!("{ \"a\": 1.50 }");
     assert_eq!(redact_value(&untouched, &[KEY]), untouched);
 }
+
+#[test]
+fn json_text_is_redacted_value_by_value_where_the_text_scan_cannot() {
+    // The number is written in a form that does not spell the secret.
+    assert_eq!(
+        redact_value(&json!("{\"n\":1.23456e5}"), &["123456"]),
+        json!("{\"n\":\"[redacted]\"}")
+    );
+    // A number that only a correctly rounding parser reads as JavaScript does.
+    assert_eq!(
+        redact_value(
+            &json!("{\"n\":123456789012345678901}"),
+            &["12345678901234568"]
+        ),
+        json!("{\"n\":\"[redacted]\"}")
+    );
+}
+
+#[test]
+fn a_percent_sign_encoded_again_and_again_is_still_read() {
+    for layers in 0..=5 {
+        let w: String = "secret-key"
+            .bytes()
+            .map(|b| format!("%{}{b:02x}", "25".repeat(layers)))
+            .collect();
+        assert_eq!(redact_text(&w, &["secret-key"]), "[redacted]", "{layers}");
+    }
+}

@@ -26,7 +26,7 @@ clap = { version = "4", features = ["derive"] }
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.10"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std", "process", "time", "net"] }
@@ -43,6 +43,8 @@ keyring = { version = "3", default-features = false, features = ["apple-native"]
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", default-features = false, features = ["windows-native"] }
+# keyring always writes a roaming credential; the Node release wrote local-machine ones.
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
 
 [dev-dependencies]
 proptest = "1"

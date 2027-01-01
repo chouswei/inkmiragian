@@ -9,6 +9,8 @@ struct State {
     entries: BTreeMap<(String, String), String>,
     /// Operations that fail, as `"read"`, `"write"` or `"remove"`.
     broken: Vec<&'static str>,
+    /// Entries, as (service, key), that cannot be understood.
+    unreadable: Vec<(String, String)>,
     calls: Vec<(&'static str, String, String)>,
 }
 
@@ -55,6 +57,9 @@ impl Keychain for Fake {
     fn read(&self, service: &str, key: &str) -> Result<Entry, KeychainFailure> {
         let at = self.call("read", service, key)?;
         let state = self.0.lock().unwrap();
+        if state.unreadable.contains(&at) {
+            return Ok(Entry::Unreadable);
+        }
         Ok(state
             .entries
             .get(&at)
@@ -292,6 +297,16 @@ fn writes_go_under_the_new_name_a_legacy_entry_is_read_once_warned_and_delete_re
     store.delete("account:h").unwrap();
     assert_eq!(store.get("account:h").unwrap(), None);
     assert_eq!(fake.names(), ["inkmiragian desk:d"]);
+}
+
+#[test]
+fn an_unreadable_entry_does_not_bring_a_legacy_credential_back() {
+    let fake = Fake::default();
+    fake.put("inkmiragian", "desk:d", "fake-stale");
+    let at = ("systemiragian".to_owned(), "desk:d".to_owned());
+    fake.0.lock().unwrap().unreadable.push(at);
+    let store = KeychainStore::new(Box::new(fake), recorder().0);
+    assert_eq!(store.get("desk:d").unwrap(), None);
 }
 
 #[test]

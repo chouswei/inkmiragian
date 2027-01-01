@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use url::Url;
 
-use crate::errors::{Error, Refusal, RefusalCode};
+use crate::errors::{scrub, Error, Refusal, RefusalCode};
 use crate::rename::{default_config_dir, env_var, Env, EnvSuffix, Say};
 use crate::store::{write_private, SecretStore};
 
@@ -214,11 +214,21 @@ impl std::fmt::Debug for Secret {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Gateway {
     /// As configured. Its host still has to pass the allowlist check before anything connects.
     pub url: String,
     pub token: Secret,
+}
+
+/// The URL is printed as configured, so any user name or password in it is taken out first.
+impl std::fmt::Debug for Gateway {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Gateway")
+            .field("url", &scrub(&self.url, &[]))
+            .field("token", &self.token)
+            .finish()
+    }
 }
 
 /// INK-R83: the gateway URL and its credential, each from a non-empty environment value, else from the configuration.
@@ -270,6 +280,7 @@ mod tests {
             "nope",
             "https://u:p@desk.example.com/",
             "https://u@desk.example.com/",
+            "https://:pw@desk.example.com/",
         ] {
             let refusal = assert_safe_url(bad).unwrap_err();
             assert_eq!(refusal.code, RefusalCode::InsecureUrl, "{bad}");
@@ -362,6 +373,42 @@ mod tests {
         )
         .unwrap();
         assert_eq!(load_legacy_links(dir), [link]);
+    }
+
+    struct Holds(Result<&'static str, &'static str>);
+
+    impl SecretStore for Holds {
+        fn kind(&self) -> crate::store::StoreKind {
+            crate::store::StoreKind::Keychain
+        }
+        fn get(&self, _: &str) -> Result<Option<String>, Error> {
+            match self.0 {
+                Ok(v) => Ok(Some(v.to_owned())),
+                Err(e) => Err(Error::Failed(e.to_owned())),
+            }
+        }
+        fn set(&self, _: &str, _: &str) -> Result<(), Error> {
+            unreachable!()
+        }
+        fn delete(&self, _: &str) -> Result<(), Error> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn an_empty_stored_token_is_unset_a_store_error_is_kept_and_debug_hides_url_credentials() {
+        let tmp = tempfile::tempdir().unwrap();
+        let e = env(&[(GATEWAY_URL_ENV, "https://u:hunter2pw@g.example")]);
+        let empty = gateway(&e, tmp.path(), &Holds(Ok(""))).unwrap_err();
+        assert_eq!(
+            empty.refusal_code(),
+            Some(RefusalCode::GatewayCredentialUnset)
+        );
+        let broken = gateway(&e, tmp.path(), &Holds(Err("locked"))).unwrap_err();
+        assert_eq!(broken.to_string(), "locked");
+        let held = gateway(&e, tmp.path(), &Holds(Ok("tok-stored"))).unwrap();
+        let shown = format!("{held:?}");
+        assert!(!shown.contains("hunter2pw") && !shown.contains("tok-stored"));
     }
 
     #[test]
