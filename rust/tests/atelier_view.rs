@@ -145,6 +145,7 @@ fn run(args: &[&str]) -> (i32, String) {
         .args(args)
         .current_dir(dir.path())
         .env_clear()
+        .envs(std::env::var("SYSTEMROOT").map(|v| ("SYSTEMROOT", v)))
         .env("HOME", dir.path())
         .env("SYSTEMIRAGIAN_KEYCHAIN", "file")
         .env("SYSTEMIRAGIAN_CONFIG_DIR", dir.path().join("cfg"))

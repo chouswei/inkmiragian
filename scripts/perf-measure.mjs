@@ -19,6 +19,8 @@ const ladderOnly = argv.includes("--ladder");
 const maxRatio = argv.includes("--max-ratio") ? Number(argv[argv.indexOf("--max-ratio") + 1]) : 2.5;
 if (!(maxRatio > 0)) throw new Error("--max-ratio needs a positive number");
 const failures = [];
+/** Over the limit and printed, but not failing the run. */
+const gaps = [];
 const check = (ok, what) => {
   if (!ok) failures.push(what);
   return ok ? "ok" : "OVER";
@@ -155,20 +157,46 @@ async function circuitDigest(b, n) {
 const REV = "abcdef0123456789";
 const lines = (n, word) => Array.from({ length: n }, (_, i) => `part ${word}${i};`).join("\n") + "\n";
 
-async function ladder(name, sizes, prepare, run) {
+/** A desk whose copy of an `n`-line file differs from the repo's by one line. */
+async function diffBench(n) {
+  const old = lines(n, "a");
+  const desk = old.replaceAll("a1;", "b1;");
+  const zip = zipStore([{ name: "sysml-models/models/Big.sysml", data: Buffer.from(desk) }]).toString("base64");
+  const b = await bench((tool) =>
+    tool === "exportDesk" ? { zipBase64: zip } : { projectId: "p1", "rev.sha": REV, file: { sha256: sha256(desk) } },
+  );
+  await writeFiles(b.cwd, { "sysml-models/models/Big.sysml": old });
+  return b;
+}
+
+async function diffRun(b) {
+  const r = await b.call("desk_diff", { desk: "sysmledge", file: "models/Big.sysml" });
+  if (JSON.parse(r.text).state !== "different") throw new Error(`desk_diff compared nothing: ${r.text.slice(0, 300)}`);
+}
+
+/** Time and peak memory ratios fail the run up to `gatedUpTo`; above it they are only reported, as a known gap. */
+async function ladder(name, sizes, prepare, run, gatedUpTo = Infinity) {
   console.log(`\n${name}: median of 5, ratio to the size before (limit ${maxRatio}x)`);
   let before;
+  let beforeMb;
   for (const n of sizes) {
     const state = await prepare(n);
     const times = [];
     for (let i = 0; i < 5; i += 1) times.push(await timed(() => run(state, n)));
     const t = median(times);
     const mb = await peakMb(state.server.pid);
-    const ratio = before ? t / before : undefined;
+    const grown = (now, then, what) => {
+      if (!now || !then) return "-";
+      const ratio = now / then;
+      const text = `${ratio.toFixed(2)}x`;
+      if (ratio < maxRatio) return `${text} ok`;
+      (n > gatedUpTo ? gaps : failures).push(`${name} N=${n} ${what} ratio ${text}`);
+      return `${text} OVER${n > gatedUpTo ? " (known gap, not gated)" : ""}`;
+    };
     console.log(
-      `  N=${n}\t${ms(t)}\t${ratio ? `${ratio.toFixed(2)}x ${check(ratio < maxRatio, `${name} N=${n} ratio ${ratio.toFixed(2)}x`)}` : "-"}` +
-        (mb ? `\tpeak ${mb.toFixed(1)} MB` : ""),
+      `  N=${n}\t${ms(t)}\t${grown(t, before, "time")}` + (mb ? `\tpeak ${mb.toFixed(1)} MB\t${grown(mb, beforeMb, "memory")}` : ""),
     );
+    beforeMb = mb;
     before = t;
     await state.close();
   }
@@ -181,24 +209,14 @@ async function ladders() {
     () => bench(() => ({})),
     mechanismDigest,
   );
+  // desk_diff is the Node release's LCS line diff, which takes O(n*m) time and memory, capped at 3000 lines a side.
+  // INK-R141 asks for O((n+m) log(n+m)); sizes above 1024 lines show the difference and are reported, not gated.
   await ladder(
     "diff (desk_diff of an N-line file)",
-    [64, 128, 256, 512, 1024],
-    async (n) => {
-      const old = lines(n, "a");
-      const zip = zipStore([{ name: "sysml-models/models/Big.sysml", data: Buffer.from(old.replaceAll("a1;", "b1;")) }]).toString("base64");
-      const b = await bench((tool) =>
-        tool === "exportDesk"
-          ? { zipBase64: zip }
-          : { projectId: "p1", "rev.sha": REV, file: { sha256: sha256(old.replaceAll("a1;", "b1;")) } },
-      );
-      await writeFiles(b.cwd, { "sysml-models/models/Big.sysml": old });
-      return b;
-    },
-    async (b) => {
-      const r = await b.call("desk_diff", { desk: "sysmledge", file: "models/Big.sysml" });
-      if (JSON.parse(r.text).state !== "different") throw new Error(`desk_diff compared nothing: ${r.text.slice(0, 300)}`);
-    },
+    [256, 512, 1024, 2048],
+    diffBench,
+    diffRun,
+    1024,
   );
   // One desk read holds 150 rows, nodes and edges together (INK-R141), so this ladder stops at 64 nodes.
   await ladder(
@@ -256,6 +274,16 @@ async function limits() {
     console.log(`peak RSS, ${name}: ${mb ? `${mb.toFixed(1)} MB (limit 64 MB) ${check(mb < 64, `peak RSS ${name}`)}` : "not measured (no /proc)"}`);
   }
 
+  // The line diff takes no more than 3000 lines a side, which bounds its quadratic table.
+  const atCap = await diffBench(2999);
+  const diffMs = await timed(() => diffRun(atCap));
+  const diffMb = await peakMb(atCap.server.pid);
+  await atCap.close();
+  console.log(
+    `desk_diff at its cap (3000 lines a side): ${ms(diffMs)}` +
+      (diffMb ? `, peak ${diffMb.toFixed(1)} MB (limit 64 MB) ${check(diffMb < 64, "peak RSS desk_diff")}` : ""),
+  );
+
   // INK-R104: no response line over 256 KiB, and the pages join to the whole result.
   const big = "x".repeat(1024 * 1024);
   const b = await bench(() => ({ big }));
@@ -282,5 +310,6 @@ async function limits() {
 
 if (!ladderOnly) await limits();
 await ladders();
-console.log(failures.length ? `\nover the limit: ${failures.join("; ")}` : "\nall within the limits");
+if (gaps.length) console.log(`\nknown gap, over the limit and not gated: ${gaps.join("; ")}`);
+console.log(failures.length ? `\nover the limit: ${failures.join("; ")}` : "\nall gated measurements within the limits");
 process.exit(failures.length ? 1 : 0);

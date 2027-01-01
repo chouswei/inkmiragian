@@ -24,6 +24,7 @@ fn run_as(program: &Path, cwd: &Path, path: &str, args: &[&str], stdin: &str) ->
         .args(args)
         .current_dir(cwd)
         .env_clear()
+        .envs(std::env::var("SYSTEMROOT").map(|v| ("SYSTEMROOT", v)))
         .env("PATH", path)
         .env("HOME", cwd)
         .env("SYSTEMIRAGIAN_KEYCHAIN", "file")

@@ -1,0 +1,1 @@
+# Tests compare bytes and the binary embeds text assets, so every checkout keeps LF (INK-R34, INK-R142).\n* text=auto eol=lf\n
