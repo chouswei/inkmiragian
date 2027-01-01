@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 
 use crate::errors::{scrub, Error, Refusal, RefusalCode};
+use crate::graph_view::DeskRead;
 use crate::stamp::{
     format_stamp, parse_stamp, sha256_hex, stamp_sha_for, DeskStamp, StampFile, DESK_ID_RE,
     RELEASE_RE,
@@ -46,10 +47,27 @@ pub trait DeskAdapter: Send + Sync {
     fn list_files(&self) -> Fut<'_, Vec<String>>;
     /// Relay one tool call to the online desk's MCP. The adapter adds the credential.
     fn call_tool<'a>(&'a self, name: &'a str, args: Map<String, Value>) -> Fut<'a, Value>;
+    /// INK-R163: the desk's saved graph, whole or around one node to a depth; bounded. A desk with no graph refuses.
+    fn read_graph<'a>(&'a self, _around: Option<(&'a str, i64)>) -> Fut<'a, DeskRead> {
+        no_interface(self.id(), "graph read")
+    }
+    /// INK-R140, R163: stage a proposal on the desk for a human to Save. There is no save, commit or merge.
+    fn stage_proposal<'a>(&'a self, _proposal: &'a Value) -> Fut<'a, Value> {
+        no_interface(self.id(), "proposal")
+    }
     /// The desk sharing ticket file the export carries, when there is one. Written to the repo, never logged (INK-R37).
     fn desk_access(&self) -> Fut<'_, Option<DeskAccess>> {
         Box::pin(async { Ok(None) })
     }
+}
+
+fn no_interface<'a, T: Send + 'a>(desk: &'static str, what: &'static str) -> Fut<'a, T> {
+    Box::pin(async move {
+        Err(refusal(
+            RefusalCode::AdapterStub,
+            format!("no {what} interface is modelled for the {desk} desk; nothing was written"),
+        ))
+    })
 }
 
 pub trait ClientFs: Send + Sync {

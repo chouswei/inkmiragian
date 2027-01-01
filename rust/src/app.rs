@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use crate::account::{
     self, held_secrets, known_desks, resolve_desk, AccountDeps, LinkKind, ResolvedDesk,
 };
-use crate::adapters::{self, copperleaf_circuit, datumleaf, read_only_for, solidleaf};
+use crate::adapters::{self, copperleaf_circuit, read_only_for, solidleaf, unavailable, DeskId};
 use crate::config::{config_dir, load_legacy_links, GATEWAY_TOKEN_ENV, GATEWAY_TOKEN_KEY};
 use crate::core::{
     assert_safe_file, desk_diff, desk_status, pull, stamp_verify, ClientFs, DeskAdapter, Fut,
@@ -101,16 +101,37 @@ pub struct DeskRow {
     pub project_id: Option<String>,
     pub signed_in: bool,
     pub entitled: bool,
+    /// INK-R144: `supported`, `readOnly` or `faceUnavailable`.
+    pub adapter_status: &'static str,
+    /// The codes this desk's adapter refuses operations with.
+    pub refusals: Vec<&'static str>,
 }
 
+fn with_status(mut row: DeskRow) -> DeskRow {
+    let Some(spec) = adapters::spec_of(&row.adapter) else {
+        row.adapter_status = "unknownAdapter";
+        return row;
+    };
+    row.adapter_status = spec.availability.as_str();
+    row.refusals = spec
+        .sync_refusal
+        .into_iter()
+        .chain(spec.call_refusal)
+        .map(RefusalCode::as_str)
+        .collect();
+    row.refusals.dedup();
+    row
+}
+
+/// INK-R05, R144: the linked desks, then every product desk with no link.
 pub fn desks_list(deps: &Deps) -> Result<Vec<DeskRow>, Error> {
-    known_desks(&deps.account)?
+    let mut rows = known_desks(&deps.account)?
         .into_iter()
         .map(|k| {
             let url = url::Url::parse(&k.link.face_url)
                 .map_err(|_| Error::Failed("Invalid URL".to_owned()))?;
             let host = url.host_str().unwrap_or_default();
-            Ok(DeskRow {
+            Ok(with_status(DeskRow {
                 host_name: url
                     .port()
                     .map_or_else(|| host.to_owned(), |p| format!("{host}:{p}")),
@@ -119,9 +140,45 @@ pub fn desks_list(deps: &Deps) -> Result<Vec<DeskRow>, Error> {
                 project_id: k.link.project_id,
                 signed_in: k.signed_in,
                 entitled: true,
-            })
+                adapter_status: "",
+                refusals: Vec::new(),
+            }))
         })
-        .collect()
+        .collect::<Result<Vec<_>, Error>>()?;
+    for desk in DeskId::ALL {
+        if rows.iter().all(|r| r.adapter != desk.as_str()) {
+            rows.push(with_status(DeskRow {
+                desk: desk.as_str().to_owned(),
+                adapter: desk.as_str().to_owned(),
+                host_name: String::new(),
+                project_id: None,
+                signed_in: false,
+                entitled: false,
+                adapter_status: "",
+                refusals: Vec::new(),
+            }));
+        }
+    }
+    Ok(rows)
+}
+
+/// A face-unavailable or export-less desk refuses before its link or any credential is read (INK-R146).
+fn refuse_by_adapter(deps: &Deps, name: &str, op: &DeskOp) -> Result<(), Error> {
+    let linked = known_desks(&deps.account)?
+        .into_iter()
+        .find(|k| k.link.desk == name)
+        .map(|k| k.link.adapter);
+    let Some(spec) = adapters::spec_of(linked.as_deref().unwrap_or(name)) else {
+        return Ok(());
+    };
+    let code = match op {
+        DeskOp::Call { .. } => spec.call_refusal,
+        _ => spec.sync_refusal,
+    };
+    match code {
+        Some(code) => Err(unavailable::face_refusal(spec.desk.as_str(), code).into()),
+        None => Ok(()),
+    }
 }
 
 /// One operation that needs a connection to a desk.
@@ -146,13 +203,12 @@ fn call_args(args_json: &str) -> Result<Map<String, Value>, Error> {
     }
 }
 
-/// INK-R38, INK-R40: refuse before any connection, git step or write.
+/// INK-R38, INK-R149: refuse before any connection, git step or write.
 fn check_before(r: &ResolvedDesk, op: &DeskOp, args: &Map<String, Value>) -> Result<(), Refusal> {
     match op {
         DeskOp::Call { tool, .. } => {
             assert_relay_allowed(&r.link.adapter, read_only_for(&r.link.adapter), tool, args)
         }
-        _ if r.link.adapter == "datumleaf" => Err(datumleaf::no_sync()),
         _ => Ok(()),
     }
 }
@@ -192,7 +248,7 @@ async fn attempt(
     let r = resolve_desk(&deps.account, name, force_refresh).await?;
     let done = async {
         check_before(&r, op, args)?;
-        let desk = adapters::connect(&r).await?;
+        let desk = adapters::connect(&r, deps.account.store.as_ref()).await?;
         perform(deps, desk.as_ref(), &r, op, args).await
     }
     .await;
@@ -201,6 +257,10 @@ async fn attempt(
         Error::Refusal(mut refusal) => {
             refusal.message = scrub(&refusal.message, &[r.bearer.as_str()]);
             Error::Refusal(refusal)
+        }
+        Error::Atelier(mut a) => {
+            a.message = scrub(&a.message, &[r.bearer.as_str()]);
+            Error::Atelier(a)
         }
         e => Error::Failed(scrub(&e.to_string(), &[r.bearer.as_str()])),
     })
@@ -211,6 +271,7 @@ pub async fn desk_op(deps: &Deps, name: &str, op: DeskOp) -> Result<Value, Error
         DeskOp::Call { args_json, .. } => call_args(args_json)?,
         _ => Map::new(),
     };
+    refuse_by_adapter(deps, name, &op)?;
     match attempt(deps, name, &op, &args, false).await {
         Err(e) if e.refusal_code() == Some(RefusalCode::TokenExpired) => {
             let account = known_desks(&deps.account)?
@@ -303,9 +364,11 @@ fn key_link(
     })
 }
 
-fn no_key_desk(name: &str, id: &str) -> Error {
+/// INK-R154, R155: with no face of that kind linked at all, the desk's face is unavailable.
+fn no_key_desk(account: &AccountDeps, name: &str, id: &str, code: RefusalCode) -> Error {
+    let linked = known_desks(account).is_ok_and(|all| all.iter().any(|k| k.link.adapter == id));
     Refusal::new(
-        RefusalCode::NoSuchDesk,
+        if linked { RefusalCode::NoSuchDesk } else { code },
         format!("no linked {name} desk for that project; store your desk key with: systemiragian auth login --with-token --desk {id} --adapter {id} --face <url> --project <id> (key on stdin)"),
     )
     .into()
@@ -316,8 +379,14 @@ pub async fn solidleaf_client(
     account: &AccountDeps,
     project_id: &str,
 ) -> Result<solidleaf::SolidleafStage, Error> {
-    let (desk, _) = key_link(account, "solidleaf", Some(project_id))?
-        .ok_or_else(|| no_key_desk("Solidleaf", "solidleaf"))?;
+    let (desk, _) = key_link(account, "solidleaf", Some(project_id))?.ok_or_else(|| {
+        no_key_desk(
+            account,
+            "Solidleaf",
+            "solidleaf",
+            RefusalCode::SolidleafFaceUnavailable,
+        )
+    })?;
     solidleaf::connect(&resolve_desk(account, &desk, false).await?).await
 }
 
@@ -326,7 +395,14 @@ pub async fn copperleaf_client(
     account: &AccountDeps,
     project_id: Option<&str>,
 ) -> Result<(copperleaf_circuit::CopperleafCircuit, String), Error> {
-    let none = || no_key_desk("Copperleaf", "copperleaf");
+    let none = || {
+        no_key_desk(
+            account,
+            "Copperleaf",
+            "copperleaf",
+            RefusalCode::CopperleafFaceUnavailable,
+        )
+    };
     let (desk, linked) = key_link(account, "copperleaf", project_id)?.ok_or_else(none)?;
     let project = project_id.map(str::to_owned).or(linked).ok_or_else(none)?;
     let r = resolve_desk(account, &desk, false).await?;

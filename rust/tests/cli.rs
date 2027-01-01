@@ -163,7 +163,7 @@ fn desk_commands_pull_to_a_branch_and_verify_offline() {
         let o = run(&repo, &["desk", op, "parts", "models/Root.sysml"], "");
         assert_eq!(
             (o.code, error_code(&o).as_str()),
-            (1, "emptyExport"),
+            (1, "datumleafExportUnavailable"),
             "{op}"
         );
     }

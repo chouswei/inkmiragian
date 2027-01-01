@@ -3,14 +3,19 @@
 
 use serde_json::{Map, Value};
 
+use crate::account::ResolvedDesk;
 use crate::config::assert_safe_url;
+use crate::core::{DeskAdapter, Fut, RemoteStatus};
 use crate::errors::{scrub, AtelierError, Error, Refusal, RefusalCode};
 use crate::mcp_client::{McpClient, McpError};
+use crate::relay::redact;
 use crate::store::SecretStore;
 
 pub const ATELIER_FACE_URL: &str = "https://atelier.inkmirage.xyz/mcp";
 /// INK-R46: the only Atelier tools atelier view may call.
 pub const ATELIER_READ_ONLY: &[&str] = &["changes", "read"];
+/// INK-R153: the Atelier desk's read tools desk_call may relay.
+pub const ATELIER_DESK_READ_ONLY: &[&str] = &["search", "read", "traverse", "changes"];
 pub const ATELIER_KEY_NAME: &str = "desk:atelier";
 pub const ATELIER_TICKET_NAME: &str = "desk:atelier-ticket";
 /// The one session that is read with the key alone; Atelier refuses a ticket there.
@@ -78,7 +83,11 @@ pub async fn connect(store: &dyn SecretStore, o: AtelierOpts<'_>) -> Result<Atel
     if o.session.is_some_and(|s| s != SHARED_SESSION) && ticket.is_none() {
         return Err(no_ticket());
     }
-    let url = assert_safe_url(o.face_url.unwrap_or(ATELIER_FACE_URL))?;
+    open(o.face_url.unwrap_or(ATELIER_FACE_URL), key, ticket).await
+}
+
+async fn open(face_url: &str, key: String, ticket: Option<String>) -> Result<AtelierReader, Error> {
+    let url = assert_safe_url(face_url)?;
     let client = McpClient::connect(&url, Some(&key), true)
         .await
         .map_err(|e| match e {
@@ -95,8 +104,13 @@ pub async fn connect(store: &dyn SecretStore, o: AtelierOpts<'_>) -> Result<Atel
 }
 
 impl AtelierReader {
-    pub async fn call(&self, tool: &str, mut args: Map<String, Value>) -> Result<Value, Error> {
+    /// atelier view's calls (INK-R46).
+    pub async fn call(&self, tool: &str, args: Map<String, Value>) -> Result<Value, Error> {
         assert_atelier_read_only(tool)?;
+        self.send(tool, args).await
+    }
+
+    async fn send(&self, tool: &str, mut args: Map<String, Value>) -> Result<Value, Error> {
         args.shift_remove("ticket");
         args.shift_remove("hostTicket");
         if args.get("session").and_then(Value::as_str) != Some(SHARED_SESSION) {
@@ -132,5 +146,59 @@ impl AtelierReader {
         }
         body.filter(Value::is_object)
             .ok_or_else(|| Error::Failed(format!("{tool}: unreadable reply")))
+    }
+}
+
+/// INK-R153: the Atelier desk behind the desk port: read calls only, no export.
+pub struct AtelierDesk(AtelierReader);
+
+pub async fn connect_desk(r: &ResolvedDesk, store: &dyn SecretStore) -> Result<AtelierDesk, Error> {
+    let ticket = store
+        .get(ATELIER_TICKET_NAME)?
+        .map(|t| t.trim().to_owned())
+        .filter(|t| !t.is_empty());
+    Ok(AtelierDesk(
+        open(&r.link.face_url, r.bearer.clone(), ticket).await?,
+    ))
+}
+
+fn no_export<'a, T: Send + 'a>() -> Fut<'a, T> {
+    Box::pin(async {
+        Err(Refusal::new(
+            RefusalCode::AtelierExportUnavailable,
+            "Atelier has no export and no stamp; desk_status, desk_diff and desk_pull do not apply to it. Nothing was written",
+        )
+        .into())
+    })
+}
+
+impl DeskAdapter for AtelierDesk {
+    fn id(&self) -> &'static str {
+        "atelier"
+    }
+    fn stamp_path(&self) -> String {
+        "atelier/.desk-rev".to_owned()
+    }
+    fn applied_path(&self, file: &str) -> String {
+        format!("atelier/{file}")
+    }
+    fn read_only_calls(&self) -> &'static [&'static str] {
+        ATELIER_DESK_READ_ONLY
+    }
+    fn status<'a>(&'a self, _file: &'a str) -> Fut<'a, RemoteStatus> {
+        no_export()
+    }
+    fn export_file<'a>(&'a self, _file: &'a str) -> Fut<'a, Vec<u8>> {
+        no_export()
+    }
+    fn list_files(&self) -> Fut<'_, Vec<String>> {
+        no_export()
+    }
+    fn call_tool<'a>(&'a self, name: &'a str, args: Map<String, Value>) -> Fut<'a, Value> {
+        Box::pin(async move {
+            let reply = self.0.send(name, args).await?;
+            let ticket = self.0.ticket.as_deref().unwrap_or_default();
+            redact(&reply, &[self.0.key.as_str(), ticket])
+        })
     }
 }

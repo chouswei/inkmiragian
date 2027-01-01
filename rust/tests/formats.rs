@@ -90,7 +90,7 @@ fn the_relay_allows_only_read_tools_and_clean_arguments() {
         );
     }
     assert_eq!(
-        check("endleaf", "guide", json!({})),
+        check("syngraph", "readProject", json!({})),
         Err(RefusalCode::AdapterStub)
     );
     for args in [

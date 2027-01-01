@@ -76,7 +76,14 @@ refusal_codes! {
     UnsupportedView => "unsupportedView",
     UnknownKindFilter => "unknownKindFilter",
     ViewOutputExists => "viewOutputExists", // INK-R101, INK-R105
-    // The Rust build only (INK-R58, INK-R83, INK-R142).
+    // The Rust build only (INK-R58, INK-R83, INK-R142, INK-R144 to R158).
+    DeskAdapterMissing => "deskAdapterMissing",
+    AtelierExportUnavailable => "atelierExportUnavailable",
+    SolidleafFaceUnavailable => "solidleafFaceUnavailable",
+    CopperleafFaceUnavailable => "copperleafFaceUnavailable",
+    DatumleafExportUnavailable => "datumleafExportUnavailable",
+    EndleafExportUnavailable => "endleafExportUnavailable",
+    SyngraphFaceUnavailable => "syngraphFaceUnavailable",
     NotYetPorted => "notYetPorted",
     GatewayUrlUnset => "gatewayUrlUnset",
     GatewayCredentialUnset => "gatewayCredentialUnset",
@@ -262,7 +269,19 @@ mod tests {
     fn codes_are_the_node_codes_then_the_rust_only_ones() {
         let mut want = node_codes();
         want.extend(
-            ["notYetPorted", "gatewayUrlUnset", "gatewayCredentialUnset"].map(String::from),
+            [
+                "deskAdapterMissing",
+                "atelierExportUnavailable",
+                "solidleafFaceUnavailable",
+                "copperleafFaceUnavailable",
+                "datumleafExportUnavailable",
+                "endleafExportUnavailable",
+                "syngraphFaceUnavailable",
+                "notYetPorted",
+                "gatewayUrlUnset",
+                "gatewayCredentialUnset",
+            ]
+            .map(String::from),
         );
         let have: Vec<_> = RefusalCode::ALL.iter().map(|c| c.as_str()).collect();
         assert_eq!(have, want);

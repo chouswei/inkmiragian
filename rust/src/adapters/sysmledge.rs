@@ -13,6 +13,7 @@ use crate::account::ResolvedDesk;
 use crate::config::assert_safe_url;
 use crate::core::{DeskAccess, DeskAdapter, Fut, RemoteStatus};
 use crate::errors::{scrub, Error, Refusal, RefusalCode};
+use crate::graph_view::{around_query, graph_query, parse_desk_reply, DeskRead};
 use crate::mcp_client::{McpClient, McpError};
 use crate::zip::{unzip_store, ZipEntry};
 
@@ -198,6 +199,16 @@ impl Sysmledge {
 }
 
 impl DeskAdapter for Sysmledge {
+    fn read_graph<'a>(&'a self, around: Option<(&'a str, i64)>) -> Fut<'a, DeskRead> {
+        Box::pin(async move {
+            let (tool, args) = match around {
+                Some((qname, depth)) => ("pin_map", around_query(qname, depth)),
+                None => ("gql", graph_query()),
+            };
+            let body = self.call(tool, args).await?;
+            parse_desk_reply(tool, &body)
+        })
+    }
     fn id(&self) -> &'static str {
         "sysmledge"
     }

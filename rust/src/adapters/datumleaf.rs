@@ -32,7 +32,7 @@ pub const DATUMLEAF_READ_ONLY: &[&str] = &[
 /// INK-R40 noSync: no export and no stamp, so status, diff and pull refuse and write nothing.
 pub fn no_sync() -> Refusal {
     Refusal::new(
-        RefusalCode::EmptyExport,
+        RefusalCode::DatumleafExportUnavailable,
         "Datumleaf has no export and no stamp; desk_status, desk_diff and desk_pull do not apply to it. Nothing was written",
     )
 }

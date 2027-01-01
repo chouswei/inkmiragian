@@ -14,6 +14,7 @@ pub mod config;
 pub mod core;
 pub mod errors;
 pub mod gateway;
+pub mod graph_view;
 pub mod js;
 pub mod mcp;
 pub mod mcp_client;

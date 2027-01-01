@@ -160,19 +160,14 @@ async fn datumleaf_sends_no_credential_and_refuses_writes_and_sync() {
         let r = desk_op(&d, "parts", call(tool, "{}")).await;
         assert_eq!(code(r), RefusalCode::NotReadOnly, "{tool}");
     }
-    let client = adapters::connect(&resolved("datumleaf", &face, KEY))
+    let client = adapters::connect(&resolved("datumleaf", &face, KEY), d.account.store.as_ref())
         .await
         .unwrap();
     let file = "models/Root.sysml";
-    assert_eq!(
-        code(client.status(file).await.map(|_| ())),
-        RefusalCode::EmptyExport
-    );
-    assert_eq!(
-        code(client.export_file(file).await),
-        RefusalCode::EmptyExport
-    );
-    assert_eq!(code(client.list_files().await), RefusalCode::EmptyExport);
+    let no_export = RefusalCode::DatumleafExportUnavailable;
+    assert_eq!(code(client.status(file).await.map(|_| ())), no_export);
+    assert_eq!(code(client.export_file(file).await), no_export);
+    assert_eq!(code(client.list_files().await), no_export);
     let out = desk_op(&d, "parts", call("cite", r#"{"id":"x"}"#))
         .await
         .unwrap();
@@ -181,23 +176,98 @@ async fn datumleaf_sends_no_credential_and_refuses_writes_and_sync() {
     assert!(mock.requests().iter().all(|r| r.authorization.is_none()));
 }
 
+/// INK-R154, R155, R158, VER-125, VER-126, VER-129: no face, so no operation connects or reads a credential.
 #[tokio::test]
-async fn stubs_and_solidleaf_relay_nothing() {
+async fn desks_without_a_face_refuse_every_operation_with_their_own_code() {
+    let mock = Mock::start(|_, _, _| ok(json!({})));
     let dir = tempfile::tempdir().unwrap();
     let d = deps(dir.path(), dir.path().to_owned());
-    for adapter in ["endleaf", "copperleaf"] {
-        link(
-            &d.account,
-            adapter,
-            adapter,
-            "https://example.test/mcp",
-            None,
-        );
-        let r = desk_op(&d, adapter, call("guide", "{}")).await;
-        assert_eq!(code(r), RefusalCode::AdapterStub);
+    for (adapter, want) in [
+        ("solidleaf", RefusalCode::SolidleafFaceUnavailable),
+        ("copperleaf", RefusalCode::CopperleafFaceUnavailable),
+        ("syngraph", RefusalCode::SyngraphFaceUnavailable),
+    ] {
+        link(&d.account, adapter, adapter, &mock.base, None);
+        let file = "models/Root.sysml".to_owned();
+        for op in [
+            DeskOp::Status { file: file.clone() },
+            DeskOp::Diff { file: file.clone() },
+            call("rev_status", "{}"),
+        ] {
+            assert_eq!(code(desk_op(&d, adapter, op).await), want, "{adapter}");
+        }
+        let client = adapters::connect(
+            &resolved(adapter, &mock.base, KEY),
+            d.account.store.as_ref(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(code(client.list_files().await), want);
+        assert_eq!(code(client.read_graph(None).await.map(|_| ())), want);
+        assert_eq!(code(client.stage_proposal(&json!({})).await), want);
+        assert_eq!(code(client.call_tool("guide", Map::new()).await), want);
     }
-    let r = adapters::connect(&resolved("solidleaf", "https://example.test", KEY)).await;
-    assert_eq!(code(r.map(|_| ())), RefusalCode::Usage);
+    assert!(mock.requests().is_empty());
+}
+
+/// INK-R157, VER-128: Endleaf relays its read tools with its own key; it has no export.
+#[tokio::test]
+async fn endleaf_relays_reads_only() {
+    let mock = Mock::start(|name, _, _| ok(json!({"tool": name})));
+    let dir = tempfile::tempdir().unwrap();
+    let d = deps(dir.path(), dir.path().to_owned());
+    link(
+        &d.account,
+        "docs",
+        "endleaf",
+        &format!("{}/mcp", mock.base),
+        None,
+    );
+    d.account.store.set("desk:docs", KEY).unwrap();
+    let out = desk_op(&d, "docs", call("guide", "{}")).await.unwrap();
+    assert_eq!(out, json!({"tool": "guide"}));
+    let r = desk_op(&d, "docs", call("saveDocument", "{}")).await;
+    assert_eq!(code(r), RefusalCode::NotReadOnly);
+    let file = "models/Root.sysml".to_owned();
+    let r = desk_op(&d, "docs", DeskOp::Status { file }).await;
+    assert_eq!(code(r), RefusalCode::EndleafExportUnavailable);
+    assert_eq!(mock.tool_calls().len(), 1);
+}
+
+/// INK-R153, VER-124: Atelier relays four read tools with the desk key; the ticket is redacted from the reply.
+#[tokio::test]
+async fn atelier_desk_relays_reads_only() {
+    let mock = Mock::start(|_, _, _| ok(json!({"rows": ["ticket-value-1"]})));
+    let dir = tempfile::tempdir().unwrap();
+    let d = deps(dir.path(), dir.path().to_owned());
+    link(
+        &d.account,
+        "atelier",
+        "atelier",
+        &format!("{}/mcp", mock.base),
+        None,
+    );
+    d.account.store.set("desk:atelier", KEY).unwrap();
+    d.account
+        .store
+        .set("desk:atelier-ticket", "ticket-value-1")
+        .unwrap();
+    for tool in ["search", "read", "traverse", "changes"] {
+        let out = desk_op(&d, "atelier", call(tool, "{}")).await.unwrap();
+        assert!(!out.to_string().contains("ticket-value-1"), "{out}");
+    }
+    let r = desk_op(&d, "atelier", call("write", "{}")).await;
+    assert_eq!(code(r), RefusalCode::NotReadOnly);
+    let r = desk_op(
+        &d,
+        "atelier",
+        DeskOp::Diff {
+            file: "a".to_owned(),
+        },
+    )
+    .await;
+    assert_eq!(code(r), RefusalCode::AtelierExportUnavailable);
+    assert_eq!(mock.tool_calls().len(), 4);
 }
 
 #[tokio::test]
@@ -361,9 +431,12 @@ async fn pull_commits_on_a_new_branch_and_never_on_main() {
     let main = git(&repo, &["rev-parse", "main"]);
     let d = deps(root.path(), repo.clone());
     link(&d.account, "legacy", "sysmledge", &mock.base, Some("proj1"));
-    let client = adapters::connect(&resolve_desk(&d.account, "legacy", false).await.unwrap())
-        .await
-        .unwrap();
+    let client = adapters::connect(
+        &resolve_desk(&d.account, "legacy", false).await.unwrap(),
+        d.account.store.as_ref(),
+    )
+    .await
+    .unwrap();
     let opts = |dry_run| systemiragian::core::PullOpts {
         file: None,
         files: vec![],
