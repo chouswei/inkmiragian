@@ -1,0 +1,4194 @@
+{
+ "file": "{\"format\":\"solidcraft/107\"}",
+ "runs": [
+  {
+   "name": "dry",
+   "config": {
+    "version": "0.77.0",
+    "replies": {
+     "component.links": {
+      "links": []
+     },
+     "joint.list": {
+      "joints": [
+       {
+        "id": 1,
+        "name": "Hinge",
+        "type": "revolute",
+        "a": 2,
+        "b": 6,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       },
+       {
+        "id": 2,
+        "name": "Slide '軸'",
+        "type": "Pin-Slot",
+        "a": 7,
+        "b": 0,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       }
+      ],
+      "dof": [
+       {
+        "occurrence": 2,
+        "dof": 0
+       },
+       {
+        "occurrence": 6,
+        "dof": 1
+       },
+       {
+        "occurrence": 7,
+        "dof": 2
+       }
+      ],
+      "links": [
+       {
+        "a": 1,
+        "b": 2,
+        "ia": 0,
+        "ib": 0,
+        "ratio": 0.5,
+        "unit": "deg"
+       }
+      ],
+      "errors": [],
+      "conflicts": [
+       {
+        "joint": 2,
+        "why": "x"
+       }
+      ]
+     },
+     "assembly.mass_properties": {
+      "occurrences": [
+       {
+        "occurrence": 0,
+        "path": [],
+        "component": 0,
+        "name": "root",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": []
+       },
+       {
+        "occurrence": 2,
+        "path": [
+         2
+        ],
+        "component": 1,
+        "name": "LeafA:1",
+        "fixed": true,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 6,
+        "path": [
+         6
+        ],
+        "component": 5,
+        "name": "LeafB:1",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": false
+         },
+         {
+          "name": "Body2",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 7,
+        "path": [
+         2,
+         7
+        ],
+        "component": 5,
+        "name": "LeafB:2",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "B\\'q",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.001,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       }
+      ],
+      "groups": [
+       {
+        "occurrences": [
+         6,
+         2
+        ]
+       }
+      ]
+     },
+     "assembly.bom": {
+      "rows": [
+       {
+        "components": [
+         1
+        ],
+        "part_number": "LA-1",
+        "count": 1,
+        "finish": "anodized",
+        "properties": {
+         "z": 1,
+         "a": "two\nlines"
+        }
+       },
+       {
+        "components": [
+         5
+        ],
+        "part_number": "LB-1",
+        "count": 2,
+        "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+       }
+      ]
+     },
+     "document.inspect": {
+      "revision": 1,
+      "params": [
+       {
+        "name": "open_angle",
+        "expression": "90 deg",
+        "value": 1.5707963267948966,
+        "display_value": 90,
+        "unit": "deg",
+        "model": false
+       },
+       {
+        "name": "half",
+        "expression": "open_angle / 2",
+        "value": 0.7853981633974483,
+        "unit": "deg",
+        "model": false,
+        "error": "bad"
+       }
+      ],
+      "timeline": [
+       {
+        "name": "Extrude1",
+        "warning": "lost face"
+       }
+      ]
+     }
+    }
+   },
+   "input": {},
+   "result": "{\"dryRun\":true,\"sourceSha256\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"canonicalGraphHash\":\"d0b6fdd6ad3d8aea0f0f3d09dd1b3ac59c9c62e969c6a9ef77c27ef627b31f1c\",\"solidcraftVersion\":\"0.77.0\",\"cadFormatVersion\":\"solidcraft/107\",\"noop\":false,\"nodeCounts\":[\"MechBody=4\",\"MechDoc=1\",\"MechJoint=2\",\"MechOcc=3\",\"MechParam=2\",\"MechPart=2\"],\"edgeCounts\":[\"bodyOf=4\",\"childOf=1\",\"coupledTo=1\",\"dependsOn=3\",\"fixedToGround=1\",\"hasPart=2\",\"instanceOf=3\",\"jointA=2\",\"jointB=2\",\"rigidWith=1\"],\"totalDof\":3,\"totalMass\":0.02271309668,\"warnings\":[\"joint conflict: {\\\"joint\\\":2,\\\"why\\\":\\\"x\\\"}\",\"description of hinge/part/5 is cut to 4000 bytes\",\"open body on LeafB:1: Body1\",\"parameter half has an error\",\"feature Extrude1: lost face\"],\"created\":0,\"updated\":0,\"unchanged\":0,\"stale\":0,\"pruned\":0}",
+   "requests": []
+  },
+  {
+   "name": "first",
+   "config": {
+    "version": "0.77.0",
+    "replies": {
+     "component.links": {
+      "links": []
+     },
+     "joint.list": {
+      "joints": [
+       {
+        "id": 1,
+        "name": "Hinge",
+        "type": "revolute",
+        "a": 2,
+        "b": 6,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       },
+       {
+        "id": 2,
+        "name": "Slide '軸'",
+        "type": "Pin-Slot",
+        "a": 7,
+        "b": 0,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       }
+      ],
+      "dof": [
+       {
+        "occurrence": 2,
+        "dof": 0
+       },
+       {
+        "occurrence": 6,
+        "dof": 1
+       },
+       {
+        "occurrence": 7,
+        "dof": 2
+       }
+      ],
+      "links": [
+       {
+        "a": 1,
+        "b": 2,
+        "ia": 0,
+        "ib": 0,
+        "ratio": 0.5,
+        "unit": "deg"
+       }
+      ],
+      "errors": [],
+      "conflicts": [
+       {
+        "joint": 2,
+        "why": "x"
+       }
+      ]
+     },
+     "assembly.mass_properties": {
+      "occurrences": [
+       {
+        "occurrence": 0,
+        "path": [],
+        "component": 0,
+        "name": "root",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": []
+       },
+       {
+        "occurrence": 2,
+        "path": [
+         2
+        ],
+        "component": 1,
+        "name": "LeafA:1",
+        "fixed": true,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 6,
+        "path": [
+         6
+        ],
+        "component": 5,
+        "name": "LeafB:1",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": false
+         },
+         {
+          "name": "Body2",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 7,
+        "path": [
+         2,
+         7
+        ],
+        "component": 5,
+        "name": "LeafB:2",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "B\\'q",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.001,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       }
+      ],
+      "groups": [
+       {
+        "occurrences": [
+         6,
+         2
+        ]
+       }
+      ]
+     },
+     "assembly.bom": {
+      "rows": [
+       {
+        "components": [
+         1
+        ],
+        "part_number": "LA-1",
+        "count": 1,
+        "finish": "anodized",
+        "properties": {
+         "z": 1,
+         "a": "two\nlines"
+        }
+       },
+       {
+        "components": [
+         5
+        ],
+        "part_number": "LB-1",
+        "count": 2,
+        "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+       }
+      ]
+     },
+     "document.inspect": {
+      "revision": 1,
+      "params": [
+       {
+        "name": "open_angle",
+        "expression": "90 deg",
+        "value": 1.5707963267948966,
+        "display_value": 90,
+        "unit": "deg",
+        "model": false
+       },
+       {
+        "name": "half",
+        "expression": "open_angle / 2",
+        "value": 0.7853981633974483,
+        "unit": "deg",
+        "model": false,
+        "error": "bad"
+       }
+      ],
+      "timeline": [
+       {
+        "name": "Extrude1",
+        "warning": "lost face"
+       }
+      ]
+     }
+    }
+   },
+   "input": {
+    "dryRun": false
+   },
+   "result": "{\"dryRun\":false,\"sourceSha256\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"canonicalGraphHash\":\"d0b6fdd6ad3d8aea0f0f3d09dd1b3ac59c9c62e969c6a9ef77c27ef627b31f1c\",\"solidcraftVersion\":\"0.77.0\",\"cadFormatVersion\":\"solidcraft/107\",\"noop\":false,\"nodeCounts\":[\"MechBody=4\",\"MechDoc=1\",\"MechJoint=2\",\"MechOcc=3\",\"MechParam=2\",\"MechPart=2\"],\"edgeCounts\":[\"bodyOf=4\",\"childOf=1\",\"coupledTo=1\",\"dependsOn=3\",\"fixedToGround=1\",\"hasPart=2\",\"instanceOf=3\",\"jointA=2\",\"jointB=2\",\"rigidWith=1\"],\"totalDof\":3,\"totalMass\":0.02271309668,\"warnings\":[\"joint conflict: {\\\"joint\\\":2,\\\"why\\\":\\\"x\\\"}\",\"description of hinge/part/5 is cut to 4000 bytes\",\"open body on LeafB:1: Body1\",\"parameter half has an error\",\"feature Extrude1: lost face\"],\"created\":34,\"updated\":0,\"unchanged\":0,\"stale\":0,\"pruned\":0}",
+   "requests": [
+    {
+     "args": [
+      "session",
+      "open",
+      "--map",
+      "SCHEMA MechDoc ; fields=key name sourceSha256 graphHash solidcraftVersion cadFormatVersion totalDof totalMassKg src gen stale recycle",
+      "--map",
+      "SCHEMA MechPart ; fields=key name partNumber item description definition material surfaceFinish revision bomType quantity customProps src gen stale recycle",
+      "--map",
+      "SCHEMA MechOcc ; fields=key name occPath fixed dof originMm massKg comMm comLocalMm inertiaLocalKgMm2 inertiaWorldKgMm2 src gen stale recycle",
+      "--map",
+      "SCHEMA MechBody ; fields=key name material densityGCm3 massKg volumeMm3 closed src gen stale recycle",
+      "--map",
+      "SCHEMA MechJoint ; fields=key name jointKind axis originMm jointValues suppressed inactive flip jointOffset offsetXy jointAngle couplings src gen stale recycle",
+      "--map",
+      "SCHEMA MechParam ; fields=key name expression paramValue display unit comment src gen stale recycle",
+      "--ttl",
+      "1440"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@SESSION: sess-own-1|2999-01-01T00:00:00Z|1440",
+      "stderr": "MEMNET_SESSION=sess-own-1"
+     }
+    },
+    {
+     "args": [
+      "session",
+      "set-limits",
+      "--raise-rows",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@STAT: max_rows|20000|process\n@STAT: rows|0|20000",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1",
+      "--dry-run"
+     ],
+     "stdin": "CREATE (n:MechDoc {key:'probe'})\nCREATE (n:MechPart {key:'probe'})\nCREATE (n:MechOcc {key:'probe'})\nCREATE (n:MechBody {key:'probe'})\nCREATE (n:MechJoint {key:'probe'})\nCREATE (n:MechParam {key:'probe'})\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=6 fail=0"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechDoc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.sourceSha256 AS p1, n.graphHash AS p2, n.solidcraftVersion AS p3, n.cadFormatVersion AS p4, n.totalDof AS p5, n.totalMassKg AS p6 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechPart) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.partNumber AS p1, n.item AS p2, n.description AS p3, n.definition AS p4, n.material AS p5, n.surfaceFinish AS p6, n.revision AS p7, n.bomType AS p8, n.quantity AS p9, n.customProps AS p10 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechOcc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.occPath AS p1, n.fixed AS p2, n.dof AS p3, n.originMm AS p4, n.massKg AS p5, n.comMm AS p6, n.comLocalMm AS p7, n.inertiaLocalKgMm2 AS p8, n.inertiaWorldKgMm2 AS p9 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechBody) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.material AS p1, n.densityGCm3 AS p2, n.massKg AS p3, n.volumeMm3 AS p4, n.closed AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechJoint) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.jointKind AS p1, n.axis AS p2, n.originMm AS p3, n.jointValues AS p4, n.suppressed AS p5, n.inactive AS p6, n.flip AS p7, n.jointOffset AS p8, n.offsetXy AS p9, n.jointAngle AS p10, n.couplings AS p11 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechParam) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.expression AS p1, n.paramValue AS p2, n.display AS p3, n.unit AS p4, n.comment AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechDoc)-[r:hasPart]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type hasPart (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:instanceOf]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type instanceOf (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:childOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type childOf (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechBody)-[r:bodyOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type bodyOf (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type jointA (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type jointA (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type jointB (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type jointB (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:coupledTo]->(b:MechJoint) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type coupledTo (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:rigidWith]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type rigidWith (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechParam)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type dependsOn (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type dependsOn (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:fixedToGround]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type fixedToGround (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MERGE (n:MechDoc {key:'hinge'}) SET n.name = 'hinge', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechPart {key:'hinge/part/1'}) SET n.name = 'LeafA', n.partNumber = 'LA-1', n.item = '', n.description = '', n.definition = '', n.material = '', n.surfaceFinish = 'anodized', n.revision = '', n.bomType = '', n.quantity = '1', n.customProps = '{\"a\":\"two\\\\nlines\",\"z\":1}', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechOcc {key:'hinge/occ/2'}) SET n.name = 'LeafA:1', n.occPath = '2', n.fixed = 'true', n.dof = '0', n.originMm = '[0,0,-33.33333333]', n.massKg = '0.007237698895', n.comMm = '[0,16,2]', n.comLocalMm = '[0.3333333333,1e+21,2.5]', n.inertiaLocalKgMm2 = '[[1,0],[0,1e-7]]', n.inertiaWorldKgMm2 = '', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/2/0'}) SET n.name = 'Body1', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.007237698895', n.volumeMm3 = '2680', n.closed = 'true', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechPart {key:'hinge/part/5'}) SET n.name = 'LeafB', n.partNumber = 'LB-1', n.item = '', n.description = 'éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé', n.definition = '', n.material = '', n.surfaceFinish = '', n.revision = '', n.bomType = '', n.quantity = '2', n.customProps = '', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechOcc {key:'hinge/occ/6'}) SET n.name = 'LeafB:1', n.occPath = '6', n.fixed = 'false', n.dof = '1', n.originMm = '[0,0,-33.33333333]', n.massKg = '0.007237698895', n.comMm = '[0,16,2]', n.comLocalMm = '[0.3333333333,1e+21,2.5]', n.inertiaLocalKgMm2 = '[[1,0],[0,1e-7]]', n.inertiaWorldKgMm2 = '', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/6/0'}) SET n.name = 'Body1', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.007237698895', n.volumeMm3 = '2680', n.closed = 'false', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/6/1'}) SET n.name = 'Body2', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.007237698895', n.volumeMm3 = '2680', n.closed = 'true', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechOcc {key:'hinge/occ/2-7'}) SET n.name = 'LeafB:2', n.occPath = '2-7', n.fixed = 'false', n.dof = '2', n.originMm = '[0,0,-33.33333333]', n.massKg = '0.007237698895', n.comMm = '[0,16,2]', n.comLocalMm = '[0.3333333333,1e+21,2.5]', n.inertiaLocalKgMm2 = '[[1,0],[0,1e-7]]', n.inertiaWorldKgMm2 = '', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/2-7/0'}) SET n.name = 'B\\\\\\'q', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.001', n.volumeMm3 = '2680', n.closed = 'true', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechParam {key:'hinge/param/open_angle'}) SET n.name = 'open_angle', n.expression = '90 deg', n.paramValue = '1.570796327', n.display = '90', n.unit = 'deg', n.comment = '', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechParam {key:'hinge/param/half'}) SET n.name = 'half', n.expression = 'open_angle / 2', n.paramValue = '0.7853981634', n.display = '', n.unit = 'deg', n.comment = '', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechJoint {key:'hinge/joint/1'}) SET n.name = 'Hinge', n.jointKind = 'revolute', n.axis = '[-1,0,0]', n.originMm = '[0,33,4]', n.jointValues = '[{\"limits\":null,\"name\":\"angle\",\"unit\":\"deg\",\"value\":90}]', n.suppressed = 'false', n.inactive = '', n.flip = 'false', n.jointOffset = '0', n.offsetXy = '[0,0]', n.jointAngle = '12.5', n.couplings = '[]', n.src = 'hinge', n.gen = '1', n.stale = 'false'\nMERGE (n:MechJoint {key:'hinge/joint/2'}) SET n.name = 'Slide \\'軸\\'', n.jointKind = 'pinSlot', n.axis = '[-1,0,0]', n.originMm = '[0,33,4]', n.jointValues = '[{\"limits\":null,\"name\":\"angle\",\"unit\":\"deg\",\"value\":90}]', n.suppressed = 'false', n.inactive = '', n.flip = 'false', n.jointOffset = '0', n.offsetXy = '[0,0]', n.jointAngle = '12.5', n.couplings = '[{\"driver\":1,\"ia\":0,\"ib\":0,\"ratio\":0.5,\"unit\":\"deg\"}]', n.src = 'hinge', n.gen = '1', n.stale = 'false'\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=14 fail=0"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MATCH (a:MechDoc {key:'hinge'}), (b:MechPart {key:'hinge/part/1'}) CREATE (a)-[:hasPart {srcDoc:'hinge', ek:'709f72098f157e2566fdcb8ccc20abbd', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechOcc {key:'hinge/occ/2'}), (b:MechPart {key:'hinge/part/1'}) CREATE (a)-[:instanceOf {srcDoc:'hinge', ek:'5468c066cf48cbab51cd2ffacde6b8b5', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechOcc {key:'hinge/occ/2'}), (b:MechDoc {key:'hinge'}) CREATE (a)-[:fixedToGround {srcDoc:'hinge', ek:'5c76c5eb7ef6604df90f472ed1cec2dc', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechBody {key:'hinge/body/2/0'}), (b:MechOcc {key:'hinge/occ/2'}) CREATE (a)-[:bodyOf {srcDoc:'hinge', ek:'69bcf288c92f974afcaf7558be209b3e', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechDoc {key:'hinge'}), (b:MechPart {key:'hinge/part/5'}) CREATE (a)-[:hasPart {srcDoc:'hinge', ek:'4f48597daa3969a11f2f083bb7a878c3', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechOcc {key:'hinge/occ/6'}), (b:MechPart {key:'hinge/part/5'}) CREATE (a)-[:instanceOf {srcDoc:'hinge', ek:'73c34941614c580593c299d1798b2f62', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechBody {key:'hinge/body/6/0'}), (b:MechOcc {key:'hinge/occ/6'}) CREATE (a)-[:bodyOf {srcDoc:'hinge', ek:'fdda37d6da0c16c60dc239abd0f96e9a', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechBody {key:'hinge/body/6/1'}), (b:MechOcc {key:'hinge/occ/6'}) CREATE (a)-[:bodyOf {srcDoc:'hinge', ek:'b57d3a1e8a9c5aad3f8d62a3dcec55fa', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechOcc {key:'hinge/occ/2-7'}), (b:MechPart {key:'hinge/part/5'}) CREATE (a)-[:instanceOf {srcDoc:'hinge', ek:'c76b17fe9e881459ec1bdbea06a245ef', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechOcc {key:'hinge/occ/2-7'}), (b:MechOcc {key:'hinge/occ/2'}) CREATE (a)-[:childOf {srcDoc:'hinge', ek:'3b943bc22ef846229ac2531c2bebc090', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechBody {key:'hinge/body/2-7/0'}), (b:MechOcc {key:'hinge/occ/2-7'}) CREATE (a)-[:bodyOf {srcDoc:'hinge', ek:'85096ab6869dec55045b1e768d789b7a', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechParam {key:'hinge/param/half'}), (b:MechParam {key:'hinge/param/open_angle'}) CREATE (a)-[:dependsOn {srcDoc:'hinge', ek:'3027ffb4cc13e7e084839fefdd9dec28', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/1'}), (b:MechOcc {key:'hinge/occ/2'}) CREATE (a)-[:jointA {srcDoc:'hinge', ek:'74d1fe881f6c475e8098e797c0da418b', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/1'}), (b:MechOcc {key:'hinge/occ/6'}) CREATE (a)-[:jointB {srcDoc:'hinge', ek:'4cebe462319e2d7647d5a6cf2b245d2c', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/1'}), (b:MechParam {key:'hinge/param/open_angle'}) CREATE (a)-[:dependsOn {srcDoc:'hinge', ek:'f7724ce526ab54bf42203b74f23c15e4', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/2'}), (b:MechOcc {key:'hinge/occ/2-7'}) CREATE (a)-[:jointA {srcDoc:'hinge', ek:'6fa3cbbaab99c9f9b99046dda01da674', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/2'}), (b:MechDoc {key:'hinge'}) CREATE (a)-[:jointB {srcDoc:'hinge', ek:'3bc663321dc958bb0ce1615fc2575250', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/2'}), (b:MechParam {key:'hinge/param/open_angle'}) CREATE (a)-[:dependsOn {srcDoc:'hinge', ek:'9ea112a5c4920494dba20291456c693b', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/1'}), (b:MechJoint {key:'hinge/joint/2'}) CREATE (a)-[:coupledTo {srcDoc:'hinge', ek:'2ec483b9eaf49e58abe1eeab0e2552d7', gen:'1', stale:'false'}]->(b)\nMATCH (a:MechOcc {key:'hinge/occ/2'}), (b:MechOcc {key:'hinge/occ/6'}) CREATE (a)-[:rigidWith {srcDoc:'hinge', ek:'3c80dfc31328e8ed43ccbc36ab273c80', gen:'1', stale:'false'}]->(b)\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=20 fail=0"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MERGE (n:MechDoc {key:'hinge'}) SET n.sourceSha256 = '977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8', n.graphHash = 'd0b6fdd6ad3d8aea0f0f3d09dd1b3ac59c9c62e969c6a9ef77c27ef627b31f1c', n.solidcraftVersion = '0.77.0', n.cadFormatVersion = 'solidcraft/107', n.totalDof = '3', n.totalMassKg = '0.02271309668'\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=1 fail=0"
+     }
+    }
+   ]
+  },
+  {
+   "name": "again",
+   "config": {
+    "version": "0.77.0",
+    "replies": {
+     "component.links": {
+      "links": []
+     },
+     "joint.list": {
+      "joints": [
+       {
+        "id": 1,
+        "name": "Hinge",
+        "type": "revolute",
+        "a": 2,
+        "b": 6,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       },
+       {
+        "id": 2,
+        "name": "Slide '軸'",
+        "type": "Pin-Slot",
+        "a": 7,
+        "b": 0,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       }
+      ],
+      "dof": [
+       {
+        "occurrence": 2,
+        "dof": 0
+       },
+       {
+        "occurrence": 6,
+        "dof": 1
+       },
+       {
+        "occurrence": 7,
+        "dof": 2
+       }
+      ],
+      "links": [
+       {
+        "a": 1,
+        "b": 2,
+        "ia": 0,
+        "ib": 0,
+        "ratio": 0.5,
+        "unit": "deg"
+       }
+      ],
+      "errors": [],
+      "conflicts": [
+       {
+        "joint": 2,
+        "why": "x"
+       }
+      ]
+     },
+     "assembly.mass_properties": {
+      "occurrences": [
+       {
+        "occurrence": 0,
+        "path": [],
+        "component": 0,
+        "name": "root",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": []
+       },
+       {
+        "occurrence": 2,
+        "path": [
+         2
+        ],
+        "component": 1,
+        "name": "LeafA:1",
+        "fixed": true,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 6,
+        "path": [
+         6
+        ],
+        "component": 5,
+        "name": "LeafB:1",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": false
+         },
+         {
+          "name": "Body2",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 7,
+        "path": [
+         2,
+         7
+        ],
+        "component": 5,
+        "name": "LeafB:2",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "B\\'q",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.001,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       }
+      ],
+      "groups": [
+       {
+        "occurrences": [
+         6,
+         2
+        ]
+       }
+      ]
+     },
+     "assembly.bom": {
+      "rows": [
+       {
+        "components": [
+         1
+        ],
+        "part_number": "LA-1",
+        "count": 1,
+        "finish": "anodized",
+        "properties": {
+         "z": 1,
+         "a": "two\nlines"
+        }
+       },
+       {
+        "components": [
+         5
+        ],
+        "part_number": "LB-1",
+        "count": 2,
+        "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+       }
+      ]
+     },
+     "document.inspect": {
+      "revision": 1,
+      "params": [
+       {
+        "name": "open_angle",
+        "expression": "90 deg",
+        "value": 1.5707963267948966,
+        "display_value": 90,
+        "unit": "deg",
+        "model": false
+       },
+       {
+        "name": "half",
+        "expression": "open_angle / 2",
+        "value": 0.7853981633974483,
+        "unit": "deg",
+        "model": false,
+        "error": "bad"
+       }
+      ],
+      "timeline": [
+       {
+        "name": "Extrude1",
+        "warning": "lost face"
+       }
+      ]
+     }
+    }
+   },
+   "input": {
+    "dryRun": false
+   },
+   "result": "{\"dryRun\":false,\"sourceSha256\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"canonicalGraphHash\":\"d0b6fdd6ad3d8aea0f0f3d09dd1b3ac59c9c62e969c6a9ef77c27ef627b31f1c\",\"solidcraftVersion\":\"0.77.0\",\"cadFormatVersion\":\"solidcraft/107\",\"noop\":true,\"nodeCounts\":[\"MechBody=4\",\"MechDoc=1\",\"MechJoint=2\",\"MechOcc=3\",\"MechParam=2\",\"MechPart=2\"],\"edgeCounts\":[\"bodyOf=4\",\"childOf=1\",\"coupledTo=1\",\"dependsOn=3\",\"fixedToGround=1\",\"hasPart=2\",\"instanceOf=3\",\"jointA=2\",\"jointB=2\",\"rigidWith=1\"],\"totalDof\":3,\"totalMass\":0.02271309668,\"warnings\":[\"joint conflict: {\\\"joint\\\":2,\\\"why\\\":\\\"x\\\"}\",\"description of hinge/part/5 is cut to 4000 bytes\",\"open body on LeafB:1: Body1\",\"parameter half has an error\",\"feature Extrude1: lost face\"],\"created\":0,\"updated\":0,\"unchanged\":34,\"stale\":0,\"pruned\":0}",
+   "requests": [
+    {
+     "args": [
+      "session",
+      "set-limits",
+      "--raise-rows",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@STAT: max_rows|20000|process\n@STAT: rows|34|20000",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1",
+      "--dry-run"
+     ],
+     "stdin": "CREATE (n:MechDoc {key:'probe'})\nCREATE (n:MechPart {key:'probe'})\nCREATE (n:MechOcc {key:'probe'})\nCREATE (n:MechBody {key:'probe'})\nCREATE (n:MechJoint {key:'probe'})\nCREATE (n:MechParam {key:'probe'})\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=6 fail=0"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechDoc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.sourceSha256 AS p1, n.graphHash AS p2, n.solidcraftVersion AS p3, n.cadFormatVersion AS p4, n.totalDof AS p5, n.totalMassKg AS p6 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"hinge\",\"p1\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"p2\":\"d0b6fdd6ad3d8aea0f0f3d09dd1b3ac59c9c62e969c6a9ef77c27ef627b31f1c\",\"p3\":\"0.77.0\",\"p4\":\"solidcraft/107\",\"p5\":\"3\",\"p6\":\"0.02271309668\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechPart) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.partNumber AS p1, n.item AS p2, n.description AS p3, n.definition AS p4, n.material AS p5, n.surfaceFinish AS p6, n.revision AS p7, n.bomType AS p8, n.quantity AS p9, n.customProps AS p10 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/part/1\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafA\",\"p1\":\"LA-1\",\"p2\":\"\",\"p3\":\"\",\"p4\":\"\",\"p5\":\"\",\"p6\":\"anodized\",\"p7\":\"\",\"p8\":\"\",\"p9\":\"1\",\"p10\":\"{\\\"a\\\":\\\"two\\\\nlines\\\",\\\"z\\\":1}\"}\n@ROW: 2|{\"k\":\"hinge/part/5\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafB\",\"p1\":\"LB-1\",\"p2\":\"\",\"p3\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"p4\":\"\",\"p5\":\"\",\"p6\":\"\",\"p7\":\"\",\"p8\":\"\",\"p9\":\"2\",\"p10\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechOcc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.occPath AS p1, n.fixed AS p2, n.dof AS p3, n.originMm AS p4, n.massKg AS p5, n.comMm AS p6, n.comLocalMm AS p7, n.inertiaLocalKgMm2 AS p8, n.inertiaWorldKgMm2 AS p9 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/occ/2\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafA:1\",\"p1\":\"2\",\"p2\":\"true\",\"p3\":\"0\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@ROW: 2|{\"k\":\"hinge/occ/6\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafB:1\",\"p1\":\"6\",\"p2\":\"false\",\"p3\":\"1\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@ROW: 3|{\"k\":\"hinge/occ/2-7\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafB:2\",\"p1\":\"2-7\",\"p2\":\"false\",\"p3\":\"2\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechBody) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.material AS p1, n.densityGCm3 AS p2, n.massKg AS p3, n.volumeMm3 AS p4, n.closed AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/body/2/0\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Body1\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"true\"}\n@ROW: 2|{\"k\":\"hinge/body/6/0\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Body1\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"false\"}\n@ROW: 3|{\"k\":\"hinge/body/6/1\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Body2\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"true\"}\n@ROW: 4|{\"k\":\"hinge/body/2-7/0\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"B\\\\'q\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.001\",\"p4\":\"2680\",\"p5\":\"true\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechJoint) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.jointKind AS p1, n.axis AS p2, n.originMm AS p3, n.jointValues AS p4, n.suppressed AS p5, n.inactive AS p6, n.flip AS p7, n.jointOffset AS p8, n.offsetXy AS p9, n.jointAngle AS p10, n.couplings AS p11 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/joint/1\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Hinge\",\"p1\":\"revolute\",\"p2\":\"[-1,0,0]\",\"p3\":\"[0,33,4]\",\"p4\":\"[{\\\"limits\\\":null,\\\"name\\\":\\\"angle\\\",\\\"unit\\\":\\\"deg\\\",\\\"value\\\":90}]\",\"p5\":\"false\",\"p6\":\"\",\"p7\":\"false\",\"p8\":\"0\",\"p9\":\"[0,0]\",\"p10\":\"12.5\",\"p11\":\"[]\"}\n@ROW: 2|{\"k\":\"hinge/joint/2\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Slide '軸'\",\"p1\":\"pinSlot\",\"p2\":\"[-1,0,0]\",\"p3\":\"[0,33,4]\",\"p4\":\"[{\\\"limits\\\":null,\\\"name\\\":\\\"angle\\\",\\\"unit\\\":\\\"deg\\\",\\\"value\\\":90}]\",\"p5\":\"false\",\"p6\":\"\",\"p7\":\"false\",\"p8\":\"0\",\"p9\":\"[0,0]\",\"p10\":\"12.5\",\"p11\":\"[{\\\"driver\\\":1,\\\"ia\\\":0,\\\"ib\\\":0,\\\"ratio\\\":0.5,\\\"unit\\\":\\\"deg\\\"}]\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechParam) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.expression AS p1, n.paramValue AS p2, n.display AS p3, n.unit AS p4, n.comment AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/param/open_angle\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"open_angle\",\"p1\":\"90 deg\",\"p2\":\"1.570796327\",\"p3\":\"90\",\"p4\":\"deg\",\"p5\":\"\"}\n@ROW: 2|{\"k\":\"hinge/param/half\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"half\",\"p1\":\"open_angle / 2\",\"p2\":\"0.7853981634\",\"p3\":\"\",\"p4\":\"deg\",\"p5\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechDoc)-[r:hasPart]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge\",\"t\":\"hinge/part/1\",\"e\":\"709f72098f157e2566fdcb8ccc20abbd\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge\",\"t\":\"hinge/part/5\",\"e\":\"4f48597daa3969a11f2f083bb7a878c3\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:instanceOf]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge/part/1\",\"e\":\"5468c066cf48cbab51cd2ffacde6b8b5\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/occ/6\",\"t\":\"hinge/part/5\",\"e\":\"73c34941614c580593c299d1798b2f62\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 3|{\"f\":\"hinge/occ/2-7\",\"t\":\"hinge/part/5\",\"e\":\"c76b17fe9e881459ec1bdbea06a245ef\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:childOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2-7\",\"t\":\"hinge/occ/2\",\"e\":\"3b943bc22ef846229ac2531c2bebc090\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechBody)-[r:bodyOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/body/2/0\",\"t\":\"hinge/occ/2\",\"e\":\"69bcf288c92f974afcaf7558be209b3e\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/body/6/0\",\"t\":\"hinge/occ/6\",\"e\":\"fdda37d6da0c16c60dc239abd0f96e9a\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 3|{\"f\":\"hinge/body/6/1\",\"t\":\"hinge/occ/6\",\"e\":\"b57d3a1e8a9c5aad3f8d62a3dcec55fa\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 4|{\"f\":\"hinge/body/2-7/0\",\"t\":\"hinge/occ/2-7\",\"e\":\"85096ab6869dec55045b1e768d789b7a\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/occ/2\",\"e\":\"74d1fe881f6c475e8098e797c0da418b\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/joint/2\",\"t\":\"hinge/occ/2-7\",\"e\":\"6fa3cbbaab99c9f9b99046dda01da674\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/occ/6\",\"e\":\"4cebe462319e2d7647d5a6cf2b245d2c\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/2\",\"t\":\"hinge\",\"e\":\"3bc663321dc958bb0ce1615fc2575250\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:coupledTo]->(b:MechJoint) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/joint/2\",\"e\":\"2ec483b9eaf49e58abe1eeab0e2552d7\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:rigidWith]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge/occ/6\",\"e\":\"3c80dfc31328e8ed43ccbc36ab273c80\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechParam)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/param/half\",\"t\":\"hinge/param/open_angle\",\"e\":\"3027ffb4cc13e7e084839fefdd9dec28\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/param/open_angle\",\"e\":\"f7724ce526ab54bf42203b74f23c15e4\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/joint/2\",\"t\":\"hinge/param/open_angle\",\"e\":\"9ea112a5c4920494dba20291456c693b\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:fixedToGround]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge\",\"e\":\"5c76c5eb7ef6604df90f472ed1cec2dc\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "changed",
+   "config": {
+    "version": "0.77.0",
+    "replies": {
+     "component.links": {
+      "links": []
+     },
+     "joint.list": {
+      "joints": [
+       {
+        "id": 1,
+        "name": "Hinge",
+        "type": "revolute",
+        "a": 2,
+        "b": 6,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       }
+      ],
+      "dof": [
+       {
+        "occurrence": 2,
+        "dof": 0
+       },
+       {
+        "occurrence": 6,
+        "dof": 1
+       },
+       {
+        "occurrence": 7,
+        "dof": 2
+       }
+      ],
+      "links": [],
+      "errors": [],
+      "conflicts": [
+       {
+        "joint": 2,
+        "why": "x"
+       }
+      ]
+     },
+     "assembly.mass_properties": {
+      "occurrences": [
+       {
+        "occurrence": 0,
+        "path": [],
+        "component": 0,
+        "name": "root",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": []
+       },
+       {
+        "occurrence": 2,
+        "path": [
+         2
+        ],
+        "component": 1,
+        "name": "LeafA:1",
+        "fixed": true,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 6,
+        "path": [
+         6
+        ],
+        "component": 5,
+        "name": "LeafB:1",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": false
+         },
+         {
+          "name": "Body2",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 7,
+        "path": [
+         2,
+         7
+        ],
+        "component": 5,
+        "name": "LeafB:2",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "B\\'q",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.001,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       }
+      ],
+      "groups": [
+       {
+        "occurrences": [
+         6,
+         2
+        ]
+       }
+      ]
+     },
+     "assembly.bom": {
+      "rows": [
+       {
+        "components": [
+         1
+        ],
+        "part_number": "LA-1",
+        "count": 1,
+        "finish": "",
+        "properties": {
+         "z": 1,
+         "a": "two\nlines"
+        }
+       },
+       {
+        "components": [
+         5
+        ],
+        "part_number": "LB-1",
+        "count": 2,
+        "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+       }
+      ]
+     },
+     "document.inspect": {
+      "revision": 1,
+      "params": [
+       {
+        "name": "open_angle",
+        "expression": "90 deg",
+        "value": 1.5707963267948966,
+        "display_value": 90,
+        "unit": "deg",
+        "model": false
+       }
+      ],
+      "timeline": [
+       {
+        "name": "Extrude1",
+        "warning": "lost face"
+       }
+      ]
+     }
+    }
+   },
+   "input": {
+    "dryRun": false
+   },
+   "result": "{\"dryRun\":false,\"sourceSha256\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"canonicalGraphHash\":\"71687f4331f6003e389aaff1384aa46f92ae24df17f9a43e5da657ed1917bd1f\",\"solidcraftVersion\":\"0.77.0\",\"cadFormatVersion\":\"solidcraft/107\",\"noop\":false,\"nodeCounts\":[\"MechBody=4\",\"MechDoc=1\",\"MechJoint=1\",\"MechOcc=3\",\"MechParam=1\",\"MechPart=2\"],\"edgeCounts\":[\"bodyOf=4\",\"childOf=1\",\"dependsOn=1\",\"fixedToGround=1\",\"hasPart=2\",\"instanceOf=3\",\"jointA=1\",\"jointB=1\",\"rigidWith=1\"],\"totalDof\":3,\"totalMass\":0.02271309668,\"warnings\":[\"joint conflict: {\\\"joint\\\":2,\\\"why\\\":\\\"x\\\"}\",\"description of hinge/part/5 is cut to 4000 bytes\",\"open body on LeafB:1: Body1\",\"feature Extrude1: lost face\"],\"created\":0,\"updated\":1,\"unchanged\":26,\"stale\":7,\"pruned\":0}",
+   "requests": [
+    {
+     "args": [
+      "session",
+      "set-limits",
+      "--raise-rows",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@STAT: max_rows|20000|process\n@STAT: rows|34|20000",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1",
+      "--dry-run"
+     ],
+     "stdin": "CREATE (n:MechDoc {key:'probe'})\nCREATE (n:MechPart {key:'probe'})\nCREATE (n:MechOcc {key:'probe'})\nCREATE (n:MechBody {key:'probe'})\nCREATE (n:MechJoint {key:'probe'})\nCREATE (n:MechParam {key:'probe'})\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=6 fail=0"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechDoc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.sourceSha256 AS p1, n.graphHash AS p2, n.solidcraftVersion AS p3, n.cadFormatVersion AS p4, n.totalDof AS p5, n.totalMassKg AS p6 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"hinge\",\"p1\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"p2\":\"d0b6fdd6ad3d8aea0f0f3d09dd1b3ac59c9c62e969c6a9ef77c27ef627b31f1c\",\"p3\":\"0.77.0\",\"p4\":\"solidcraft/107\",\"p5\":\"3\",\"p6\":\"0.02271309668\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechPart) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.partNumber AS p1, n.item AS p2, n.description AS p3, n.definition AS p4, n.material AS p5, n.surfaceFinish AS p6, n.revision AS p7, n.bomType AS p8, n.quantity AS p9, n.customProps AS p10 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/part/1\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafA\",\"p1\":\"LA-1\",\"p2\":\"\",\"p3\":\"\",\"p4\":\"\",\"p5\":\"\",\"p6\":\"anodized\",\"p7\":\"\",\"p8\":\"\",\"p9\":\"1\",\"p10\":\"{\\\"a\\\":\\\"two\\\\nlines\\\",\\\"z\\\":1}\"}\n@ROW: 2|{\"k\":\"hinge/part/5\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafB\",\"p1\":\"LB-1\",\"p2\":\"\",\"p3\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"p4\":\"\",\"p5\":\"\",\"p6\":\"\",\"p7\":\"\",\"p8\":\"\",\"p9\":\"2\",\"p10\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechOcc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.occPath AS p1, n.fixed AS p2, n.dof AS p3, n.originMm AS p4, n.massKg AS p5, n.comMm AS p6, n.comLocalMm AS p7, n.inertiaLocalKgMm2 AS p8, n.inertiaWorldKgMm2 AS p9 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/occ/2\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafA:1\",\"p1\":\"2\",\"p2\":\"true\",\"p3\":\"0\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@ROW: 2|{\"k\":\"hinge/occ/6\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafB:1\",\"p1\":\"6\",\"p2\":\"false\",\"p3\":\"1\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@ROW: 3|{\"k\":\"hinge/occ/2-7\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"LeafB:2\",\"p1\":\"2-7\",\"p2\":\"false\",\"p3\":\"2\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechBody) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.material AS p1, n.densityGCm3 AS p2, n.massKg AS p3, n.volumeMm3 AS p4, n.closed AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/body/2/0\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Body1\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"true\"}\n@ROW: 2|{\"k\":\"hinge/body/6/0\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Body1\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"false\"}\n@ROW: 3|{\"k\":\"hinge/body/6/1\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Body2\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"true\"}\n@ROW: 4|{\"k\":\"hinge/body/2-7/0\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"B\\\\'q\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.001\",\"p4\":\"2680\",\"p5\":\"true\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechJoint) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.jointKind AS p1, n.axis AS p2, n.originMm AS p3, n.jointValues AS p4, n.suppressed AS p5, n.inactive AS p6, n.flip AS p7, n.jointOffset AS p8, n.offsetXy AS p9, n.jointAngle AS p10, n.couplings AS p11 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/joint/1\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Hinge\",\"p1\":\"revolute\",\"p2\":\"[-1,0,0]\",\"p3\":\"[0,33,4]\",\"p4\":\"[{\\\"limits\\\":null,\\\"name\\\":\\\"angle\\\",\\\"unit\\\":\\\"deg\\\",\\\"value\\\":90}]\",\"p5\":\"false\",\"p6\":\"\",\"p7\":\"false\",\"p8\":\"0\",\"p9\":\"[0,0]\",\"p10\":\"12.5\",\"p11\":\"[]\"}\n@ROW: 2|{\"k\":\"hinge/joint/2\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"Slide '軸'\",\"p1\":\"pinSlot\",\"p2\":\"[-1,0,0]\",\"p3\":\"[0,33,4]\",\"p4\":\"[{\\\"limits\\\":null,\\\"name\\\":\\\"angle\\\",\\\"unit\\\":\\\"deg\\\",\\\"value\\\":90}]\",\"p5\":\"false\",\"p6\":\"\",\"p7\":\"false\",\"p8\":\"0\",\"p9\":\"[0,0]\",\"p10\":\"12.5\",\"p11\":\"[{\\\"driver\\\":1,\\\"ia\\\":0,\\\"ib\\\":0,\\\"ratio\\\":0.5,\\\"unit\\\":\\\"deg\\\"}]\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechParam) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.expression AS p1, n.paramValue AS p2, n.display AS p3, n.unit AS p4, n.comment AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/param/open_angle\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"open_angle\",\"p1\":\"90 deg\",\"p2\":\"1.570796327\",\"p3\":\"90\",\"p4\":\"deg\",\"p5\":\"\"}\n@ROW: 2|{\"k\":\"hinge/param/half\",\"g\":\"1\",\"s\":\"false\",\"p0\":\"half\",\"p1\":\"open_angle / 2\",\"p2\":\"0.7853981634\",\"p3\":\"\",\"p4\":\"deg\",\"p5\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechDoc)-[r:hasPart]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge\",\"t\":\"hinge/part/1\",\"e\":\"709f72098f157e2566fdcb8ccc20abbd\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge\",\"t\":\"hinge/part/5\",\"e\":\"4f48597daa3969a11f2f083bb7a878c3\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:instanceOf]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge/part/1\",\"e\":\"5468c066cf48cbab51cd2ffacde6b8b5\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/occ/6\",\"t\":\"hinge/part/5\",\"e\":\"73c34941614c580593c299d1798b2f62\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 3|{\"f\":\"hinge/occ/2-7\",\"t\":\"hinge/part/5\",\"e\":\"c76b17fe9e881459ec1bdbea06a245ef\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:childOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2-7\",\"t\":\"hinge/occ/2\",\"e\":\"3b943bc22ef846229ac2531c2bebc090\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechBody)-[r:bodyOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/body/2/0\",\"t\":\"hinge/occ/2\",\"e\":\"69bcf288c92f974afcaf7558be209b3e\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/body/6/0\",\"t\":\"hinge/occ/6\",\"e\":\"fdda37d6da0c16c60dc239abd0f96e9a\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 3|{\"f\":\"hinge/body/6/1\",\"t\":\"hinge/occ/6\",\"e\":\"b57d3a1e8a9c5aad3f8d62a3dcec55fa\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 4|{\"f\":\"hinge/body/2-7/0\",\"t\":\"hinge/occ/2-7\",\"e\":\"85096ab6869dec55045b1e768d789b7a\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/occ/2\",\"e\":\"74d1fe881f6c475e8098e797c0da418b\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/joint/2\",\"t\":\"hinge/occ/2-7\",\"e\":\"6fa3cbbaab99c9f9b99046dda01da674\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/occ/6\",\"e\":\"4cebe462319e2d7647d5a6cf2b245d2c\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/2\",\"t\":\"hinge\",\"e\":\"3bc663321dc958bb0ce1615fc2575250\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:coupledTo]->(b:MechJoint) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/joint/2\",\"e\":\"2ec483b9eaf49e58abe1eeab0e2552d7\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:rigidWith]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge/occ/6\",\"e\":\"3c80dfc31328e8ed43ccbc36ab273c80\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechParam)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/param/half\",\"t\":\"hinge/param/open_angle\",\"e\":\"3027ffb4cc13e7e084839fefdd9dec28\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/param/open_angle\",\"e\":\"f7724ce526ab54bf42203b74f23c15e4\",\"g\":\"1\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/joint/2\",\"t\":\"hinge/param/open_angle\",\"e\":\"9ea112a5c4920494dba20291456c693b\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:fixedToGround]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge\",\"e\":\"5c76c5eb7ef6604df90f472ed1cec2dc\",\"g\":\"1\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MERGE (n:MechDoc {key:'hinge'}) SET n.sourceSha256 = ' ', n.graphHash = ' '\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=1 fail=0"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MERGE (n:MechDoc {key:'hinge'}) SET n.name = 'hinge', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechPart {key:'hinge/part/1'}) SET n.name = 'LeafA', n.partNumber = 'LA-1', n.item = '', n.description = '', n.definition = '', n.material = '', n.surfaceFinish = ' ', n.revision = '', n.bomType = '', n.quantity = '1', n.customProps = '{\"a\":\"two\\\\nlines\",\"z\":1}', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechOcc {key:'hinge/occ/2'}) SET n.name = 'LeafA:1', n.occPath = '2', n.fixed = 'true', n.dof = '0', n.originMm = '[0,0,-33.33333333]', n.massKg = '0.007237698895', n.comMm = '[0,16,2]', n.comLocalMm = '[0.3333333333,1e+21,2.5]', n.inertiaLocalKgMm2 = '[[1,0],[0,1e-7]]', n.inertiaWorldKgMm2 = '', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/2/0'}) SET n.name = 'Body1', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.007237698895', n.volumeMm3 = '2680', n.closed = 'true', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechPart {key:'hinge/part/5'}) SET n.name = 'LeafB', n.partNumber = 'LB-1', n.item = '', n.description = 'éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé', n.definition = '', n.material = '', n.surfaceFinish = '', n.revision = '', n.bomType = '', n.quantity = '2', n.customProps = '', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechOcc {key:'hinge/occ/6'}) SET n.name = 'LeafB:1', n.occPath = '6', n.fixed = 'false', n.dof = '1', n.originMm = '[0,0,-33.33333333]', n.massKg = '0.007237698895', n.comMm = '[0,16,2]', n.comLocalMm = '[0.3333333333,1e+21,2.5]', n.inertiaLocalKgMm2 = '[[1,0],[0,1e-7]]', n.inertiaWorldKgMm2 = '', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/6/0'}) SET n.name = 'Body1', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.007237698895', n.volumeMm3 = '2680', n.closed = 'false', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/6/1'}) SET n.name = 'Body2', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.007237698895', n.volumeMm3 = '2680', n.closed = 'true', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechOcc {key:'hinge/occ/2-7'}) SET n.name = 'LeafB:2', n.occPath = '2-7', n.fixed = 'false', n.dof = '2', n.originMm = '[0,0,-33.33333333]', n.massKg = '0.007237698895', n.comMm = '[0,16,2]', n.comLocalMm = '[0.3333333333,1e+21,2.5]', n.inertiaLocalKgMm2 = '[[1,0],[0,1e-7]]', n.inertiaWorldKgMm2 = '', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/2-7/0'}) SET n.name = 'B\\\\\\'q', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.001', n.volumeMm3 = '2680', n.closed = 'true', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechParam {key:'hinge/param/open_angle'}) SET n.name = 'open_angle', n.expression = '90 deg', n.paramValue = '1.570796327', n.display = '90', n.unit = 'deg', n.comment = '', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechJoint {key:'hinge/joint/1'}) SET n.name = 'Hinge', n.jointKind = 'revolute', n.axis = '[-1,0,0]', n.originMm = '[0,33,4]', n.jointValues = '[{\"limits\":null,\"name\":\"angle\",\"unit\":\"deg\",\"value\":90}]', n.suppressed = 'false', n.inactive = '', n.flip = 'false', n.jointOffset = '0', n.offsetXy = '[0,0]', n.jointAngle = '12.5', n.couplings = '[]', n.src = 'hinge', n.gen = '2', n.stale = 'false'\nMERGE (n:MechJoint {key:'hinge/joint/2'}) SET n.stale = 'true'\nMERGE (n:MechParam {key:'hinge/param/half'}) SET n.stale = 'true'\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=14 fail=0"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MATCH ()-[r:hasPart]->() WHERE r.ek = '709f72098f157e2566fdcb8ccc20abbd' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:instanceOf]->() WHERE r.ek = '5468c066cf48cbab51cd2ffacde6b8b5' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:fixedToGround]->() WHERE r.ek = '5c76c5eb7ef6604df90f472ed1cec2dc' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:bodyOf]->() WHERE r.ek = '69bcf288c92f974afcaf7558be209b3e' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:hasPart]->() WHERE r.ek = '4f48597daa3969a11f2f083bb7a878c3' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:instanceOf]->() WHERE r.ek = '73c34941614c580593c299d1798b2f62' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:bodyOf]->() WHERE r.ek = 'fdda37d6da0c16c60dc239abd0f96e9a' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:bodyOf]->() WHERE r.ek = 'b57d3a1e8a9c5aad3f8d62a3dcec55fa' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:instanceOf]->() WHERE r.ek = 'c76b17fe9e881459ec1bdbea06a245ef' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:childOf]->() WHERE r.ek = '3b943bc22ef846229ac2531c2bebc090' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:bodyOf]->() WHERE r.ek = '85096ab6869dec55045b1e768d789b7a' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:jointA]->() WHERE r.ek = '74d1fe881f6c475e8098e797c0da418b' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:jointB]->() WHERE r.ek = '4cebe462319e2d7647d5a6cf2b245d2c' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:dependsOn]->() WHERE r.ek = 'f7724ce526ab54bf42203b74f23c15e4' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:rigidWith]->() WHERE r.ek = '3c80dfc31328e8ed43ccbc36ab273c80' AND r.srcDoc = 'hinge' SET r.gen = '2', r.stale = 'false'\nMATCH ()-[r:jointA]->() WHERE r.ek = '6fa3cbbaab99c9f9b99046dda01da674' AND r.srcDoc = 'hinge' SET r.stale = 'true'\nMATCH ()-[r:jointB]->() WHERE r.ek = '3bc663321dc958bb0ce1615fc2575250' AND r.srcDoc = 'hinge' SET r.stale = 'true'\nMATCH ()-[r:coupledTo]->() WHERE r.ek = '2ec483b9eaf49e58abe1eeab0e2552d7' AND r.srcDoc = 'hinge' SET r.stale = 'true'\nMATCH ()-[r:dependsOn]->() WHERE r.ek = '3027ffb4cc13e7e084839fefdd9dec28' AND r.srcDoc = 'hinge' SET r.stale = 'true'\nMATCH ()-[r:dependsOn]->() WHERE r.ek = '9ea112a5c4920494dba20291456c693b' AND r.srcDoc = 'hinge' SET r.stale = 'true'\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=20 fail=0"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MERGE (n:MechDoc {key:'hinge'}) SET n.sourceSha256 = '977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8', n.graphHash = '71687f4331f6003e389aaff1384aa46f92ae24df17f9a43e5da657ed1917bd1f', n.solidcraftVersion = '0.77.0', n.cadFormatVersion = 'solidcraft/107', n.totalDof = '3', n.totalMassKg = '0.02271309668'\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=1 fail=0"
+     }
+    }
+   ]
+  },
+  {
+   "name": "prune",
+   "config": {
+    "version": "0.77.0",
+    "replies": {
+     "component.links": {
+      "links": []
+     },
+     "joint.list": {
+      "joints": [
+       {
+        "id": 1,
+        "name": "Hinge",
+        "type": "revolute",
+        "a": 2,
+        "b": 6,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       }
+      ],
+      "dof": [
+       {
+        "occurrence": 2,
+        "dof": 0
+       },
+       {
+        "occurrence": 6,
+        "dof": 1
+       },
+       {
+        "occurrence": 7,
+        "dof": 2
+       }
+      ],
+      "links": [],
+      "errors": [],
+      "conflicts": [
+       {
+        "joint": 2,
+        "why": "x"
+       }
+      ]
+     },
+     "assembly.mass_properties": {
+      "occurrences": [
+       {
+        "occurrence": 0,
+        "path": [],
+        "component": 0,
+        "name": "root",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": []
+       },
+       {
+        "occurrence": 2,
+        "path": [
+         2
+        ],
+        "component": 1,
+        "name": "LeafA:1",
+        "fixed": true,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 6,
+        "path": [
+         6
+        ],
+        "component": 5,
+        "name": "LeafB:1",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": false
+         },
+         {
+          "name": "Body2",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 7,
+        "path": [
+         2,
+         7
+        ],
+        "component": 5,
+        "name": "LeafB:2",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "B\\'q",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.001,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       }
+      ],
+      "groups": [
+       {
+        "occurrences": [
+         6,
+         2
+        ]
+       }
+      ]
+     },
+     "assembly.bom": {
+      "rows": [
+       {
+        "components": [
+         1
+        ],
+        "part_number": "LA-1",
+        "count": 1,
+        "finish": "",
+        "properties": {
+         "z": 1,
+         "a": "two\nlines"
+        }
+       },
+       {
+        "components": [
+         5
+        ],
+        "part_number": "LB-1",
+        "count": 2,
+        "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+       }
+      ]
+     },
+     "document.inspect": {
+      "revision": 1,
+      "params": [
+       {
+        "name": "open_angle",
+        "expression": "90 deg",
+        "value": 1.5707963267948966,
+        "display_value": 90,
+        "unit": "deg",
+        "model": false
+       }
+      ],
+      "timeline": [
+       {
+        "name": "Extrude1",
+        "warning": "lost face"
+       }
+      ]
+     }
+    }
+   },
+   "input": {
+    "dryRun": false,
+    "prune": true
+   },
+   "result": "{\"dryRun\":false,\"sourceSha256\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"canonicalGraphHash\":\"71687f4331f6003e389aaff1384aa46f92ae24df17f9a43e5da657ed1917bd1f\",\"solidcraftVersion\":\"0.77.0\",\"cadFormatVersion\":\"solidcraft/107\",\"noop\":false,\"nodeCounts\":[\"MechBody=4\",\"MechDoc=1\",\"MechJoint=1\",\"MechOcc=3\",\"MechParam=1\",\"MechPart=2\"],\"edgeCounts\":[\"bodyOf=4\",\"childOf=1\",\"dependsOn=1\",\"fixedToGround=1\",\"hasPart=2\",\"instanceOf=3\",\"jointA=1\",\"jointB=1\",\"rigidWith=1\"],\"totalDof\":3,\"totalMass\":0.02271309668,\"warnings\":[\"joint conflict: {\\\"joint\\\":2,\\\"why\\\":\\\"x\\\"}\",\"description of hinge/part/5 is cut to 4000 bytes\",\"open body on LeafB:1: Body1\",\"feature Extrude1: lost face\"],\"created\":0,\"updated\":0,\"unchanged\":27,\"stale\":0,\"pruned\":7}",
+   "requests": [
+    {
+     "args": [
+      "session",
+      "set-limits",
+      "--raise-rows",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@STAT: max_rows|20000|process\n@STAT: rows|34|20000",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1",
+      "--dry-run"
+     ],
+     "stdin": "CREATE (n:MechDoc {key:'probe'})\nCREATE (n:MechPart {key:'probe'})\nCREATE (n:MechOcc {key:'probe'})\nCREATE (n:MechBody {key:'probe'})\nCREATE (n:MechJoint {key:'probe'})\nCREATE (n:MechParam {key:'probe'})\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=6 fail=0"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechDoc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.sourceSha256 AS p1, n.graphHash AS p2, n.solidcraftVersion AS p3, n.cadFormatVersion AS p4, n.totalDof AS p5, n.totalMassKg AS p6 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"hinge\",\"p1\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"p2\":\"71687f4331f6003e389aaff1384aa46f92ae24df17f9a43e5da657ed1917bd1f\",\"p3\":\"0.77.0\",\"p4\":\"solidcraft/107\",\"p5\":\"3\",\"p6\":\"0.02271309668\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechPart) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.partNumber AS p1, n.item AS p2, n.description AS p3, n.definition AS p4, n.material AS p5, n.surfaceFinish AS p6, n.revision AS p7, n.bomType AS p8, n.quantity AS p9, n.customProps AS p10 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/part/1\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafA\",\"p1\":\"LA-1\",\"p2\":\"\",\"p3\":\"\",\"p4\":\"\",\"p5\":\"\",\"p6\":\" \",\"p7\":\"\",\"p8\":\"\",\"p9\":\"1\",\"p10\":\"{\\\"a\\\":\\\"two\\\\nlines\\\",\\\"z\\\":1}\"}\n@ROW: 2|{\"k\":\"hinge/part/5\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafB\",\"p1\":\"LB-1\",\"p2\":\"\",\"p3\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"p4\":\"\",\"p5\":\"\",\"p6\":\"\",\"p7\":\"\",\"p8\":\"\",\"p9\":\"2\",\"p10\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechOcc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.occPath AS p1, n.fixed AS p2, n.dof AS p3, n.originMm AS p4, n.massKg AS p5, n.comMm AS p6, n.comLocalMm AS p7, n.inertiaLocalKgMm2 AS p8, n.inertiaWorldKgMm2 AS p9 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/occ/2\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafA:1\",\"p1\":\"2\",\"p2\":\"true\",\"p3\":\"0\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@ROW: 2|{\"k\":\"hinge/occ/6\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafB:1\",\"p1\":\"6\",\"p2\":\"false\",\"p3\":\"1\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@ROW: 3|{\"k\":\"hinge/occ/2-7\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafB:2\",\"p1\":\"2-7\",\"p2\":\"false\",\"p3\":\"2\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechBody) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.material AS p1, n.densityGCm3 AS p2, n.massKg AS p3, n.volumeMm3 AS p4, n.closed AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/body/2/0\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"Body1\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"true\"}\n@ROW: 2|{\"k\":\"hinge/body/6/0\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"Body1\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"false\"}\n@ROW: 3|{\"k\":\"hinge/body/6/1\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"Body2\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"true\"}\n@ROW: 4|{\"k\":\"hinge/body/2-7/0\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"B\\\\'q\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.001\",\"p4\":\"2680\",\"p5\":\"true\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechJoint) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.jointKind AS p1, n.axis AS p2, n.originMm AS p3, n.jointValues AS p4, n.suppressed AS p5, n.inactive AS p6, n.flip AS p7, n.jointOffset AS p8, n.offsetXy AS p9, n.jointAngle AS p10, n.couplings AS p11 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/joint/1\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"Hinge\",\"p1\":\"revolute\",\"p2\":\"[-1,0,0]\",\"p3\":\"[0,33,4]\",\"p4\":\"[{\\\"limits\\\":null,\\\"name\\\":\\\"angle\\\",\\\"unit\\\":\\\"deg\\\",\\\"value\\\":90}]\",\"p5\":\"false\",\"p6\":\"\",\"p7\":\"false\",\"p8\":\"0\",\"p9\":\"[0,0]\",\"p10\":\"12.5\",\"p11\":\"[]\"}\n@ROW: 2|{\"k\":\"hinge/joint/2\",\"g\":\"1\",\"s\":\"true\",\"p0\":\"Slide '軸'\",\"p1\":\"pinSlot\",\"p2\":\"[-1,0,0]\",\"p3\":\"[0,33,4]\",\"p4\":\"[{\\\"limits\\\":null,\\\"name\\\":\\\"angle\\\",\\\"unit\\\":\\\"deg\\\",\\\"value\\\":90}]\",\"p5\":\"false\",\"p6\":\"\",\"p7\":\"false\",\"p8\":\"0\",\"p9\":\"[0,0]\",\"p10\":\"12.5\",\"p11\":\"[{\\\"driver\\\":1,\\\"ia\\\":0,\\\"ib\\\":0,\\\"ratio\\\":0.5,\\\"unit\\\":\\\"deg\\\"}]\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechParam) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.expression AS p1, n.paramValue AS p2, n.display AS p3, n.unit AS p4, n.comment AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/param/open_angle\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"open_angle\",\"p1\":\"90 deg\",\"p2\":\"1.570796327\",\"p3\":\"90\",\"p4\":\"deg\",\"p5\":\"\"}\n@ROW: 2|{\"k\":\"hinge/param/half\",\"g\":\"1\",\"s\":\"true\",\"p0\":\"half\",\"p1\":\"open_angle / 2\",\"p2\":\"0.7853981634\",\"p3\":\"\",\"p4\":\"deg\",\"p5\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechDoc)-[r:hasPart]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge\",\"t\":\"hinge/part/1\",\"e\":\"709f72098f157e2566fdcb8ccc20abbd\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge\",\"t\":\"hinge/part/5\",\"e\":\"4f48597daa3969a11f2f083bb7a878c3\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:instanceOf]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge/part/1\",\"e\":\"5468c066cf48cbab51cd2ffacde6b8b5\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/occ/6\",\"t\":\"hinge/part/5\",\"e\":\"73c34941614c580593c299d1798b2f62\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 3|{\"f\":\"hinge/occ/2-7\",\"t\":\"hinge/part/5\",\"e\":\"c76b17fe9e881459ec1bdbea06a245ef\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:childOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2-7\",\"t\":\"hinge/occ/2\",\"e\":\"3b943bc22ef846229ac2531c2bebc090\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechBody)-[r:bodyOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/body/2/0\",\"t\":\"hinge/occ/2\",\"e\":\"69bcf288c92f974afcaf7558be209b3e\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/body/6/0\",\"t\":\"hinge/occ/6\",\"e\":\"fdda37d6da0c16c60dc239abd0f96e9a\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 3|{\"f\":\"hinge/body/6/1\",\"t\":\"hinge/occ/6\",\"e\":\"b57d3a1e8a9c5aad3f8d62a3dcec55fa\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 4|{\"f\":\"hinge/body/2-7/0\",\"t\":\"hinge/occ/2-7\",\"e\":\"85096ab6869dec55045b1e768d789b7a\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/occ/2\",\"e\":\"74d1fe881f6c475e8098e797c0da418b\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/joint/2\",\"t\":\"hinge/occ/2-7\",\"e\":\"6fa3cbbaab99c9f9b99046dda01da674\",\"g\":\"1\",\"s\":\"true\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/occ/6\",\"e\":\"4cebe462319e2d7647d5a6cf2b245d2c\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/2\",\"t\":\"hinge\",\"e\":\"3bc663321dc958bb0ce1615fc2575250\",\"g\":\"1\",\"s\":\"true\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:coupledTo]->(b:MechJoint) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/joint/2\",\"e\":\"2ec483b9eaf49e58abe1eeab0e2552d7\",\"g\":\"1\",\"s\":\"true\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:rigidWith]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge/occ/6\",\"e\":\"3c80dfc31328e8ed43ccbc36ab273c80\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechParam)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/param/half\",\"t\":\"hinge/param/open_angle\",\"e\":\"3027ffb4cc13e7e084839fefdd9dec28\",\"g\":\"1\",\"s\":\"true\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/param/open_angle\",\"e\":\"f7724ce526ab54bf42203b74f23c15e4\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/joint/2\",\"t\":\"hinge/param/open_angle\",\"e\":\"9ea112a5c4920494dba20291456c693b\",\"g\":\"1\",\"s\":\"true\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:fixedToGround]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge\",\"e\":\"5c76c5eb7ef6604df90f472ed1cec2dc\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MATCH ()-[r:jointA]->() WHERE r.ek = '6fa3cbbaab99c9f9b99046dda01da674' AND r.srcDoc = 'hinge' DELETE r\nMATCH ()-[r:jointB]->() WHERE r.ek = '3bc663321dc958bb0ce1615fc2575250' AND r.srcDoc = 'hinge' DELETE r\nMATCH ()-[r:coupledTo]->() WHERE r.ek = '2ec483b9eaf49e58abe1eeab0e2552d7' AND r.srcDoc = 'hinge' DELETE r\nMATCH ()-[r:dependsOn]->() WHERE r.ek = '3027ffb4cc13e7e084839fefdd9dec28' AND r.srcDoc = 'hinge' DELETE r\nMATCH ()-[r:dependsOn]->() WHERE r.ek = '9ea112a5c4920494dba20291456c693b' AND r.srcDoc = 'hinge' DELETE r\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=5 fail=0"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MATCH (n:MechJoint {key:'hinge/joint/2'}) DETACH DELETE n\nMATCH (n:MechParam {key:'hinge/param/half'}) DETACH DELETE n\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=2 fail=0"
+     }
+    }
+   ]
+  },
+  {
+   "name": "restored",
+   "config": {
+    "version": "0.77.0",
+    "replies": {
+     "component.links": {
+      "links": []
+     },
+     "joint.list": {
+      "joints": [
+       {
+        "id": 1,
+        "name": "Hinge",
+        "type": "revolute",
+        "a": 2,
+        "b": 6,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       },
+       {
+        "id": 2,
+        "name": "Slide '軸'",
+        "type": "Pin-Slot",
+        "a": 7,
+        "b": 0,
+        "frame_a": {
+         "origin": [
+          0,
+          33,
+          4
+         ],
+         "z": [
+          -1,
+          0,
+          0
+         ]
+        },
+        "values": [
+         {
+          "name": "angle",
+          "unit": "deg",
+          "value": 90.00000000000001,
+          "limits": null
+         }
+        ],
+        "expressions": {
+         "angle": "open_angle * 2"
+        },
+        "offset": 0,
+        "offset_xy": [
+         0,
+         0
+        ],
+        "angle": 12.5,
+        "flip": false,
+        "suppressed": false
+       }
+      ],
+      "dof": [
+       {
+        "occurrence": 2,
+        "dof": 0
+       },
+       {
+        "occurrence": 6,
+        "dof": 1
+       },
+       {
+        "occurrence": 7,
+        "dof": 2
+       }
+      ],
+      "links": [
+       {
+        "a": 1,
+        "b": 2,
+        "ia": 0,
+        "ib": 0,
+        "ratio": 0.5,
+        "unit": "deg"
+       }
+      ],
+      "errors": [],
+      "conflicts": [
+       {
+        "joint": 2,
+        "why": "x"
+       }
+      ]
+     },
+     "assembly.mass_properties": {
+      "occurrences": [
+       {
+        "occurrence": 0,
+        "path": [],
+        "component": 0,
+        "name": "root",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": []
+       },
+       {
+        "occurrence": 2,
+        "path": [
+         2
+        ],
+        "component": 1,
+        "name": "LeafA:1",
+        "fixed": true,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 6,
+        "path": [
+         6
+        ],
+        "component": 5,
+        "name": "LeafB:1",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "Body1",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": false
+         },
+         {
+          "name": "Body2",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.007237698894803733,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       },
+       {
+        "occurrence": 7,
+        "path": [
+         2,
+         7
+        ],
+        "component": 5,
+        "name": "LeafB:2",
+        "fixed": false,
+        "frame": {
+         "origin": [
+          0,
+          1e-12,
+          -33.333333333333336
+         ]
+        },
+        "mass": {
+         "mass_kg": 0.007237698894803733,
+         "center_of_mass_mm": [
+          0,
+          16,
+          2
+         ],
+         "center_of_mass_local_mm": [
+          0.3333333333333333,
+          1e+21,
+          2.5
+         ],
+         "inertia_local_kg_mm2": [
+          [
+           1,
+           0
+          ],
+          [
+           0,
+           1e-7
+          ]
+         ]
+        },
+        "bodies": [
+         {
+          "name": "B\\'q",
+          "material": "Aluminium",
+          "density_g_cm3": 2.7000000000001,
+          "mass_kg": 0.001,
+          "volume_mm3": 2680.00000000004,
+          "closed": true
+         }
+        ]
+       }
+      ],
+      "groups": [
+       {
+        "occurrences": [
+         6,
+         2
+        ]
+       }
+      ]
+     },
+     "assembly.bom": {
+      "rows": [
+       {
+        "components": [
+         1
+        ],
+        "part_number": "LA-1",
+        "count": 1,
+        "finish": "anodized",
+        "properties": {
+         "z": 1,
+         "a": "two\nlines"
+        }
+       },
+       {
+        "components": [
+         5
+        ],
+        "part_number": "LB-1",
+        "count": 2,
+        "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+       }
+      ]
+     },
+     "document.inspect": {
+      "revision": 1,
+      "params": [
+       {
+        "name": "open_angle",
+        "expression": "90 deg",
+        "value": 1.5707963267948966,
+        "display_value": 90,
+        "unit": "deg",
+        "model": false
+       },
+       {
+        "name": "half",
+        "expression": "open_angle / 2",
+        "value": 0.7853981633974483,
+        "unit": "deg",
+        "model": false,
+        "error": "bad"
+       }
+      ],
+      "timeline": [
+       {
+        "name": "Extrude1",
+        "warning": "lost face"
+       }
+      ]
+     }
+    }
+   },
+   "input": {
+    "dryRun": false
+   },
+   "result": "{\"dryRun\":false,\"sourceSha256\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"canonicalGraphHash\":\"d0b6fdd6ad3d8aea0f0f3d09dd1b3ac59c9c62e969c6a9ef77c27ef627b31f1c\",\"solidcraftVersion\":\"0.77.0\",\"cadFormatVersion\":\"solidcraft/107\",\"noop\":false,\"nodeCounts\":[\"MechBody=4\",\"MechDoc=1\",\"MechJoint=2\",\"MechOcc=3\",\"MechParam=2\",\"MechPart=2\"],\"edgeCounts\":[\"bodyOf=4\",\"childOf=1\",\"coupledTo=1\",\"dependsOn=3\",\"fixedToGround=1\",\"hasPart=2\",\"instanceOf=3\",\"jointA=2\",\"jointB=2\",\"rigidWith=1\"],\"totalDof\":3,\"totalMass\":0.02271309668,\"warnings\":[\"joint conflict: {\\\"joint\\\":2,\\\"why\\\":\\\"x\\\"}\",\"description of hinge/part/5 is cut to 4000 bytes\",\"open body on LeafB:1: Body1\",\"parameter half has an error\",\"feature Extrude1: lost face\"],\"created\":7,\"updated\":1,\"unchanged\":26,\"stale\":0,\"pruned\":0}",
+   "requests": [
+    {
+     "args": [
+      "session",
+      "set-limits",
+      "--raise-rows",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@STAT: max_rows|20000|process\n@STAT: rows|27|20000",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1",
+      "--dry-run"
+     ],
+     "stdin": "CREATE (n:MechDoc {key:'probe'})\nCREATE (n:MechPart {key:'probe'})\nCREATE (n:MechOcc {key:'probe'})\nCREATE (n:MechBody {key:'probe'})\nCREATE (n:MechJoint {key:'probe'})\nCREATE (n:MechParam {key:'probe'})\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=6 fail=0"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechDoc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.sourceSha256 AS p1, n.graphHash AS p2, n.solidcraftVersion AS p3, n.cadFormatVersion AS p4, n.totalDof AS p5, n.totalMassKg AS p6 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"hinge\",\"p1\":\"977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8\",\"p2\":\"71687f4331f6003e389aaff1384aa46f92ae24df17f9a43e5da657ed1917bd1f\",\"p3\":\"0.77.0\",\"p4\":\"solidcraft/107\",\"p5\":\"3\",\"p6\":\"0.02271309668\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechPart) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.partNumber AS p1, n.item AS p2, n.description AS p3, n.definition AS p4, n.material AS p5, n.surfaceFinish AS p6, n.revision AS p7, n.bomType AS p8, n.quantity AS p9, n.customProps AS p10 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/part/1\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafA\",\"p1\":\"LA-1\",\"p2\":\"\",\"p3\":\"\",\"p4\":\"\",\"p5\":\"\",\"p6\":\" \",\"p7\":\"\",\"p8\":\"\",\"p9\":\"1\",\"p10\":\"{\\\"a\\\":\\\"two\\\\nlines\\\",\\\"z\\\":1}\"}\n@ROW: 2|{\"k\":\"hinge/part/5\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafB\",\"p1\":\"LB-1\",\"p2\":\"\",\"p3\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"p4\":\"\",\"p5\":\"\",\"p6\":\"\",\"p7\":\"\",\"p8\":\"\",\"p9\":\"2\",\"p10\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechOcc) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.occPath AS p1, n.fixed AS p2, n.dof AS p3, n.originMm AS p4, n.massKg AS p5, n.comMm AS p6, n.comLocalMm AS p7, n.inertiaLocalKgMm2 AS p8, n.inertiaWorldKgMm2 AS p9 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/occ/2\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafA:1\",\"p1\":\"2\",\"p2\":\"true\",\"p3\":\"0\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@ROW: 2|{\"k\":\"hinge/occ/6\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafB:1\",\"p1\":\"6\",\"p2\":\"false\",\"p3\":\"1\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@ROW: 3|{\"k\":\"hinge/occ/2-7\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"LeafB:2\",\"p1\":\"2-7\",\"p2\":\"false\",\"p3\":\"2\",\"p4\":\"[0,0,-33.33333333]\",\"p5\":\"0.007237698895\",\"p6\":\"[0,16,2]\",\"p7\":\"[0.3333333333,1e+21,2.5]\",\"p8\":\"[[1,0],[0,1e-7]]\",\"p9\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechBody) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.material AS p1, n.densityGCm3 AS p2, n.massKg AS p3, n.volumeMm3 AS p4, n.closed AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/body/2/0\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"Body1\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"true\"}\n@ROW: 2|{\"k\":\"hinge/body/6/0\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"Body1\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"false\"}\n@ROW: 3|{\"k\":\"hinge/body/6/1\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"Body2\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.007237698895\",\"p4\":\"2680\",\"p5\":\"true\"}\n@ROW: 4|{\"k\":\"hinge/body/2-7/0\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"B\\\\'q\",\"p1\":\"Aluminium\",\"p2\":\"2.7\",\"p3\":\"0.001\",\"p4\":\"2680\",\"p5\":\"true\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechJoint) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.jointKind AS p1, n.axis AS p2, n.originMm AS p3, n.jointValues AS p4, n.suppressed AS p5, n.inactive AS p6, n.flip AS p7, n.jointOffset AS p8, n.offsetXy AS p9, n.jointAngle AS p10, n.couplings AS p11 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/joint/1\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"Hinge\",\"p1\":\"revolute\",\"p2\":\"[-1,0,0]\",\"p3\":\"[0,33,4]\",\"p4\":\"[{\\\"limits\\\":null,\\\"name\\\":\\\"angle\\\",\\\"unit\\\":\\\"deg\\\",\\\"value\\\":90}]\",\"p5\":\"false\",\"p6\":\"\",\"p7\":\"false\",\"p8\":\"0\",\"p9\":\"[0,0]\",\"p10\":\"12.5\",\"p11\":\"[]\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (n:MechParam) WHERE n.src = 'hinge' RETURN n.key AS k, n.gen AS g, n.stale AS s, n.name AS p0, n.expression AS p1, n.paramValue AS p2, n.display AS p3, n.unit AS p4, n.comment AS p5 LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"k\":\"hinge/param/open_angle\",\"g\":\"2\",\"s\":\"false\",\"p0\":\"open_angle\",\"p1\":\"90 deg\",\"p2\":\"1.570796327\",\"p3\":\"90\",\"p4\":\"deg\",\"p5\":\"\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechDoc)-[r:hasPart]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge\",\"t\":\"hinge/part/1\",\"e\":\"709f72098f157e2566fdcb8ccc20abbd\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge\",\"t\":\"hinge/part/5\",\"e\":\"4f48597daa3969a11f2f083bb7a878c3\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:instanceOf]->(b:MechPart) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge/part/1\",\"e\":\"5468c066cf48cbab51cd2ffacde6b8b5\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/occ/6\",\"t\":\"hinge/part/5\",\"e\":\"73c34941614c580593c299d1798b2f62\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 3|{\"f\":\"hinge/occ/2-7\",\"t\":\"hinge/part/5\",\"e\":\"c76b17fe9e881459ec1bdbea06a245ef\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:childOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2-7\",\"t\":\"hinge/occ/2\",\"e\":\"3b943bc22ef846229ac2531c2bebc090\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechBody)-[r:bodyOf]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/body/2/0\",\"t\":\"hinge/occ/2\",\"e\":\"69bcf288c92f974afcaf7558be209b3e\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 2|{\"f\":\"hinge/body/6/0\",\"t\":\"hinge/occ/6\",\"e\":\"fdda37d6da0c16c60dc239abd0f96e9a\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 3|{\"f\":\"hinge/body/6/1\",\"t\":\"hinge/occ/6\",\"e\":\"b57d3a1e8a9c5aad3f8d62a3dcec55fa\",\"g\":\"2\",\"s\":\"false\"}\n@ROW: 4|{\"f\":\"hinge/body/2-7/0\",\"t\":\"hinge/occ/2-7\",\"e\":\"85096ab6869dec55045b1e768d789b7a\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/occ/2\",\"e\":\"74d1fe881f6c475e8098e797c0da418b\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointA]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/occ/6\",\"e\":\"4cebe462319e2d7647d5a6cf2b245d2c\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:jointB]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:coupledTo]->(b:MechJoint) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "@ERR: unknown_relation|no edge of type coupledTo (session sess-own-1)"
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:rigidWith]->(b:MechOcc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge/occ/6\",\"e\":\"3c80dfc31328e8ed43ccbc36ab273c80\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechParam)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechJoint)-[r:dependsOn]->(b:MechParam) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/joint/1\",\"t\":\"hinge/param/open_angle\",\"e\":\"f7724ce526ab54bf42203b74f23c15e4\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "query",
+      "gql-read",
+      "--query",
+      "MATCH (a:MechOcc)-[r:fixedToGround]->(b:MechDoc) WHERE r.srcDoc = 'hinge' RETURN a.key AS f, b.key AS t, r.ek AS e, r.gen AS g, r.stale AS s LIMIT 500",
+      "--session",
+      "sess-own-1",
+      "--paged"
+     ],
+     "stdin": "",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "@READ: columns=[]|limit=500\n@ROW: 1|{\"f\":\"hinge/occ/2\",\"t\":\"hinge\",\"e\":\"5c76c5eb7ef6604df90f472ed1cec2dc\",\"g\":\"2\",\"s\":\"false\"}\n@STAT: read_cursor|-|-",
+      "stderr": ""
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MERGE (n:MechDoc {key:'hinge'}) SET n.sourceSha256 = ' ', n.graphHash = ' '\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=1 fail=0"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MERGE (n:MechDoc {key:'hinge'}) SET n.name = 'hinge', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechPart {key:'hinge/part/1'}) SET n.name = 'LeafA', n.partNumber = 'LA-1', n.item = '', n.description = '', n.definition = '', n.material = '', n.surfaceFinish = 'anodized', n.revision = '', n.bomType = '', n.quantity = '1', n.customProps = '{\"a\":\"two\\\\nlines\",\"z\":1}', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechOcc {key:'hinge/occ/2'}) SET n.name = 'LeafA:1', n.occPath = '2', n.fixed = 'true', n.dof = '0', n.originMm = '[0,0,-33.33333333]', n.massKg = '0.007237698895', n.comMm = '[0,16,2]', n.comLocalMm = '[0.3333333333,1e+21,2.5]', n.inertiaLocalKgMm2 = '[[1,0],[0,1e-7]]', n.inertiaWorldKgMm2 = '', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/2/0'}) SET n.name = 'Body1', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.007237698895', n.volumeMm3 = '2680', n.closed = 'true', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechPart {key:'hinge/part/5'}) SET n.name = 'LeafB', n.partNumber = 'LB-1', n.item = '', n.description = 'éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé', n.definition = '', n.material = '', n.surfaceFinish = '', n.revision = '', n.bomType = '', n.quantity = '2', n.customProps = '', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechOcc {key:'hinge/occ/6'}) SET n.name = 'LeafB:1', n.occPath = '6', n.fixed = 'false', n.dof = '1', n.originMm = '[0,0,-33.33333333]', n.massKg = '0.007237698895', n.comMm = '[0,16,2]', n.comLocalMm = '[0.3333333333,1e+21,2.5]', n.inertiaLocalKgMm2 = '[[1,0],[0,1e-7]]', n.inertiaWorldKgMm2 = '', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/6/0'}) SET n.name = 'Body1', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.007237698895', n.volumeMm3 = '2680', n.closed = 'false', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/6/1'}) SET n.name = 'Body2', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.007237698895', n.volumeMm3 = '2680', n.closed = 'true', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechOcc {key:'hinge/occ/2-7'}) SET n.name = 'LeafB:2', n.occPath = '2-7', n.fixed = 'false', n.dof = '2', n.originMm = '[0,0,-33.33333333]', n.massKg = '0.007237698895', n.comMm = '[0,16,2]', n.comLocalMm = '[0.3333333333,1e+21,2.5]', n.inertiaLocalKgMm2 = '[[1,0],[0,1e-7]]', n.inertiaWorldKgMm2 = '', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechBody {key:'hinge/body/2-7/0'}) SET n.name = 'B\\\\\\'q', n.material = 'Aluminium', n.densityGCm3 = '2.7', n.massKg = '0.001', n.volumeMm3 = '2680', n.closed = 'true', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechParam {key:'hinge/param/open_angle'}) SET n.name = 'open_angle', n.expression = '90 deg', n.paramValue = '1.570796327', n.display = '90', n.unit = 'deg', n.comment = '', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechParam {key:'hinge/param/half'}) SET n.name = 'half', n.expression = 'open_angle / 2', n.paramValue = '0.7853981634', n.display = '', n.unit = 'deg', n.comment = '', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechJoint {key:'hinge/joint/1'}) SET n.name = 'Hinge', n.jointKind = 'revolute', n.axis = '[-1,0,0]', n.originMm = '[0,33,4]', n.jointValues = '[{\"limits\":null,\"name\":\"angle\",\"unit\":\"deg\",\"value\":90}]', n.suppressed = 'false', n.inactive = '', n.flip = 'false', n.jointOffset = '0', n.offsetXy = '[0,0]', n.jointAngle = '12.5', n.couplings = '[]', n.src = 'hinge', n.gen = '3', n.stale = 'false'\nMERGE (n:MechJoint {key:'hinge/joint/2'}) SET n.name = 'Slide \\'軸\\'', n.jointKind = 'pinSlot', n.axis = '[-1,0,0]', n.originMm = '[0,33,4]', n.jointValues = '[{\"limits\":null,\"name\":\"angle\",\"unit\":\"deg\",\"value\":90}]', n.suppressed = 'false', n.inactive = '', n.flip = 'false', n.jointOffset = '0', n.offsetXy = '[0,0]', n.jointAngle = '12.5', n.couplings = '[{\"driver\":1,\"ia\":0,\"ib\":0,\"ratio\":0.5,\"unit\":\"deg\"}]', n.src = 'hinge', n.gen = '3', n.stale = 'false'\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=14 fail=0"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MATCH ()-[r:hasPart]->() WHERE r.ek = '709f72098f157e2566fdcb8ccc20abbd' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:instanceOf]->() WHERE r.ek = '5468c066cf48cbab51cd2ffacde6b8b5' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:fixedToGround]->() WHERE r.ek = '5c76c5eb7ef6604df90f472ed1cec2dc' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:bodyOf]->() WHERE r.ek = '69bcf288c92f974afcaf7558be209b3e' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:hasPart]->() WHERE r.ek = '4f48597daa3969a11f2f083bb7a878c3' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:instanceOf]->() WHERE r.ek = '73c34941614c580593c299d1798b2f62' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:bodyOf]->() WHERE r.ek = 'fdda37d6da0c16c60dc239abd0f96e9a' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:bodyOf]->() WHERE r.ek = 'b57d3a1e8a9c5aad3f8d62a3dcec55fa' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:instanceOf]->() WHERE r.ek = 'c76b17fe9e881459ec1bdbea06a245ef' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:childOf]->() WHERE r.ek = '3b943bc22ef846229ac2531c2bebc090' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:bodyOf]->() WHERE r.ek = '85096ab6869dec55045b1e768d789b7a' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH (a:MechParam {key:'hinge/param/half'}), (b:MechParam {key:'hinge/param/open_angle'}) CREATE (a)-[:dependsOn {srcDoc:'hinge', ek:'3027ffb4cc13e7e084839fefdd9dec28', gen:'3', stale:'false'}]->(b)\nMATCH ()-[r:jointA]->() WHERE r.ek = '74d1fe881f6c475e8098e797c0da418b' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:jointB]->() WHERE r.ek = '4cebe462319e2d7647d5a6cf2b245d2c' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH ()-[r:dependsOn]->() WHERE r.ek = 'f7724ce526ab54bf42203b74f23c15e4' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\nMATCH (a:MechJoint {key:'hinge/joint/2'}), (b:MechOcc {key:'hinge/occ/2-7'}) CREATE (a)-[:jointA {srcDoc:'hinge', ek:'6fa3cbbaab99c9f9b99046dda01da674', gen:'3', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/2'}), (b:MechDoc {key:'hinge'}) CREATE (a)-[:jointB {srcDoc:'hinge', ek:'3bc663321dc958bb0ce1615fc2575250', gen:'3', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/2'}), (b:MechParam {key:'hinge/param/open_angle'}) CREATE (a)-[:dependsOn {srcDoc:'hinge', ek:'9ea112a5c4920494dba20291456c693b', gen:'3', stale:'false'}]->(b)\nMATCH (a:MechJoint {key:'hinge/joint/1'}), (b:MechJoint {key:'hinge/joint/2'}) CREATE (a)-[:coupledTo {srcDoc:'hinge', ek:'2ec483b9eaf49e58abe1eeab0e2552d7', gen:'3', stale:'false'}]->(b)\nMATCH ()-[r:rigidWith]->() WHERE r.ek = '3c80dfc31328e8ed43ccbc36ab273c80' AND r.srcDoc = 'hinge' SET r.gen = '3', r.stale = 'false'\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=20 fail=0"
+     }
+    },
+    {
+     "args": [
+      "mutate",
+      "--stdin",
+      "--allow-new-relation",
+      "--session",
+      "sess-own-1"
+     ],
+     "stdin": "MERGE (n:MechDoc {key:'hinge'}) SET n.sourceSha256 = '977514f4042f10e9da8d504aee2eb41d7365140b8520e0dedf585049753ed0c8', n.graphHash = 'd0b6fdd6ad3d8aea0f0f3d09dd1b3ac59c9c62e969c6a9ef77c27ef627b31f1c', n.solidcraftVersion = '0.77.0', n.cadFormatVersion = 'solidcraft/107', n.totalDof = '3', n.totalMassKg = '0.02271309668'\n",
+     "reply": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ok=1 fail=0"
+     }
+    }
+   ]
+  }
+ ]
+}

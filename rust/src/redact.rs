@@ -384,7 +384,7 @@ pub fn redact_encoded<S: AsRef<str>>(
 }
 
 /// A number as JavaScript writes it.
-fn js_number(x: f64) -> String {
+pub(crate) fn js_number(x: f64) -> String {
     if !x.is_finite() {
         return "null".to_owned();
     }

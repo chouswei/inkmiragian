@@ -9,7 +9,7 @@ use crate::account::{
     self, held_secrets, known_desks, resolve_desk, AccountDeps, LinkKind, ResolvedDesk,
 };
 use crate::adapters::{self, copperleaf_circuit, datumleaf, read_only_for, solidleaf};
-use crate::config::{config_dir, load_legacy_links};
+use crate::config::{config_dir, load_legacy_links, GATEWAY_TOKEN_ENV, GATEWAY_TOKEN_KEY};
 use crate::core::{
     assert_safe_file, desk_diff, desk_status, pull, stamp_verify, ClientFs, DeskClient, Fut,
     PullOpts, Runner,
@@ -69,6 +69,8 @@ pub struct Deps {
     pub fs: RepoFs,
     pub run: RepoRunner,
     pub account: AccountDeps,
+    /// The customer's environment: the gateway settings and where the PC applications are.
+    pub env: Env,
 }
 
 /// The working directory, the customer's environment and the key store.
@@ -84,6 +86,7 @@ pub fn default_deps(cwd: PathBuf, env: &Env, say: Say) -> Result<Deps, Error> {
             http: account::http_client()?,
             say,
         },
+        env: env.clone(),
     })
 }
 
@@ -246,7 +249,21 @@ pub fn not_yet_ported(what: &str) -> Refusal {
 }
 
 pub fn held(deps: &Deps) -> Result<Vec<String>, Error> {
-    held_secrets(&deps.account)
+    let mut all = held_secrets(&deps.account)?;
+    // The MemNet gateway credential is redacted like any other.
+    all.extend(
+        deps.env
+            .get(GATEWAY_TOKEN_ENV)
+            .filter(|t| !t.is_empty())
+            .cloned(),
+    );
+    all.extend(
+        deps.account
+            .store
+            .get(GATEWAY_TOKEN_KEY)?
+            .filter(|t| !t.is_empty()),
+    );
+    Ok(all)
 }
 
 /// INK-R83: the MemNet credential for one origin, kept like a desk key under a link with adapter `memnet`.

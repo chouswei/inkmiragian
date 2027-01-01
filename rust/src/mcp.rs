@@ -11,6 +11,7 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 use crate::app::{self, Deps, DeskOp};
 use crate::core::PullOpts;
 use crate::errors::{error_body, scrub, Error, Refusal, RefusalCode};
+use crate::mechanism;
 use crate::rename::NAME;
 use crate::version::VERSION;
 
@@ -277,7 +278,20 @@ async fn run(deps: &Deps, name: &str, args: &Map<String, Value>) -> Result<Value
             "feedback is not yet ported to the Rust release; use the Node release",
         )
         .into()),
-        // schematic_digest (INK-R58) and the digest and view tools still to come.
+        "mechanism_digest" => {
+            let input = mechanism::Input {
+                file_path: required("filePath"),
+                doc_key: required("docKey"),
+                session_key: text("sessionKey").filter(|s| !s.is_empty()),
+                dry_run: args.get("dryRun") != Some(&Value::Bool(false)),
+                prune: flag("prune"),
+                cross_check_urdf: flag("crossCheckUrdf"),
+                stage_to_solidleaf: flag("stageToSolidleaf"),
+                solidleaf_project: text("solidleafProject"),
+            };
+            mechanism::digest(deps, &input).await
+        }
+        // schematic_digest (INK-R58) and the view tools still to come.
         other => Err(app::not_yet_ported(other).into()),
     }
 }

@@ -133,3 +133,78 @@ pub fn unzip_store(buf: &[u8]) -> Result<Vec<ZipEntry>, Error> {
     }
     Ok(files)
 }
+
+use std::io::Read as _;
+
+/// One entry of an archive's central directory.
+pub struct Entry {
+    pub name: String,
+    pub method: u16,
+    /// Unix mode bits, zero when the archive carries none.
+    pub mode: u32,
+    /// Uncompressed size as declared.
+    pub size: u64,
+    compressed: usize,
+    local: usize,
+}
+
+fn le16(data: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(data.get(at..at + 2)?.try_into().ok()?))
+}
+
+fn le32(data: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(data.get(at..at + 4)?.try_into().ok()?))
+}
+
+/// The entries of a zip archive, stored or deflated. None when the archive is damaged.
+pub fn entries(data: &[u8]) -> Option<Vec<Entry>> {
+    let last = data.len().checked_sub(22)?;
+    let end = (last.saturating_sub(0xffff)..=last)
+        .rev()
+        .find(|&i| le32(data, i) == Some(0x0605_4b50))?;
+    let count = le16(data, end + 10)?;
+    let mut at = le32(data, end + 16)? as usize;
+    let mut out = Vec::new();
+    for _ in 0..count {
+        if le32(data, at)? != 0x0201_4b50 {
+            return None;
+        }
+        let name_length = usize::from(le16(data, at + 28)?);
+        let name = data.get(at + 46..at + 46 + name_length)?;
+        out.push(Entry {
+            name: String::from_utf8_lossy(name).into_owned(),
+            method: le16(data, at + 10)?,
+            mode: le32(data, at + 38)? >> 16,
+            size: u64::from(le32(data, at + 24)?),
+            compressed: le32(data, at + 20)? as usize,
+            local: le32(data, at + 42)? as usize,
+        });
+        at += 46
+            + name_length
+            + usize::from(le16(data, at + 30)?)
+            + usize::from(le16(data, at + 32)?);
+    }
+    Some(out)
+}
+
+/// The content of one entry, never more than `max` bytes after inflating.
+pub fn content(data: &[u8], entry: &Entry, max: usize) -> Option<Vec<u8>> {
+    let local = entry.local;
+    if le32(data, local)? != 0x0403_4b50 {
+        return None;
+    }
+    let start =
+        local + 30 + usize::from(le16(data, local + 26)?) + usize::from(le16(data, local + 28)?);
+    let end = start.checked_add(entry.compressed)?.min(data.len());
+    let raw = data.get(start..end)?;
+    match entry.method {
+        0 => Some(raw.to_vec()),
+        8 => {
+            let mut out = Vec::new();
+            let mut inflate = flate2::read::DeflateDecoder::new(raw).take(max as u64 + 1);
+            std::io::Read::read_to_end(&mut inflate, &mut out).ok()?;
+            (out.len() <= max).then_some(out)
+        }
+        _ => None,
+    }
+}

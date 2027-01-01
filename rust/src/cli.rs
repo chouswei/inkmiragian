@@ -14,6 +14,7 @@ use crate::config::DEFAULT_ACCOUNT_HOST;
 use crate::core::PullOpts;
 use crate::errors::{error_body, Error, Refusal, RefusalCode};
 use crate::mcp;
+use crate::mechanism;
 use crate::rename::{env_var, stderr_say, Env, EnvSuffix};
 
 const USAGE: &str = include_str!("usage.txt");
@@ -268,7 +269,19 @@ async fn command(argv: &[String], env: &Env, secrets: &mut Vec<String>) -> Resul
             if p.has("write") && p.has("dry-run") {
                 return Err(usage_error("give --dry-run or --write, not both"));
             }
-            Err(app::not_yet_ported("mechanism digest").into())
+            let text = |k: &str| p.flag(k).map(str::to_owned);
+            let input = mechanism::Input {
+                file_path: p.pos(2).unwrap_or_default().to_owned(),
+                doc_key: text("doc").unwrap_or_default(),
+                session_key: text("session").filter(|s| !s.is_empty()),
+                dry_run: !p.has("write"),
+                prune: p.has("prune"),
+                cross_check_urdf: p.has("cross-check-urdf"),
+                stage_to_solidleaf: p.has("stage"),
+                solidleaf_project: text("project"),
+            };
+            print(&mechanism::digest(&deps, &input).await?);
+            Ok(0)
         }
         "circuit" if b == Some("digest") => {
             let known = [

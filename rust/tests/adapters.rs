@@ -74,6 +74,7 @@ fn deps(root: &std::path::Path, repo: std::path::PathBuf) -> Deps {
         fs: RepoFs { root: repo.clone() },
         run: RepoRunner { root: repo },
         account: account(&root.join("cfg")),
+        env: Default::default(),
     }
 }
 
