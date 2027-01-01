@@ -4,10 +4,10 @@ name: rust
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ["rust/**", "src/**", "test/**", "scripts/**", "package.json", "package-lock.json", ".github/workflows/rust.yml"]
+    paths: ["rust/**", "sysml-models/**", ".gitattributes", "src/**", "test/**", "scripts/**", "package.json", "package-lock.json", ".github/workflows/rust.yml"]
   push:
     branches: [main]
-    paths: ["rust/**", "src/**", "test/**", "scripts/**", "package.json", "package-lock.json", ".github/workflows/rust.yml"]
+    paths: ["rust/**", "sysml-models/**", ".gitattributes", "src/**", "test/**", "scripts/**", "package.json", "package-lock.json", ".github/workflows/rust.yml"]
 concurrency:
   group: rust-${{ github.ref }}
   cancel-in-progress: true
@@ -119,6 +119,6 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: cargo-check-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: cargo-ladder-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
       - run: cargo build --manifest-path rust/Cargo.toml --release
       - run: node scripts/perf-measure.mjs rust/target/release/systemiragian --ladder --max-ratio 3

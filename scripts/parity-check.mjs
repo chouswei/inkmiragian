@@ -52,6 +52,7 @@ await fixture("tool list, schemas and annotations", async (use) => {
     }
     return message.result.tools
       .map((t) => {
+        if (command === RUST) assert.ok(!("memnetEndpoint" in t.inputSchema.properties), `memnetEndpoint on ${t.name}`);
         const properties = { ...t.inputSchema.properties };
         delete properties.memnetEndpoint;
         delete properties.port;
@@ -85,8 +86,10 @@ for (const [name, text, sheets] of [
     assert.equal(node.isError, false, node.text);
     assert.deepEqual(parse(node.text), parse(nodeCli.stdout));
 
-    // Rust refuses, dry and write, with no Node on PATH.
-    const env = await cleanEnv({ PATH: await tmp("empty-path-") });
+    // Rust refuses, dry and write, with no Node on PATH, and reaches no gateway although one is configured.
+    const memnet = use(await silent());
+    const env = await cleanEnv({ PATH: await tmp("empty-path-"), SYSTEMIRAGIAN_GATEWAY_URL: memnet.url, SYSTEMIRAGIAN_GATEWAY_TOKEN: GATEWAY_TOKEN });
+    await configureGateway(env);
     for (const more of [[], ["--write"]]) {
       const r = await cli(RUST, [...argv, ...more], { cwd, env });
       assert.equal(r.code, 1, r.stdout);
@@ -98,6 +101,7 @@ for (const [name, text, sheets] of [
       assert.equal(r.isError, true);
       assert.equal(parse(r.text).code, "notYetPorted");
     }
+    assert.equal(memnet.connections(), 0, "the refusal opened a gateway connection");
     return `${Buffer.byteLength(text)} bytes; Node result sha256 ${sha256(node.text).slice(0, 16)}`;
   });
 }
@@ -222,13 +226,13 @@ await fixture("PCB netlist difference and board-only edit", async (use) => {
 /* ---------- desk adapters (VER-113, INK-R144 to INK-R149) ---------- */
 const MODEL = "package Root {\n  part a;\n}\n";
 const DESKS = {
-  sysmledge: { status: "supported", sync: null, write: "notReadOnly" },
-  atelier: { status: "readOnly", sync: "atelierExportUnavailable", write: "notReadOnly", read: "search" },
-  solidleaf: { status: "faceUnavailable", sync: "solidleafFaceUnavailable", write: "solidleafFaceUnavailable" },
-  copperleaf: { status: "faceUnavailable", sync: "copperleafFaceUnavailable", write: "copperleafFaceUnavailable" },
-  datumleaf: { status: "readOnly", sync: "datumleafExportUnavailable", write: "notReadOnly" },
-  endleaf: { status: "readOnly", sync: "endleafExportUnavailable", write: "notReadOnly", read: "guide" },
-  syngraph: { status: "faceUnavailable", sync: "syngraphFaceUnavailable", write: "syngraphFaceUnavailable" },
+  sysmledge: { nodeWrite: "notReadOnly", status: "supported", sync: null, write: "notReadOnly" },
+  atelier: { nodeWrite: "adapterStub", status: "readOnly", sync: "atelierExportUnavailable", write: "notReadOnly", read: "search" },
+  solidleaf: { nodeWrite: "adapterStub", status: "faceUnavailable", sync: "solidleafFaceUnavailable", write: "solidleafFaceUnavailable" },
+  copperleaf: { nodeWrite: "adapterStub", status: "faceUnavailable", sync: "copperleafFaceUnavailable", write: "copperleafFaceUnavailable" },
+  datumleaf: { nodeWrite: "notReadOnly", status: "readOnly", sync: "datumleafExportUnavailable", write: "notReadOnly" },
+  endleaf: { nodeWrite: "adapterStub", status: "readOnly", sync: "endleafExportUnavailable", write: "notReadOnly", read: "guide" },
+  syngraph: { nodeWrite: "adapterStub", status: "faceUnavailable", sync: "syngraphFaceUnavailable", write: "syngraphFaceUnavailable" },
 };
 const sysmledgeTool = (name, args) =>
   name === "rev_status"
@@ -260,6 +264,7 @@ for (const [name, want] of Object.entries(DESKS)) {
     const nodeSave = await node.server.call("desk_call", save);
     const rustSave = await rust.server.call("desk_call", save);
     assert.equal(nodeSave.isError, true, nodeSave.text);
+    assert.equal(parse(nodeSave.text).code, want.nodeWrite);
     assert.equal(parse(rustSave.text).code, want.write);
     assert.equal(face.calls.length, before, "a save was relayed");
 
@@ -281,7 +286,6 @@ for (const [name, want] of Object.entries(DESKS)) {
       assert.equal(r.text, n.text, `${tool}: result bytes differ`);
       assert.equal(r.isError, n.isError);
     }
-    assert.equal(parse(nodeSave.text).code, want.write);
   });
 }
 
