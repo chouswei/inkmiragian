@@ -216,7 +216,11 @@ async fn persist(
         extra: Map::new(),
     };
     let slug = host_slug(host)?;
-    let tokens = serde_json::json!({ "accessToken": t.access, "refreshToken": t.refresh });
+    // No refreshToken member when there is none, as the Node release stores it.
+    let mut tokens = serde_json::json!({ "accessToken": t.access });
+    if let Some(refresh) = t.refresh {
+        tokens["refreshToken"] = Value::from(refresh);
+    }
     d.store.set(&secret_key(&slug), &tokens.to_string())?;
     save_profile(&d.dir, &profile)?;
     set_current(&d.dir, Some(&slug))?;
