@@ -34,6 +34,7 @@ pub struct AccountDeps {
 pub fn http_client() -> Result<reqwest::Client, Error> {
     reqwest::Client::builder()
         .no_proxy()
+        .timeout(std::time::Duration::from_secs(60))
         .build()
         .map_err(|_| Error::Failed("the HTTPS client could not be started".to_owned()))
 }

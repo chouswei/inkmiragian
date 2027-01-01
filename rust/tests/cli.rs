@@ -263,3 +263,28 @@ fn mcp_stdio_initializes_lists_and_calls_tools() {
     assert_eq!(replies[5]["result"]["isError"], true);
     assert_eq!(replies[6]["error"]["code"], -32601);
 }
+
+#[test]
+fn stamp_verify_never_reads_outside_the_repo() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("repo");
+    std::fs::create_dir_all(repo.join("sysml-models")).unwrap();
+    let outside = dir.path().join("outside.txt");
+    std::fs::write(&outside, "private\n").unwrap();
+    let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "stamp_verify", "arguments": {}}});
+    for path in [outside.to_str().unwrap(), "../outside.txt"] {
+        let stamp = format!("projectId: p\nrev: r\nfile: {path} {}\n", "0".repeat(64));
+        std::fs::write(repo.join("sysml-models/.desk-rev"), stamp).unwrap();
+        let cli = run(&repo, &["stamp", "verify"], "");
+        assert_eq!(
+            (cli.code, error_code(&cli).as_str()),
+            (2, "usage"),
+            "{path}"
+        );
+        let mcp = run(&repo, &["mcp"], &format!("{call}\n"));
+        for out in [cli.stdout, mcp.stdout] {
+            assert!(out.contains("usage") && !out.contains("DRIFT"), "{out}");
+        }
+    }
+}

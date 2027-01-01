@@ -36,6 +36,32 @@ pub struct ToolReply {
     pub is_error: bool,
 }
 
+fn timed_out() -> McpError {
+    McpError::Rpc {
+        code: -32001,
+        message: "Request timed out".to_owned(),
+    }
+}
+
+/// A redirect from https to plain http is never followed: on the same port the credential would go with it.
+fn downgrades(from: &url::Url, to: &url::Url) -> bool {
+    from.scheme() == "https" && to.scheme() != "https"
+}
+
+fn redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        let down = attempt
+            .previous()
+            .last()
+            .is_some_and(|from| downgrades(from, attempt.url()));
+        if down || attempt.previous().len() > 10 {
+            attempt.stop()
+        } else {
+            attempt.follow()
+        }
+    })
+}
+
 pub struct McpClient {
     http: reqwest::Client,
     url: String,
@@ -58,9 +84,11 @@ impl McpClient {
             headers.insert(AUTHORIZATION, value);
         }
         let mut builder = reqwest::Client::builder().no_proxy();
-        if !follow_redirects {
-            builder = builder.redirect(reqwest::redirect::Policy::none());
-        }
+        builder = builder.redirect(if follow_redirects {
+            redirect_policy()
+        } else {
+            reqwest::redirect::Policy::none()
+        });
         let mut client = McpClient {
             http: builder
                 .build()
@@ -86,7 +114,9 @@ impl McpClient {
             client.headers.insert("mcp-protocol-version", version);
         }
         let note = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
-        client.post(&note).await?;
+        tokio::time::timeout(TIMEOUT, client.post(&note))
+            .await
+            .map_err(|_| timed_out())??;
         Ok(client)
     }
 
@@ -137,12 +167,7 @@ impl McpClient {
     ) -> Result<(Value, Option<HeaderValue>), McpError> {
         tokio::time::timeout(TIMEOUT, self.exchange(method, params))
             .await
-            .unwrap_or_else(|_| {
-                Err(McpError::Rpc {
-                    code: -32001,
-                    message: "Request timed out".to_owned(),
-                })
-            })
+            .unwrap_or_else(|_| Err(timed_out()))
     }
 
     async fn exchange(
@@ -239,6 +264,20 @@ impl SseReader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_redirect_never_goes_from_https_to_http() {
+        let url = |s: &str| url::Url::parse(s).unwrap();
+        assert!(downgrades(
+            &url("https://h:8443/mcp"),
+            &url("http://h:8443/mcp")
+        ));
+        assert!(!downgrades(&url("https://h/mcp"), &url("https://h/mcp/")));
+        assert!(!downgrades(
+            &url("http://127.0.0.1/a"),
+            &url("http://127.0.0.1/b")
+        ));
+    }
 
     #[test]
     fn events_split_across_chunks() {

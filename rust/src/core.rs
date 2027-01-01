@@ -629,6 +629,8 @@ pub fn stamp_verify(
             format!("{stamp_path} is a single-file stamp; name the applied file to check"),
         );
     }
+    // The stamp is a file in the repo: a path it lists must not read outside the repo.
+    paths.iter().try_for_each(|p| assert_safe_file(p))?;
     let mut first = None;
     for path in &paths {
         let rev = &stamp.rev;
