@@ -754,7 +754,7 @@ async fn digest_in(
             Ok(base) => asked = Some((project_id, base)),
             // With no face there is nothing to compare or stage, but the MemNet write below still runs.
             Err(Error::Refusal(r)) if r.code == RefusalCode::CopperleafFaceUnavailable => {
-                unreachable_face = Some((project_id, r));
+                unreachable_face = Some(r);
             }
             Err(e) => return Err(e),
         }
@@ -866,11 +866,9 @@ async fn digest_in(
         let id = stage_on(o.copperleaf, proposal).await?;
         staged = Some((id, base.current_rev.clone()));
     }
-    if let Some((project_id, refusal)) = unreachable_face {
-        // The adapter gives the refusal of the staging itself.
-        let asked = json!({ "projectId": project_id, "docKey": doc });
-        let e = o.copperleaf.stage_proposal(&asked).await.err();
-        let e = e.unwrap_or(Error::Refusal(refusal));
+    // With no baseline there is no proposal to stage; the adapter's refusal of the read is the answer.
+    if let Some(refusal) = unreachable_face {
+        let e = Error::Refusal(refusal);
         return Err(if o.gateway.is_some() {
             app::after_memnet(e)
         } else {

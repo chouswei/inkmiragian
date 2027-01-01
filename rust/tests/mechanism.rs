@@ -6,10 +6,45 @@
 #[path = "common/gateway.rs"]
 mod support;
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use support::*;
 use systemiragian::account::{login_with_desk_key, DeskKeyLogin};
-use systemiragian::mechanism::{digest, Input};
+use systemiragian::core::{DeskAdapter, Fut, RemoteStatus};
+use systemiragian::errors::{Refusal, RefusalCode};
+use systemiragian::mechanism::{digest, digest_through, Input};
+
+/// A Solidleaf face that answers the stage with a stale base.
+struct Stale;
+
+impl DeskAdapter for Stale {
+    fn id(&self) -> &'static str {
+        "solidleaf"
+    }
+    fn stamp_path(&self) -> String {
+        unreachable!()
+    }
+    fn applied_path(&self, _: &str) -> String {
+        unreachable!()
+    }
+    fn read_only_calls(&self) -> &'static [&'static str] {
+        unreachable!()
+    }
+    fn status<'a>(&'a self, _: &'a str) -> Fut<'a, RemoteStatus> {
+        unreachable!()
+    }
+    fn export_file<'a>(&'a self, _: &'a str) -> Fut<'a, Vec<u8>> {
+        unreachable!()
+    }
+    fn list_files(&self) -> Fut<'_, Vec<String>> {
+        unreachable!()
+    }
+    fn call_tool<'a>(&'a self, _: &'a str, _: Map<String, Value>) -> Fut<'a, Value> {
+        unreachable!()
+    }
+    fn stage_proposal<'a>(&'a self, _: &'a Value) -> Fut<'a, Value> {
+        Box::pin(async { Err(Refusal::new(RefusalCode::StaleDeskBase, "stale").into()) })
+    }
+}
 
 const GOLDEN: &str = include_str!("golden/mechanism.json");
 
@@ -216,7 +251,9 @@ async fn staging_writes_memnet_and_then_refuses_with_the_solidleaf_adapter_code(
         "solidleafFaceUnavailable"
     );
     assert!(
-        refused.to_string().contains("written to MemNet"),
+        refused.to_string().ends_with(
+            "the solidleaf desk has no face this release can reach; nothing was read or written on that desk (the digest was written to MemNet)"
+        ),
         "{refused}"
     );
     let mut sent = gateway.take();
@@ -227,5 +264,60 @@ async fn staging_writes_memnet_and_then_refuses_with_the_solidleaf_adapter_code(
         assert_eq!(got.stdin, want["stdin"].as_str().unwrap());
     }
     assert_eq!(gateway.left(), 0);
+    assert_eq!(desk.connections(), 0);
+}
+
+#[tokio::test]
+async fn a_refused_stage_leaves_memnet_untouched() {
+    let golden: Value = serde_json::from_str(GOLDEN).unwrap();
+    let run = golden["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "first")
+        .unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let file = work.path().join("hinge.sc");
+    std::fs::write(&file, golden["file"].as_str().unwrap()).unwrap();
+    let config = work.path().join("solidcraft.json");
+    let program = stub(work.path(), "stub-solidcraft.mjs", &config);
+    std::fs::write(&config, run["config"].to_string()).unwrap();
+    let gateway = Gateway::start(GRAPH_ID);
+    // A linked Solidleaf face: nothing may be sent to it.
+    let desk = Silent::start();
+    let d = deps(
+        work.path(),
+        &[
+            ("SOLIDCRAFT_CLI", program.to_str().unwrap()),
+            ("SYSTEMIRAGIAN_GATEWAY_URL", &gateway.url),
+            ("SYSTEMIRAGIAN_GATEWAY_TOKEN", TOKEN),
+        ],
+    );
+    configure(
+        &d,
+        &json!({ "memnetGraphId": GRAPH_ID, "memnetHostAllowlist": ["127.0.0.1"] }),
+    );
+    login_with_desk_key(
+        &d.account,
+        &DeskKeyLogin {
+            desk: "solidleaf",
+            adapter: "solidleaf",
+            face_url: &desk.url(),
+            key: "desk-key-good-0001",
+            project_id: Some("sl-1"),
+        },
+    )
+    .unwrap();
+    let staging = Input {
+        stage_to_solidleaf: true,
+        solidleaf_project: Some("sl-1".to_owned()),
+        ..input(&file, run)
+    };
+    let refused = digest_through(&d, &staging, &Stale).await.unwrap_err();
+
+    assert_eq!(refused.refusal_code(), Some(RefusalCode::StaleDeskBase));
+    let sent: Vec<_> = gateway.take().into_iter().map(|r| r.args).collect();
+    // Only the read of the graph id that opens the gateway: no session and no write.
+    assert_eq!(sent, [["graph", "id"]]);
     assert_eq!(desk.connections(), 0);
 }

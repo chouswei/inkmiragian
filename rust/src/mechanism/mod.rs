@@ -351,6 +351,15 @@ fn word(value: &str, max: usize, extra: &str) -> bool {
 }
 
 pub async fn digest(deps: &Deps, input: &Input) -> Result<Value, Error> {
+    digest_through(deps, input, &adapters::solidleaf_adapter()).await
+}
+
+/// `digest` with the Solidleaf adapter given.
+pub async fn digest_through(
+    deps: &Deps,
+    input: &Input,
+    solidleaf: &dyn DeskAdapter,
+) -> Result<Value, Error> {
     let usage = |m: &str| refuse(RefusalCode::Usage, m);
     if input.file_path.is_empty() {
         return Err(usage("filePath is required"));
@@ -419,6 +428,41 @@ pub async fn digest(deps: &Deps, input: &Input) -> Result<Value, Error> {
         return Ok(Value::Object(result));
     };
 
+    // INK-R98: staging, which goes only through the desk's adapter, comes before any MemNet change, so a refused stage
+    // changes nothing. Only a face this release cannot reach lets the MemNet write go on, and is answered after it.
+    let mut unreachable_face = None;
+    if let Some(project) = project.filter(|_| input.stage_to_solidleaf) {
+        let proposal = SolidleafDigestProposal {
+            project_id: project.to_owned(),
+            // The adapter reads the desk revision it stages against and returns it.
+            base_rev: String::new(),
+            doc_key: input.doc_key.clone(),
+            source_sha256: x.source_sha256.clone(),
+            canonical_graph_hash: hash.clone(),
+            solidcraft_version: x.version.clone(),
+            cad_format_version: x.format.clone(),
+            digest_schema_version: "1",
+            human_save_required: true,
+        };
+        let mut payload =
+            serde_json::to_value(&proposal).map_err(|e| Error::Failed(e.to_string()))?;
+        payload["nodes"] = graph.nodes.iter().map(graph::Node::json).collect();
+        payload["edges"] = graph.edges.iter().map(graph::Edge::json).collect();
+        match solidleaf.stage_proposal(&payload).await {
+            Ok(staged) => {
+                for (to, from) in [
+                    ("stagedProposalId", "proposalId"),
+                    ("stagedBaseRev", "baseRev"),
+                ] {
+                    result.insert(to.to_owned(), js::get(&staged, from).clone());
+                }
+            }
+            Err(e) if e.refusal_code() == Some(RefusalCode::SolidleafFaceUnavailable) => {
+                unreachable_face = Some(e);
+            }
+            Err(e) => return Err(e),
+        }
+    }
     let written = async {
         let (id, limits) = session(&gateway, input, &deps.account.dir).await?;
         let provenance = write::Provenance {
@@ -451,34 +495,8 @@ pub async fn digest(deps: &Deps, input: &Input) -> Result<Value, Error> {
         result.insert(k.to_owned(), v);
     }
 
-    // Staging goes only through the desk's adapter, after the MemNet write, which stands whatever staging answers.
-    if let Some(project) = project.filter(|_| input.stage_to_solidleaf) {
-        let proposal = SolidleafDigestProposal {
-            project_id: project.to_owned(),
-            // The adapter reads the desk revision it stages against and returns it.
-            base_rev: String::new(),
-            doc_key: input.doc_key.clone(),
-            source_sha256: x.source_sha256.clone(),
-            canonical_graph_hash: hash.clone(),
-            solidcraft_version: x.version.clone(),
-            cad_format_version: x.format.clone(),
-            digest_schema_version: "1",
-            human_save_required: true,
-        };
-        let mut payload =
-            serde_json::to_value(&proposal).map_err(|e| Error::Failed(e.to_string()))?;
-        payload["nodes"] = graph.nodes.iter().map(graph::Node::json).collect();
-        payload["edges"] = graph.edges.iter().map(graph::Edge::json).collect();
-        let staged = adapters::solidleaf_adapter()
-            .stage_proposal(&payload)
-            .await
-            .map_err(app::after_memnet)?;
-        for (to, from) in [
-            ("stagedProposalId", "proposalId"),
-            ("stagedBaseRev", "baseRev"),
-        ] {
-            result.insert(to.to_owned(), js::get(&staged, from).clone());
-        }
+    if let Some(refused) = unreachable_face {
+        return Err(app::after_memnet(refused));
     }
     Ok(Value::Object(result))
 }

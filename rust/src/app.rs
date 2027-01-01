@@ -338,7 +338,11 @@ fn linked_project(account: &AccountDeps, adapter: &str) -> Result<Option<String>
 pub(crate) fn after_memnet(e: Error) -> Error {
     match e {
         Error::Refusal(mut r) => {
-            r.message = format!("{} (the digest was written to MemNet)", r.message);
+            let said = r.message.replace(
+                "nothing was read or written",
+                "nothing was read or written on that desk",
+            );
+            r.message = format!("{said} (the digest was written to MemNet)");
             Error::Refusal(r)
         }
         other => other,
