@@ -1,5 +1,7 @@
 //! circuit_digest against the stub PCBCraft, a mock gateway and a mock Copperleaf. The golden file was recorded from
 //! the Node release: its result text and, request by request, what it sent to MemNet and to Copperleaf.
+// The stand-in PC application is a shell script, so these run on Unix only.
+#![cfg(unix)]
 
 #[path = "common/gateway.rs"]
 mod support;
