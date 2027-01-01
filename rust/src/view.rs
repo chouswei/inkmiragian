@@ -179,8 +179,12 @@ where
         page.body.len(),
         page.body
     );
-    let _ = stream.write_all(reply.as_bytes()).await;
-    let _ = stream.shutdown().await;
+    // A client that never reads does not hold its place for ever.
+    let _ = tokio::time::timeout(Duration::from_secs(30), async {
+        let _ = stream.write_all(reply.as_bytes()).await;
+        let _ = stream.shutdown().await;
+    })
+    .await;
 }
 
 /// Answers requests, several at a time, until `stop` ends.
@@ -191,17 +195,26 @@ where
 {
     let mut open: Vec<Pin<Box<dyn Future<Output = ()> + '_>>> = Vec::new();
     let mut stop = std::pin::pin!(stop);
+    // Set after a failed accept, so a lasting failure does not spin.
+    let mut pause: Option<Pin<Box<tokio::time::Sleep>>> = None;
     std::future::poll_fn(|cx| {
         if stop.as_mut().poll(cx).is_ready() {
             return Poll::Ready(());
         }
         // A bounded number of open requests; more wait in the listen queue.
-        while open.len() < 32 {
+        if pause
+            .as_mut()
+            .is_some_and(|p| p.as_mut().poll(cx).is_ready())
+        {
+            pause = None;
+        }
+        while pause.is_none() && open.len() < 32 {
             match listener.poll_accept(cx) {
                 Poll::Ready(Ok((stream, _))) => open.push(Box::pin(answer(stream, &route))),
                 Poll::Ready(Err(_)) => {
-                    cx.waker().wake_by_ref();
-                    break;
+                    let mut wait = Box::pin(tokio::time::sleep(Duration::from_millis(100)));
+                    let _ = wait.as_mut().poll(cx);
+                    pause = Some(wait);
                 }
                 Poll::Pending => break,
             }

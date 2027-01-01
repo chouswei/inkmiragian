@@ -246,7 +246,8 @@ async fn ver_133_supported_operations_run_without_a_human_and_change_no_record()
     std::fs::write(&config, run["config"].to_string()).unwrap();
     let pcbcraft = stub(work.path(), "stub-pcbcraft.mjs", &config);
 
-    let document = work.path().join("hinge.sc");
+    std::fs::create_dir_all(work.path().join("mech")).unwrap();
+    let document = work.path().join("mech").join("hinge.sc");
     let golden: Value = serde_json::from_str(include_str!("golden/mechanism.json")).unwrap();
     std::fs::write(&document, golden["file"].as_str().unwrap()).unwrap();
     let config = work.path().join("solidcraft.json");

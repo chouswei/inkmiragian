@@ -149,14 +149,27 @@ impl AtelierReader {
     }
 }
 
+/// The public face, or a face on this machine.
+fn takes_ticket(face_url: &str) -> bool {
+    let (Ok(face), Ok(public)) = (url::Url::parse(face_url), url::Url::parse(ATELIER_FACE_URL))
+    else {
+        return false;
+    };
+    face.origin() == public.origin() || matches!(face.host_str(), Some("127.0.0.1" | "localhost"))
+}
+
 /// INK-R153: the Atelier desk behind the desk port: read calls only, no export.
 pub struct AtelierDesk(AtelierReader);
 
 pub async fn connect_desk(r: &ResolvedDesk, store: &dyn SecretStore) -> Result<AtelierDesk, Error> {
-    let ticket = store
-        .get(ATELIER_TICKET_NAME)?
-        .map(|t| t.trim().to_owned())
-        .filter(|t| !t.is_empty());
+    // INK-R153: the stored ticket goes to the Atelier public face only, never to another address a link names.
+    let ticket = match takes_ticket(&r.link.face_url) {
+        true => store
+            .get(ATELIER_TICKET_NAME)?
+            .map(|t| t.trim().to_owned())
+            .filter(|t| !t.is_empty()),
+        false => None,
+    };
     Ok(AtelierDesk(
         open(&r.link.face_url, r.bearer.clone(), ticket).await?,
     ))
@@ -200,5 +213,21 @@ impl DeskAdapter for AtelierDesk {
             let ticket = self.0.ticket.as_deref().unwrap_or_default();
             redact(&reply, &[self.0.key.as_str(), ticket])
         })
+    }
+}
+
+#[cfg(test)]
+mod ticket_tests {
+    use super::takes_ticket;
+
+    #[test]
+    fn ink_r153_the_stored_ticket_goes_to_the_public_face_or_this_machine_only() {
+        assert!(takes_ticket("https://atelier.inkmirage.xyz/mcp"));
+        assert!(takes_ticket("http://127.0.0.1:9/mcp"));
+        assert!(!takes_ticket("https://other.example/mcp"));
+        assert!(!takes_ticket("http://atelier.inkmirage.xyz/mcp"));
+        assert!(!takes_ticket(
+            "https://atelier.inkmirage.xyz.other.example/mcp"
+        ));
     }
 }

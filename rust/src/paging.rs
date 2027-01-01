@@ -12,7 +12,7 @@ use crate::stamp::sha256_hex;
 pub const PAGE_LIMIT: usize = 256 * 1024;
 /// How many paged results are held, and how much text in all.
 const HELD: usize = 8;
-const HELD_BYTES: usize = 64 * 1024 * 1024;
+const HELD_BYTES: usize = 16 * 1024 * 1024;
 /// Room for the page numbers to be longer than in the measured envelope.
 const SLACK: usize = 64;
 

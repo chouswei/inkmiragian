@@ -271,6 +271,14 @@ pub async fn export_for_review(deps: &Deps, file_path: &str, to: &str) -> Result
     std::fs::create_dir(&dir)
         .map_err(|_| refuse(RefusalCode::Usage, "an export needs a new directory"))?;
     let dir = std::fs::canonicalize(dir)?;
+    let project = std::fs::canonicalize(&file)?;
+    if project.parent().is_some_and(|p| dir.starts_with(p)) {
+        let _ = std::fs::remove_dir(&dir);
+        return Err(refuse(
+            RefusalCode::Usage,
+            "an export goes outside the project",
+        ));
+    }
     let target = dir.join("review.urdf");
     let done = async {
         let mut cad = solidcraft::open(&program, &file, Some(&dir)).await?;
