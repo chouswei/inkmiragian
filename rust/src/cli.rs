@@ -274,7 +274,7 @@ async fn command(argv: &[String], env: &Env, secrets: &mut Vec<String>) -> Resul
             let input = mechanism::Input {
                 file_path: p.pos(2).unwrap_or_default().to_owned(),
                 doc_key: text("doc").unwrap_or_default(),
-                session_key: text("session").filter(|s| !s.is_empty()),
+                session_key: text("session"),
                 dry_run: !p.has("write"),
                 prune: p.has("prune"),
                 cross_check_urdf: p.has("cross-check-urdf"),
@@ -323,7 +323,7 @@ async fn command(argv: &[String], env: &Env, secrets: &mut Vec<String>) -> Resul
                 file_path: p.pos(2).unwrap_or_default().to_owned(),
                 doc_key: text("doc").unwrap_or_default(),
                 operation: text("operation"),
-                session: text("session").filter(|s| !s.is_empty()),
+                session: text("session"),
                 dry_run: Some(!p.has("write")),
                 prune: p.has("prune"),
                 include_step: p.has("include-step"),

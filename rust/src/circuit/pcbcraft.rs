@@ -52,8 +52,9 @@ fn find(env: &Env) -> Option<PathBuf> {
     let home = env
         .get("HOME")
         .or_else(|| env.get("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_default();
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from);
+    let in_home = |dir: &str| home.as_ref().map(|h| h.join(dir));
     let places: Vec<PathBuf> = if cfg!(windows) {
         ["LOCALAPPDATA", "ProgramFiles"]
             .iter()
@@ -63,16 +64,17 @@ fn find(env: &Env) -> Option<PathBuf> {
     } else if cfg!(target_os = "macos") {
         vec![
             "/Applications/PCBCraft.app/Contents/MacOS".into(),
-            home.join("Applications/PCBCraft.app/Contents/MacOS"),
             "/usr/local/bin".into(),
             "/opt/homebrew/bin".into(),
         ]
+        .into_iter()
+        .chain(in_home("Applications/PCBCraft.app/Contents/MacOS"))
+        .collect()
     } else {
-        vec![
-            home.join(".local/bin"),
-            "/usr/local/bin".into(),
-            "/opt/pcbcraft".into(),
-        ]
+        in_home(".local/bin")
+            .into_iter()
+            .chain(["/usr/local/bin".into(), "/opt/pcbcraft".into()])
+            .collect()
     };
     let name = if cfg!(windows) {
         "pcbcraft-cli.exe"

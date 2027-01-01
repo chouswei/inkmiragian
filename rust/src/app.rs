@@ -49,6 +49,7 @@ impl Runner for RepoRunner {
             let out = tokio::process::Command::new(cmd)
                 .args(args)
                 .current_dir(&self.root)
+                .env_remove(GATEWAY_TOKEN_ENV)
                 .stdin(std::process::Stdio::null())
                 .output()
                 .await

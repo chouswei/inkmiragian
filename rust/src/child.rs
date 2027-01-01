@@ -1,6 +1,7 @@
 //! Drives the user's own SolidCraft and PCBCraft command lines. Every start is an argument list with no shell, every
 //! wait is bounded, output is capped at 64 MB and a child that runs over either limit is killed.
 
+use crate::config::GATEWAY_TOKEN_ENV;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -64,6 +65,7 @@ pub async fn run_cli(program: &Path, args: &[&str], limit: Duration) -> (i64, St
     let failed = (-1, String::new());
     let spawned = Command::new(program)
         .args(args)
+        .env_remove(GATEWAY_TOKEN_ENV)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -294,4 +296,24 @@ pub fn parts(result: &Value) -> (Option<&str>, Option<&str>) {
             .and_then(|p| p[field].as_str())
     };
     (first("text", "text"), first("image", "data"))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::app::RepoRunner;
+    use crate::core::Runner;
+
+    #[tokio::test]
+    async fn the_gateway_credential_is_not_handed_to_child_processes() {
+        std::env::set_var(GATEWAY_TOKEN_ENV, "not-for-children");
+        let args = ["-c", "printf %s \"${SYSTEMIRAGIAN_GATEWAY_TOKEN-unset}\""];
+        let out = run_cli(Path::new("/bin/sh"), &args, Duration::from_secs(10)).await;
+        assert_eq!(out, (0, "unset".to_owned()));
+        let repo = RepoRunner {
+            root: PathBuf::from("/"),
+        };
+        let owned: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+        assert_eq!(repo.run("/bin/sh", &owned).await.unwrap(), "unset");
+    }
 }
