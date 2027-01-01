@@ -35,11 +35,18 @@ package InkmiragianDeploy {
     attribute viaHttps : Boolean = false;
   }
   part def SchematicDigestPackage :> Node {
-    doc /* The schematic-digest npm package, called in process by schematic_digest. It owns the local memnet serve, started by schematic-digest memnet up (INK-R58). */
+    doc /* Reference package for the Node release: the Rust build ports its schematic reader to Rust and never spawns Node (INK-R58). The Node release remains the supported path for schematic digests until the Rust reader passes parity. */
   }
   part def ToSchematicDigest :> Link {
-    doc /* In-process library call from schematic_digest to the schematic-digest package (INK-R58). */
+    doc /* Only the Node release calls the schematic-digest package in process. The Rust build ports the reader and has no call to this package (INK-R58). */
     attribute viaHttps : Boolean = false;
+  }
+
+  part def SharedMemNetGateway :> Node {
+    doc /* The one MemNet gateway shared by all SysteMirage products. systemiragian reaches the user's own MemNet only through it, on loopback or on the user's own tailnet host, after the host allowlist and graph id checks (INK-R32, INK-R83). Derived from inkmirage-platform@95fcc9ec58315c44e7fe9a9bef8b89039c1e1d63 SM-R-22. */
+  }
+  part def ToSharedMemNetGateway :> Link {
+    doc /* MemNet reads and writes of the digests, graph_view and lesson storage, only to the shared MemNet gateway (INK-R83, INK-R91, INK-R139, INK-R140). */
   }
 
   part def GitHostNode :> Node {
@@ -73,6 +80,8 @@ package InkmiragianDeploy {
     part atelierViewLink : LoopbackViewHttp;
     part schematicDigestPackage : SchematicDigestPackage { :>> name = "schematic-digest package"; }
     part schematicDigestLink : ToSchematicDigest;
+    part memnetGateway : SharedMemNetGateway { :>> name = "shared MemNet gateway"; }
+    part memnetGatewayLink : ToSharedMemNetGateway;
     part gitHost : GitHostNode { :>> name = "git remote"; }
     part ci : CiRunner { :>> name = "CI"; }
     part agentLink : LoopbackStdio;

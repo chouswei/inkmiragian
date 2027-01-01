@@ -86,10 +86,10 @@ package InkmiragianBehaviour {
   }
 
   action def SchematicDigestFlow {
-    doc /* INK-R48, INK-R58. Thin tool: hand the call to the schematic-digest package and return its result. */
-    action callPackage;     /* digestSchematic of the schematic-digest package, same input */
-    action returnResult;    /* package result or refusal, unchanged; no session id */
-    first callPackage then returnResult;
+    doc /* INK-R48, INK-R58, INK-R83. Read the schematic with the Rust schematic reader, calling no Node package; until that reader passes parity, refuse with notYetPorted. Every MemNet read or write goes only through the shared MemNet gateway. */
+    action readSchematic;   /* Rust schematic reader, same input; refuses with notYetPorted until parity; a write uses only the shared MemNet gateway */
+    action returnResult;    /* Rust reader result or refusal, matching the reference output; no session id */
+    first readSchematic then returnResult;
   }
 
   action def AtelierScoreFlow {

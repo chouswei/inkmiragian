@@ -131,7 +131,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
-    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for schematic_digest, the local memnet serve on 127.0.0.1 (INK-R49), and, for mechanism_digest and circuit_digest, the user loopback or authenticated tailnet MemNet endpoint (INK-R83, INK-R91), and, for report_feedback and systemiragian feedback, the systemiragian feedback server set by the SYSTEMIRAGIAN_FEEDBACK_URL configuration, which has no default (INK-R115, INK-R130), and, for lesson storage and transfer, the user's MemNet on the user's PC over 127.0.0.1 (INK-R139, INK-R140). No outbound call, redirect or fallback SHALL connect directly to the online MemNet, over the tailnet, loopback or the public web; the user's online graph SHALL be reached only through the product desks (INK-R140). Every connection to a MemNet SHALL pass both the host allowlist check and the graph id check of INK-R83. */
+    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for every MemNet read or write of schematic_digest, mechanism_digest, circuit_digest, graph_view and lesson storage and transfer, the shared MemNet gateway (INK-R49, INK-R83, INK-R91, INK-R108, INK-R139, INK-R140), and, only for the npm wrapper downloading release binaries and their checksums, the GitHub Releases of sysci-labs/systemiragian and its download hosts over HTTPS (INK-R34), and, for report_feedback and systemiragian feedback, the systemiragian feedback server set by the SYSTEMIRAGIAN_FEEDBACK_URL configuration, which has no default (INK-R115, INK-R130). No outbound call, redirect or fallback SHALL connect directly to a MemNet engine, including a private or per-product memnet serve, or directly to the online MemNet, over the tailnet, loopback or the public web; the user's online graph SHALL be reached only through the product desks (INK-R140). Every connection to a MemNet SHALL go to the shared MemNet gateway and SHALL pass both the host allowlist check and the graph id check of INK-R83, applied at that gateway. */
     doc /* Reason: updated 2026-12-28 (owner decision) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
   }
@@ -294,8 +294,40 @@ package InkmiragianRequirements {
 
   /* ---------- Build and release ---------- */
   requirement <'INK-R34'> Packaging : InkReq {
-    doc /* inkmiragian SHALL be TypeScript on Node 22 or newer, published for npx, using the official MCP SDK for stdio, and reusing the SysMLEdge client core where licence allows (open question OQ-3). */
-    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01"); :>> group = "release";
+    doc /* systemiragian SHALL be implemented in Rust and shipped as one self-contained binary per operating system for Windows, macOS and Linux, needing no Node or other language runtime on the user's PC; the MCP server SHALL remain stdio. */
+    requirement releaseTargets {
+      doc /* The release binaries SHALL be built for x86_64-pc-windows-msvc and aarch64-pc-windows-msvc on Windows, x86_64-apple-darwin and aarch64-apple-darwin on macOS, and x86_64-unknown-linux-musl and aarch64-unknown-linux-musl on Linux. */
+    }
+    requirement staticLinking {
+      doc /* Each release binary SHALL link its dependencies statically; a macOS binary MAY link the macOS system libraries dynamically, because macOS does not support fully static binaries. */
+    }
+    requirement distributionChannel {
+      doc /* The Rust release binaries SHALL be published on the GitHub Releases of https://github.com/sysci-labs/systemiragian, which is their source, together with a sha256 checksum for each binary. */
+    }
+    requirement npmWrapper {
+      doc /* From the first Rust release, the npm package systemiragian of INK-R111 SHALL be a thin wrapper that keeps the existing npm and npx install path, fetches the binary for the user's operating system and architecture from the GitHub Release of the same version, and verifies its sha256 checksum before installing or running it. */
+      requirement refuseUnverified {
+        doc /* When the sha256 checksum is missing or does not match, the npm wrapper SHALL refuse, discard the downloaded binary and neither install nor run it. */
+      }
+      requirement forwardCommands {
+        doc /* The npm wrapper SHALL forward the systemiragian command and the inkmiragian CLI alias of INK-R113 to the verified binary, preserving arguments, standard input, standard output, standard error and exit codes. */
+      }
+      requirement legacyNpm {
+        doc /* The final legacy inkmiragian npm package of INK-R121 SHALL remain version 0.5.0, deprecated, and pinned to systemiragian 0.5.0; it SHALL NOT be republished as the Rust wrapper, and users of that legacy package install or run the npm package systemiragian to receive the Rust release. */
+      }
+    }
+    requirement firstRustRelease {
+      doc /* The first Rust release SHALL be version 0.6.0 and SHALL ship unsigned binaries with their sha256 checksums. */
+    }
+    requirement fullReleaseGate {
+      doc /* Version 1.0.0 SHALL be reserved for a Rust release that has reached full parity with the Node release, including schematic_digest (INK-R58, INK-R142), and whose release binaries are signed on Windows and signed and notarized on macOS. */
+      doc /* Reason: The owner decides the cost of signing and notarization when the 1.0.0 release is prepared. */
+    }
+    requirement nodeUntilParity {
+      doc /* The Node release SHALL stay available while the Rust port proceeds, and SHALL remain the supported path for schematic digests until the Rust schematic reader passes parity (INK-R58). */
+    }
+    doc /* Reason: Owner view that a Rust implementation is a good idea. Rust gives one binary per operating system with no runtime to install. The earlier text required TypeScript on Node 22 or newer, published for npx, the official MCP SDK for stdio, and reuse of the SysMLEdge client core where the licence allows (open question OQ-3); the stdio MCP surface stays (INK-R02). */
+    :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01", "VER-116", "VER-117"); :>> group = "release";
   }
   requirement <'INK-R35'> ExamG : InkReq {
     doc /* No release before sandbox exam G passes with evidence in evidence/G.txt, on a loopback sandbox with throwaway keys and a local bare remote. */
@@ -316,20 +348,20 @@ package InkmiragianRequirements {
     requirement previousBehaviour {
       doc /* inkmiragian SHALL offer schematic_digest as its seventh MCP tool, and inkmiragian schematic digest <file> as the CLI command with the same result, reading an Autodesk Fusion / Eagle schematic (.sch XML) into a MemNet circuit graph. */
     }
-    doc /* Thin tool: schematic_digest calls the schematic-digest package and returns its result unchanged (INK-R58). */
+    doc /* The Rust build reads schematics with its own Rust reader and reproduces the result of the schematic-digest package (INK-R58). */
     doc /* Reason: owner idea relayed 2026-12-29, edit the circuit in the knowledge graph, then project it as an Endleaf circuits document; owner decision places it inside inkmiragian. */
-    doc /* Reason: Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. Existing compact outputs: schematic digest counts and warnings (INK-R48, INK-R58), mechanism graphs without raw CAD geometry (INK-R78, INK-R81), circuit graphs and netlist differences (INK-R89, INK-R92, INK-R93), desk status and diffs (INK-R06, INK-R07), and compact refusals (INK-R27). desk_pull still writes the requested desk files to the user's project (INK-R08); schematic_digest still returns the unchanged compact result of the schematic-digest package (INK-R58). */
+    doc /* Reason: Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. Existing compact outputs: schematic digest counts and warnings (INK-R48, INK-R58), mechanism graphs without raw CAD geometry (INK-R78, INK-R81), circuit graphs and netlist differences (INK-R89, INK-R92, INK-R93), desk status and diffs (INK-R06, INK-R07), and compact refusals (INK-R27). desk_pull still writes the requested desk files to the user's project (INK-R08); the Rust schematic_digest reproduces the compact result of the schematic-digest package (INK-R58). */
     requirement inputs : InkReq {
-      doc /* schematic_digest SHALL take file, doc, optional session, dryRun (default true) and prune (default false), and an optional local serve port. */
+      doc /* schematic_digest SHALL take file, doc, optional session, dryRun (default true) and prune (default false), and receives the shared MemNet gateway URL as gatewayUrl and the gateway credential from the user's configuration or environment (INK-R83). The former servePort input and --port flag of schematic_digest and systemiragian schematic digest are removed. */
     }
     requirement dryRunOption : InkReq {
       doc /* With dryRun true, schematic_digest SHALL parse the file and return counts, warnings and the source sha256, and SHALL NOT connect to MemNet. */
     }
     requirement sessionRequired : InkReq {
-      doc /* With dryRun false and no session given, the schematic-digest package SHALL reuse the session stored for this doc, or open one on its own local memnet serve; the sessionRequired refusal then applies only when that session cannot be opened. */
+      doc /* With dryRun false and no session given, the Rust schematic reader SHALL reuse the session stored for this doc, or open one on the user's MemNet through the shared MemNet gateway (INK-R83); the sessionRequired refusal then applies only when that session cannot be opened. */
     }
     requirement noSessionLifecycle : InkReq {
-      doc /* schematic_digest SHALL NOT close a MemNet session; the schematic-digest package MAY open its session with the circuit SCHEMA map and MAY opt that session into raised rows. */
+      doc /* schematic_digest SHALL NOT close a MemNet session; the Rust schematic reader MAY open its session with the circuit SCHEMA map and MAY opt that session into raised rows. */
     }
     requirement missingLabels : InkReq {
       doc /* When the target session lacks a circuit node label, schematic_digest SHALL refuse and return the SCHEMA map lines to use, writing nothing. */
@@ -341,66 +373,72 @@ package InkmiragianRequirements {
   }
 
   requirement <'INK-R49'> LocalMemNetServeWrite : InkReq {
-    doc /* Moved to the schematic-digest package, requirement SD-R03 of its model. inkmiragian SHALL meet this requirement by calling that package through schematic_digest (INK-R58), and SHALL NOT implement it itself. */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R03 of its model. The Rust build SHALL write schematic digests to the user's MemNet only through the shared MemNet gateway (INK-R58, INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-22"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R50'> SchematicGraphSchema : InkReq {
-    doc /* Moved to the schematic-digest package, requirement SD-R04 of its model. inkmiragian SHALL meet this requirement by calling that package through schematic_digest (INK-R58), and SHALL NOT implement it itself. */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R04 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R51'> SchematicReimportIdempotent : InkReq {
-    doc /* Moved to the schematic-digest package, requirement SD-R05 of its model. inkmiragian SHALL meet this requirement by calling that package through schematic_digest (INK-R58), and SHALL NOT implement it itself. */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R05 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-22"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R52'> SchematicNoGeometry : InkReq {
-    doc /* Moved to the schematic-digest package, requirement SD-R06 of its model. inkmiragian SHALL meet this requirement by calling that package through schematic_digest (INK-R58), and SHALL NOT implement it itself. */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R06 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R53'> SchematicCoverage : InkReq {
-    doc /* Moved to the schematic-digest package, requirement SD-R07 of its model. inkmiragian SHALL meet this requirement by calling that package through schematic_digest (INK-R58), and SHALL NOT implement it itself. */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R07 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R54'> SchematicFixturePrivacy : InkReq {
-    doc /* Moved to the schematic-digest package, requirement SD-R08 of its model. inkmiragian SHALL meet this requirement by calling that package through schematic_digest (INK-R58), and SHALL NOT implement it itself. */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R08 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R55'> SchematicRaisedRowCap : InkReq {
-    doc /* Moved to the schematic-digest package, requirement SD-R09 of its model. inkmiragian SHALL meet this requirement by calling that package through schematic_digest (INK-R58), and SHALL NOT implement it itself. */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R09 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-23"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R56'> LocalMemNetLifecycle : InkReq {
-    doc /* Moved to the schematic-digest package, requirement SD-R10 of its model. inkmiragian SHALL meet this requirement by calling that package through schematic_digest (INK-R58), and SHALL NOT implement it itself. */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R10 of its model. The Rust build SHALL NOT start, stop or configure a memnet serve and SHALL reach the user's MemNet only through the shared MemNet gateway (INK-R58, INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-24"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R57'> SchematicSessionReuse : InkReq {
-    doc /* Moved to the schematic-digest package, requirement SD-R11 of its model. inkmiragian SHALL meet this requirement by calling that package through schematic_digest (INK-R58), and SHALL NOT implement it itself. */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R11 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-25"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R58'> SchematicDigestDependency : InkReq {
-    doc /* inkmiragian SHALL depend on the schematic-digest npm package and SHALL implement schematic_digest, and inkmiragian schematic digest, as a thin call to its library API digestSchematic. */
-    doc /* Reason: the schematic digester lives in its own public package. */
+    doc /* The Rust build of systemiragian SHALL port the schematic reader of the schematic-digest package to Rust and SHALL implement schematic_digest and systemiragian schematic digest with that Rust reader. */
+    doc /* Reason: the schematic digester is defined by its own public package, whose results are the reference for the Rust reader. One self-contained Rust binary needs no Node runtime. */
+    requirement neverSpawnNode {
+      doc /* The Rust build SHALL NOT spawn Node, depend on Node or fall back to the Node release for schematic_digest or any other operation. */
+    }
+    requirement transitionRefusal {
+      doc /* Until the Rust schematic reader passes the parity verification of INK-R142, the Node release SHALL remain the supported path for schematic digests, and the Rust build SHALL refuse both schematic_digest and systemiragian schematic digest, in dry runs and writes, with the refusal code notYetPorted and a message telling the user to use the Node release, without reading or writing MemNet. */
+    }
     requirement sameInterface : InkReq {
-      doc /* schematic_digest SHALL keep its input and result unchanged, including rowCap, and SHALL return the package result unchanged. */
+      doc /* After the Rust schematic reader passes parity, schematic_digest SHALL keep its input and result unchanged, including rowCap, except for the shared gateway exception of INK-R142, and SHALL return the same result as the schematic-digest package. */
     }
     requirement passRefusals : InkReq {
-      doc /* schematic_digest SHALL pass the package refusal code and message through unchanged. */
+      doc /* After the Rust schematic reader passes parity, schematic_digest SHALL return the same refusal codes and messages as the schematic-digest package, except for the shared gateway exception of INK-R142. */
     }
     requirement noOwnServe : InkReq {
-      doc /* inkmiragian SHALL NOT start, stop or configure a memnet serve, and SHALL NOT offer memnet up, down or status; those belong to schematic-digest memnet up, down and status. */
+      doc /* systemiragian SHALL NOT start, stop or configure a memnet serve, and SHALL NOT offer memnet up, down or status. systemiragian SHALL reach the user's MemNet only through the shared MemNet gateway (INK-R83). */
     }
-    requirement noOwnState : InkReq {
-      doc /* inkmiragian SHALL NOT keep its own schematic session state file; the package keeps it. */
+    requirement sessionState : InkReq {
+      doc /* The Rust schematic reader SHALL reuse the existing schematic session state kept per document by the schematic-digest package, in the same format, so that sessions recorded by the Node release remain usable. */
     }
-    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-26"); :>> group = "schematic-digest";
+    :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-26", "VER-115"); :>> group = "schematic-digest";
   }
 
   /* ---------- Atelier score mode (S1 full score, owner pick 2026-12-29) ---------- */
@@ -732,7 +770,7 @@ package InkmiragianRequirements {
     subject client : InkmiragianInterfaces::McpToolSet;
     attribute requirementId : String = "INK-R139";
     doc /* systemiragian shall let the user store the validated results and lessons of each pass in their own local MemNet graph and retrieve them unchanged at the start of every step of the next pass, together with the results and lessons of earlier passes. */
-    doc /* Reason: Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Existing digests keep design graphs in the user's MemNet (INK-R48, INK-R49, INK-R78, INK-R83 and INK-R91), and graph_view reads that graph offline (INK-R108); none of those requirements keeps validated results and lessons or serves them to the next pass. The user's local MemNet stays on the user's PC, and credentials remain excluded (INK-R17). Lessons move between this local graph and the user's online desks only as INK-R140 states. */
+    doc /* Reason: Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Existing digests keep design graphs in the user's MemNet (INK-R48, INK-R49, INK-R78, INK-R83 and INK-R91), and graph_view reads that graph offline (INK-R108); none of those requirements keeps validated results and lessons or serves them to the next pass. The user's local MemNet stays on the user's PC and is reached only through the shared MemNet gateway (INK-R83), and credentials remain excluded (INK-R17). Lessons move between this local graph and the user's online desks only as INK-R140 states. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-103");
     :>> group = "local-graph";
@@ -750,10 +788,10 @@ package InkmiragianRequirements {
       doc /* systemiragian SHALL read the user's own lessons from the chosen product desk through that desk's own MCP or other read interface and SHALL store the unchanged lessons in the user's local MemNet (INK-R139). */
     }
     requirement ownGraphCheck {
-      doc /* Before sending a lesson from the local MemNet or storing a lesson read from a product desk into it, systemiragian SHALL confirm that the local MemNet is the user's own graph by both the host allowlist check and the graph id check of INK-R83. If either check fails, systemiragian SHALL refuse and send no lesson or graph content to any MemNet or desk and change neither graph. */
+      doc /* Before sending a lesson from the local MemNet or storing a lesson read from a product desk into it, systemiragian SHALL reach the local MemNet only through the shared MemNet gateway and SHALL confirm that it is the user's own graph by both the host allowlist check and the graph id check of INK-R83, applied at that gateway. If either check fails, systemiragian SHALL refuse and send no lesson or graph content to any MemNet or desk and change neither graph. */
     }
     requirement noFallback {
-      doc /* When the product desk is unavailable or refuses a lesson transfer, or answers with a redirect, systemiragian SHALL refuse with a code, SHALL write neither graph and SHALL NOT follow the redirect or fall back to any direct connection to the online MemNet. */
+      doc /* When the product desk is unavailable or refuses a lesson transfer, or answers with a redirect, systemiragian SHALL refuse with a code, SHALL write neither graph and SHALL NOT follow the redirect or fall back to any direct connection to the online MemNet or to a MemNet engine. */
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-104");
@@ -776,6 +814,36 @@ package InkmiragianRequirements {
     :>> group = "performance";
   }
 
+
+  /* ---------- Rust implementation parity ---------- */
+  requirement <'INK-R142'> RustBehaviourParity : InkReq {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    attribute requirementId : String = "INK-R142";
+    doc /* The Rust build of systemiragian shall keep the behaviour and interfaces of the Node release unchanged for the user and for agents, with one named exception for reaching MemNet through the shared MemNet gateway. */
+    doc /* Reason: A change of implementation language must not change what users and agents see. The Node release stays supported until parity is shown (INK-R34). */
+    requirement sameInterfaces {
+      doc /* The Rust build SHALL keep the MCP tool names, input and result schemas and annotations, the CLI commands, flags, output and exit codes, the refusal codes, the digest output formats including digestSchemaVersion, the lesson bridge, the own-graph checks, credential redaction, the feedback tool and the human-gated Save rule unchanged from the Node release, except as the shared gateway exception below states. */
+    }
+    requirement sameTestCorpus {
+      doc /* The Rust build SHALL pass the behavioural test corpus of the Node release, run as black-box tests against the built binary on every release target (INK-R34). */
+    }
+    requirement identicalDigestOutput {
+      doc /* On the reference digest fixtures, the Rust build SHALL produce digest output byte-identical to the Node release, for schematic_digest, mechanism_digest, circuit_digest and graph_view JSON. */
+    }
+    requirement schematicTransition {
+      doc /* From 0.6.0 until the Rust schematic reader passes parity, the Rust build SHALL refuse schematic_digest and systemiragian schematic digest with notYetPorted (INK-R58); these two interfaces SHALL reach full parity before 1.0.0. Parity checks of a Rust build before that point SHALL expect this refusal and SHALL apply the result comparison to every other interface. */
+    }
+    requirement sharedGatewayException {
+      doc /* Shared gateway exception: the Rust build SHALL use the shared MemNet gateway as its only MemNet target. It SHALL replace the servePort input of schematic_digest, its CLI --port flag, and the memnetEndpoint inputs of mechanism_digest and circuit_digest and their CLI --endpoint flag with gatewayUrl and a gateway credential, both taken from the user's configuration or the environment, with no loopback default and with no default MemNet target of any kind. If gatewayUrl is unset, the operation needing MemNet SHALL refuse with gatewayUrlUnset; if the credential is unset, it SHALL refuse with gatewayCredentialUnset (INK-R83). */
+      doc /* Reason: Derived from inkmirage-platform@95fcc9ec58315c44e7fe9a9bef8b89039c1e1d63 SM-R-22, which requires every SysteMirage product and desk to reach MemNet only through the one shared MemNet gateway and forbids a private or per-product engine process. */
+    }
+    requirement parityLimits {
+      doc /* TBD: the size of the reference fixture set, and any latency or memory comparison between the two builds (INK-R141). */
+    }
+    :>> method = InkmiragianInterfaces::VerificationMethod::test;
+    :>> verifiedBy = ("VER-113", "VER-114", "VER-115");
+    :>> group = "release";
+  }
 }
 
 
@@ -803,7 +871,7 @@ package SystemiragianLocalLessonsVerification {
     objective {
       verify SchematicDigestTool;
     }
-    doc /* Use fixtures with a large source schematic, mechanism, circuit, desk file and history. Call each digest tool and the read-only desk status and diff tools with default inputs: confirm the responses contain digest summaries, differences or graph nodes and relations, and do not contain the whole source files or histories. Make one file on the desk differ from the local file and confirm desk_diff returns that difference. Confirm schematic_digest still returns the schematic-digest package result unchanged. */
+    doc /* Use fixtures with a large source schematic, mechanism, circuit, desk file and history. Call each digest tool and the read-only desk status and diff tools with default inputs: confirm the responses contain digest summaries, differences or graph nodes and relations, and do not contain the whole source files or histories. Make one file on the desk differ from the local file and confirm desk_diff returns that difference. Until the Rust schematic reader passes parity, confirm the Rust schematic_digest refuses with notYetPorted; after parity, confirm the Rust schematic reader returns the same result as the recorded schematic-digest reference. */
   }
 
   verification def <'VER-110'> VerifyGoodCodeChanges {
@@ -829,4 +897,44 @@ package SystemiragianLocalLessonsVerification {
     }
     doc /* Inspect the model for the digest, diff and graph-slice algorithms and their complexity bounds, and trace each to its implementing code. Run a digest, a repeated digest of unchanged input, desk_diff and a graph-slice query against instrumented fixtures that contain a large unrelated graph, unrelated files and a long history. Confirm that the repeated digest uses recorded content hashes, that desk_diff and the graph-slice query return the expected result, and that whenever a graph query suffices the operation queries the graph rather than scanning whole files or histories. Measure the work as the fixture grows and confirm it stays within the TBD complexity bounds once they are decided. */
   }
+
+  verification def <'VER-113'> VerifyRustBehaviourParity {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    objective {
+      verify RustBehaviourParity;
+    }
+    doc /* Run the behavioural test corpus of the Node release as black-box tests, through the MCP server over stdio and through the CLI, against the Node release and against the Rust binary on each release target: confirm both pass and give the same tool list, schemas, annotations, outputs, exit codes and refusal codes. Exercise the lesson bridge, the own-graph checks, credential redaction, the feedback tool and attempts to save on a desk: confirm the same results and that neither build saves. Compare MCP transcripts and CLI output of both builds on the same inputs, normalising only the version string. */
+  }
+
+  verification def <'VER-114'> VerifyIdenticalDigestOutput {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    objective {
+      verify RustBehaviourParity;
+    }
+    doc /* Run schematic_digest, mechanism_digest and circuit_digest, as dry runs and as writes against a mock shared MemNet gateway, and graph_view JSON, on the reference fixtures with the Node release and with the Rust binary: compare the output bytes and the graph content written to the mock gateway, and confirm they are identical, including digestSchemaVersion. Record the fixture set used; its size stays TBD until decided. */
+  }
+  verification def <'VER-115'> VerifySchematicTransitionRefusal {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    objective {
+      verify InkmiragianRequirements::SchematicDigestDependency;
+    }
+    doc /* With Node absent from PATH, and again with Node present and instrumented, call schematic_digest over MCP and run systemiragian schematic digest, each as a dry run and as a write, on a Rust build whose schematic reader has not passed parity: confirm every call refuses with notYetPorted and a message naming the Node release, and that no connection to MemNet or to any other service is opened for the digest. Confirm the Node release still performs the schematic digest. After Rust schematic parity, repeat on the reference fixtures and confirm the Rust reader returns the Node result. In every case confirm the Rust binary starts no Node process. */
+  }
+
+  verification def <'VER-116'> VerifyReleaseDistributionChecksums {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    objective {
+      verify InkmiragianRequirements::Packaging;
+    }
+    doc /* Inspect a GitHub Release of sysci-labs/systemiragian: confirm one binary per release target and a sha256 checksum matching each binary. Install the npm package systemiragian with npm and run it with npx, against a mock of that release for each supported platform: confirm the wrapper fetches the binary of the same version for that platform, verifies its sha256 and forwards arguments, standard input, standard output, standard error and exit codes, including through the inkmiragian alias. Repeat with a mismatching checksum, a missing checksum, and a corrupted download: confirm the wrapper refuses, discards the unverified binary and never installs or runs it. Confirm the legacy inkmiragian npm package remains the deprecated 0.5.0 package pinned to systemiragian 0.5.0. */
+  }
+
+  verification def <'VER-117'> VerifyRustReleaseVersionGates {
+    subject client : InkmiragianInterfaces::McpToolSet;
+    objective {
+      verify InkmiragianRequirements::Packaging;
+    }
+    doc /* Inspect the first Rust release: confirm its version is 0.6.0 in the binary, the MCP server and the npm wrapper, and that its binaries are unsigned and published with sha256 checksums. For a proposed 1.0.0 release, inspect the evidence: confirm full parity tests pass on every release target, including schematic_digest, and that Windows binaries are signed and macOS binaries are signed and notarized. Withhold any one of these and confirm the release is not published as 1.0.0. */
+  }
+
 }

@@ -63,10 +63,17 @@ package SystemiragianRename {
   requirement <'INK-R115'> RenamedEnvironment : InkReq {
     subject client : RenamedLocalDesk;
     attribute requirementId : String = "INK-R115";
-    doc /* systemiragian SHALL read SYSTEMIRAGIAN_CONFIG_DIR, SYSTEMIRAGIAN_KEYCHAIN, SYSTEMIRAGIAN_ATELIER_SESSION and SYSTEMIRAGIAN_FEEDBACK_URL as its configuration environment variables. */
+    doc /* systemiragian SHALL read SYSTEMIRAGIAN_CONFIG_DIR, SYSTEMIRAGIAN_KEYCHAIN, SYSTEMIRAGIAN_ATELIER_SESSION, SYSTEMIRAGIAN_FEEDBACK_URL, SYSTEMIRAGIAN_GATEWAY_URL and SYSTEMIRAGIAN_GATEWAY_TOKEN as its configuration environment variables. */
     requirement feedbackUrl {
       doc /* SYSTEMIRAGIAN_FEEDBACK_URL SHALL set the URL of the systemiragian feedback server and SHALL have no default; while it is unset, report_feedback and systemiragian feedback SHALL send nothing. */
       doc /* Reason: The feedback server is a new setting with no former INKMIRAGIAN_ variable. */
+    }
+    requirement gatewayUrl {
+      doc /* SYSTEMIRAGIAN_GATEWAY_URL SHALL set the URL of the shared MemNet gateway and SHALL have no default, including no loopback default. When it and the configured gatewayUrl are both unset or empty, an operation that needs MemNet SHALL refuse with gatewayUrlUnset (INK-R83). */
+    }
+    requirement gatewayToken {
+      doc /* SYSTEMIRAGIAN_GATEWAY_TOKEN SHALL set the credential of the shared MemNet gateway and SHALL have no default. When it and the configured gateway credential are both unset or empty, an operation that needs MemNet SHALL refuse with gatewayCredentialUnset (INK-R83). */
+      doc /* Note: SYSTEMIRAGIAN_GATEWAY_TOKEN is a secret. systemiragian SHALL never log it and SHALL redact it from every tool result, CLI output, log and error, whether the token appears literally, JSON-escaped or URL-encoded, under the credential redaction rules of INK-R16, INK-R17 and INK-R142; report_feedback SHALL also redact it under INK-R131. */
     }
     doc /* Reason: SYSTEMIRAGIAN_CONFIG_DIR, SYSTEMIRAGIAN_KEYCHAIN and SYSTEMIRAGIAN_ATELIER_SESSION replace the corresponding INKMIRAGIAN_ variables with the same values and meanings. SYSTEMIRAGIAN_KEYCHAIN keeps every security rule of INK-R16, including refusing with noKeychain when keychain mode has no usable keychain. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
@@ -226,7 +233,7 @@ package SystemiragianRenameVerification {
     objective {
       verify RenamedEnvironment;
     }
-    doc /* Set each new environment variable and confirm that it selects the configuration directory, the keychain mode and the Atelier session; confirm an invalid SYSTEMIRAGIAN_KEYCHAIN value is refused. Set SYSTEMIRAGIAN_FEEDBACK_URL and confirm feedback goes to that URL; unset it and confirm no feedback is sent and no default is used. */
+    doc /* Set each new environment variable and confirm that it selects the configuration directory, the keychain mode and the Atelier session; confirm an invalid SYSTEMIRAGIAN_KEYCHAIN value is refused. Set SYSTEMIRAGIAN_FEEDBACK_URL and confirm feedback goes to that URL; unset it and confirm no feedback is sent and no default is used. Set SYSTEMIRAGIAN_GATEWAY_URL and SYSTEMIRAGIAN_GATEWAY_TOKEN and confirm a MemNet operation reaches that shared gateway with that token; unset each one with no configured value and confirm gatewayUrlUnset or gatewayCredentialUnset, with no default and no connection. Have the mock gateway echo a test token literally, JSON-escaped and URL-encoded in results and errors: confirm the token is redacted from tool results, CLI output, logs, errors and feedback. */
   }
 
   verification def <'VER-81'> VerifyLegacyEnvironmentFallback {
