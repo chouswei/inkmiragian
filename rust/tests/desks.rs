@@ -113,7 +113,8 @@ async fn one_desk(desk: DeskId) {
         .find(|r| r.desk == name)
         .unwrap_or_else(|| panic!("{name} is not listed"));
     assert_eq!(row.adapter_status, spec.availability.as_str(), "{name}");
-    assert!(!row.entitled, "{name}");
+    // Only the public Datumleaf face needs no link (INK-R39).
+    assert_eq!(row.entitled, desk == DeskId::Datumleaf, "{name}");
 
     link(&d, name, &format!("{}/mcp", mock.base));
 
