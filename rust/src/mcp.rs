@@ -11,10 +11,13 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 use crate::app::{self, Deps, DeskOp};
 use crate::circuit;
 use crate::core::PullOpts;
-use crate::errors::{error_body, scrub, Error, Refusal, RefusalCode};
+use crate::errors::{error_body, scrub, Error};
+use crate::feedback;
+use crate::graph_view::GraphViewInput;
 use crate::mechanism;
 use crate::rename::NAME;
 use crate::version::VERSION;
+use crate::view;
 
 /// The tool list as the Node release sends it, without the removed MemNet port and endpoint inputs (INK-R142).
 static TOOLS: LazyLock<Value> =
@@ -195,6 +198,13 @@ async fn call(
     let session = ["session", "sessionKey", "memnetSession"]
         .iter()
         .find_map(|k| args.get(*k).and_then(Value::as_str));
+    if name == "report_feedback" {
+        // INK-R128: one line of text, not a JSON body.
+        let sentence = args.get("sentence").and_then(Value::as_str);
+        let sent =
+            feedback::report_feedback(sentence.unwrap_or_default(), &deps.env, &deps.account).await;
+        return ok(id, text_result(sent.text, !sent.sent));
+    }
     let held = app::held(deps);
     let mut secrets: Vec<&str> = session.into_iter().collect();
     let result = match &held {
@@ -204,19 +214,11 @@ async fn call(
         }
         Err(e) => Err(Error::Failed(e.to_string())),
     };
-    if name == "report_feedback" {
-        // INK-R128: one line of text, not a JSON body.
-        if let Err(e) = &result {
-            let why = error_body(e, &secrets).message;
-            return ok(
-                id,
-                text_result(format!("Not sent: {why}; nothing was stored."), true),
-            );
-        }
-    }
     ok(
         id,
         match result {
+            // The view is text already, scrubbed by its engine.
+            Ok(Value::String(content)) if name == "graph_view" => text_result(content, false),
             Ok(body) => text_result(scrub(&body.to_string(), &secrets), false),
             Err(e) => text_result(
                 serde_json::to_string(&error_body(&e, &secrets)).unwrap_or_default(),
@@ -287,11 +289,25 @@ async fn run(
             files.extend(list("files"));
             app::verify_stamp(&deps.fs, &files, text("stampPath").as_deref())
         }
-        "report_feedback" => Err(Refusal::new(
-            RefusalCode::NotYetPorted,
-            "feedback is not yet ported to the Rust release; use the Node release",
-        )
-        .into()),
+        // INK-R101, INK-R110: the content itself, byte for byte what the CLI prints.
+        "graph_view" => {
+            let input = GraphViewInput {
+                root_directory: text("rootDirectory"),
+                desk: text("desk"),
+                source: text("source"),
+                memnet_session: text("memnetSession"),
+                view_kind: text("viewKind"),
+                from_node: text("fromNode"),
+                depth: args.get("depth").and_then(Value::as_f64).map(|d| d as i64),
+                node_kinds: list("nodeKinds"),
+                edge_kinds: list("edgeKinds"),
+                output_format: text("outputFormat"),
+                current_revision: flag("currentRevision"),
+            };
+            view::graph_view(deps, &input)
+                .await
+                .map(|v| Value::String(v.content))
+        }
         "mechanism_digest" => {
             let input = mechanism::Input {
                 file_path: required("filePath"),
@@ -322,7 +338,7 @@ async fn run(
             };
             circuit::digest(deps, &input, forwards).await
         }
-        // schematic_digest (INK-R58) and the view tools still to come.
+        // schematic_digest (INK-R58) is still to come.
         other => Err(app::not_yet_ported(other).into()),
     }
 }

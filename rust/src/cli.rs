@@ -14,9 +14,12 @@ use crate::circuit;
 use crate::config::DEFAULT_ACCOUNT_HOST;
 use crate::core::PullOpts;
 use crate::errors::{error_body, Error, Refusal, RefusalCode};
+use crate::feedback;
+use crate::graph_view::GraphViewInput;
 use crate::mcp;
 use crate::mechanism;
 use crate::rename::{env_var, stderr_say, Env, EnvSuffix};
+use crate::view;
 
 const USAGE: &str = include_str!("usage.txt");
 
@@ -148,28 +151,31 @@ fn deps(env: &Env) -> Result<Deps, Error> {
     app::default_deps(cwd, env, stderr_say())
 }
 
-/// INK-R129: parsed apart from the flags, so a sentence may start with "--". No argument is ever echoed. Sending is
-/// not ported yet.
-fn feedback(args: &[String]) -> u8 {
+/// INK-R129: parsed apart from the flags, so a sentence may start with "--". No argument is ever echoed.
+async fn feedback(args: &[String], env: &Env) -> u8 {
     let separated = args.first().is_some_and(|a| a == "--");
     let rest = &args[usize::from(separated)..];
     let flag_like = rest.first().is_some_and(|a| {
         a.strip_prefix("--")
             .is_some_and(|k| !k.contains(char::is_whitespace))
     });
-    let (why, exit) = if rest.len() > 1 || (!separated && flag_like) {
-        (
+    let r = if rest.len() > 1 || (!separated && flag_like) {
+        feedback::not_sent(
             "give the sentence as one quoted argument or on standard input, and no flags",
             2,
         )
     } else {
-        (
-            "feedback is not yet ported to the Rust release; use the Node release",
-            1,
-        )
+        let sentence = match rest.first() {
+            Some(s) => Ok(s.clone()),
+            None => stdin_text(),
+        };
+        match sentence.and_then(|s| Ok((s, deps(env)?))) {
+            Ok((s, d)) => feedback::report_feedback(&s, env, &d.account).await,
+            Err(_) => feedback::not_sent("the sentence or the key store could not be read", 1),
+        }
     };
-    out(&format!("Not sent: {why}; nothing was stored."));
-    exit
+    out(&r.text);
+    r.exit
 }
 
 /// Runs one command line (without the program name) and returns the exit code.
@@ -204,7 +210,7 @@ async fn command(argv: &[String], env: &Env, secrets: &mut Vec<String>) -> Resul
         return Ok(0);
     }
     if argv.first().is_some_and(|a| a == "feedback") {
-        return Ok(feedback(&argv[1..]));
+        return Ok(feedback(&argv[1..], env).await);
     }
     let p = parse(argv)?;
     let usage = || usage_error(USAGE.trim_end());
@@ -341,10 +347,7 @@ async fn command(argv: &[String], env: &Env, secrets: &mut Vec<String>) -> Resul
             Ok(0)
         }
         "desk" => desk(&deps, &p, b).await,
-        "view" => {
-            view(&p, secrets)?;
-            Err(app::not_yet_ported("view").into())
-        }
+        "view" => graph_view(&deps, &p, secrets).await,
         "atelier" if b == Some("view") => {
             atelier_view(env, &p)?;
             Err(app::not_yet_ported("atelier view").into())
@@ -471,7 +474,7 @@ async fn desk(deps: &Deps, p: &Parsed, sub: Option<&str>) -> Result<u8, Error> {
 }
 
 /// `Number(text)`, then a whole port number.
-fn port(text: Option<&str>) -> Result<(), Error> {
+fn port(text: Option<&str>) -> Result<u16, Error> {
     let n = text.map_or(Some(0.0), |t| {
         let t = t.trim();
         if t.is_empty() {
@@ -481,13 +484,13 @@ fn port(text: Option<&str>) -> Result<(), Error> {
         }
     });
     match n {
-        Some(n) if n.fract() == 0.0 && (0.0..=65535.0).contains(&n) => Ok(()),
+        Some(n) if n.fract() == 0.0 && (0.0..=65535.0).contains(&n) => Ok(n as u16),
         _ => Err(usage_error("--port must be 0 to 65535")),
     }
 }
 
-/// The flag rules of `view` (INK-R101). The view engine itself is not ported yet.
-fn view(p: &Parsed, secrets: &mut Vec<String>) -> Result<(), Error> {
+/// INK-R101: the same input and engine as the graph_view tool.
+async fn graph_view(deps: &Deps, p: &Parsed, secrets: &mut Vec<String>) -> Result<u8, Error> {
     let known = [
         "view",
         "from",
@@ -520,7 +523,73 @@ fn view(p: &Parsed, secrets: &mut Vec<String>) -> Result<(), Error> {
     if !serve && (p.has("port") || p.has("no-open")) {
         return Err(usage_error("--port and --no-open go with --serve"));
     }
-    port(p.flag("port"))
+    let port = port(p.flag("port"))?;
+    // A depth that is not a number is refused by the engine's own bounds.
+    let depth = p
+        .flag("depth")
+        .map(|d| d.trim().parse::<i64>().unwrap_or(-1));
+    let list = |k: &str| -> Vec<String> {
+        p.flag(k)
+            .map(|v| v.split(',').map(str::to_owned).collect())
+            .unwrap_or_default()
+    };
+    let input = GraphViewInput {
+        root_directory: p.text("root"),
+        desk: p.pos.get(1).cloned(),
+        source: p.text("source"),
+        memnet_session: p.text("memnet-session"),
+        view_kind: p.text("view"),
+        from_node: p.text("from"),
+        depth,
+        node_kinds: list("node-kind"),
+        edge_kinds: list("edge-kind"),
+        output_format: p.text("format"),
+        current_revision: p.has("current"),
+    };
+    let content = view::graph_view(deps, &input).await?.content;
+    if let Some(output) = p.flag("output") {
+        write_new(output, &content)?;
+        print(&json!({ "ok": true, "output": output }));
+    } else if serve {
+        let (listener, port, url) = view::bind(port).await?;
+        print(&json!({ "ok": true, "url": url, "port": port, "readOnly": true }));
+        if !p.has("no-open") {
+            view::open_url(&url);
+        }
+        let route = |path: String| {
+            let page = if path == "/" {
+                view::Page::html(content.clone())
+            } else {
+                view::Page::not_found()
+            };
+            std::future::ready(page)
+        };
+        view::serve(listener, route, view::stop_signal()).await;
+    } else {
+        out(&content);
+    }
+    Ok(0)
+}
+
+/// `--output` only creates a new file.
+fn write_new(output: &str, content: &str) -> Result<(), Error> {
+    let cannot = || usage_error(format!("--output {output} cannot be created"));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(output)
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                Refusal::new(
+                    RefusalCode::ViewOutputExists,
+                    format!("{output} already exists; --output only creates a new file"),
+                )
+                .into()
+            } else {
+                cannot()
+            }
+        })?;
+    writeln!(file, "{content}").map_err(|_| cannot())
 }
 
 /// INK-R46: neither credential is ever an argument. The page server is not ported yet, so no key or ticket is read.
@@ -538,5 +607,6 @@ fn atelier_view(env: &Env, p: &Parsed) -> Result<(), Error> {
             "atelier view needs --session <name> (or SYSTEMIRAGIAN_ATELIER_SESSION)",
         ));
     }
-    port(p.flag("port"))
+    port(p.flag("port"))?;
+    Ok(())
 }
