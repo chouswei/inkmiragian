@@ -61,4 +61,7 @@ impl DeskAdapter for Unavailable {
     fn stage_proposal<'a>(&'a self, _proposal: &'a Value) -> Fut<'a, Value> {
         self.nope()
     }
+    fn read_lessons(&self) -> Fut<'_, Vec<crate::lesson::Lesson>> {
+        self.nope()
+    }
 }

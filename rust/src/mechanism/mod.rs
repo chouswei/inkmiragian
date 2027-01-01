@@ -260,6 +260,40 @@ async fn extract(input: &Input, deps: &Deps) -> Result<Extracted, Error> {
     done
 }
 
+/// INK-R165 exportForReview: the URDF of a tested document, written to a new directory the caller names. The document
+/// is not changed.
+pub async fn export_for_review(deps: &Deps, file_path: &str, to: &str) -> Result<String, Error> {
+    let file = std::path::absolute(file_path)?;
+    let main = read_source(&file)?;
+    solidcraft::tested_format(&main)?;
+    let program = solidcraft::find(&deps.env)?;
+    let dir = std::path::absolute(to)?;
+    std::fs::create_dir(&dir)
+        .map_err(|_| refuse(RefusalCode::Usage, "an export needs a new directory"))?;
+    let dir = std::fs::canonicalize(dir)?;
+    let target = dir.join("review.urdf");
+    let done = async {
+        let mut cad = solidcraft::open(&program, &file, Some(&dir)).await?;
+        let sent = cad
+            .execute("file.export", json!({ "path": target.to_string_lossy() }))
+            .await;
+        cad.close().await;
+        sent.map(|_| ())
+    }
+    .await;
+    match done {
+        Ok(()) if target.is_file() => Ok("review.urdf".to_owned()),
+        other => {
+            let _ = std::fs::remove_dir_all(&dir);
+            other?;
+            Err(refuse(
+                RefusalCode::SolidcraftFailed,
+                "SolidCraft wrote no export",
+            ))
+        }
+    }
+}
+
 /// `Label=n`, sorted as the Node release sorts them.
 fn counts<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
     let mut all: BTreeMap<&str, usize> = BTreeMap::new();

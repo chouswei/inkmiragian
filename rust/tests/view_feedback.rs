@@ -6,6 +6,7 @@ mod common;
 use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use common::{ok, Mock};
 use serde_json::{json, Value};
@@ -340,4 +341,58 @@ fn ver_96_redaction_of_the_longest_hostile_input_stays_fast() {
         println!("{unit:?} {took:?}");
         assert!(took.as_secs() < 30, "{unit:?} took {took:?}");
     }
+}
+
+#[tokio::test]
+async fn ink_r104_an_oversized_tool_response_is_paged_over_mcp_without_running_the_tool_again() {
+    let big = json!({ "rows": "é\"\\\n漢 row;".repeat(50_000) });
+    let body = big.clone();
+    let mock = Mock::start(move |_, _, _| ok(body.clone()));
+    let dir = stamped(&mock.base);
+    let mut child = tokio::process::Command::new(BIN)
+        .arg("mcp")
+        .current_dir(dir.path())
+        .env_clear()
+        .env("PATH", std::env::var("PATH").unwrap_or_default())
+        .env("HOME", dir.path())
+        .env("SYSTEMIRAGIAN_KEYCHAIN", "file")
+        .env("SYSTEMIRAGIAN_CONFIG_DIR", dir.path().join("cfg"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    let mut cursor: Option<String> = None;
+    let (mut all, mut pages) = (String::new(), 0);
+    loop {
+        let mut args = json!({"desk": "sysmledge", "tool": "gql", "argsJson": "{}"});
+        if let Some(c) = &cursor {
+            args["cursor"] = c.clone().into();
+        }
+        let call = json!({"jsonrpc": "2.0", "id": pages, "method": "tools/call",
+            "params": {"name": "desk_call", "arguments": args}});
+        input
+            .write_all(format!("{call}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        output.read_line(&mut line).await.unwrap();
+        assert!(line.len() <= 262_144, "{}", line.len());
+        let reply: Value = serde_json::from_str(&line).unwrap();
+        let content = &reply["result"]["content"];
+        all.push_str(content[0]["text"].as_str().unwrap());
+        pages += 1;
+        let about: Value = serde_json::from_str(content[1]["text"].as_str().unwrap()).unwrap();
+        match about["nextCursor"].as_str() {
+            Some(next) => cursor = Some(next.to_owned()),
+            None => {
+                assert_eq!(about["complete"], true);
+                break;
+            }
+        }
+    }
+    assert!(pages >= 3, "{pages}");
+    assert_eq!(serde_json::from_str::<Value>(&all).unwrap(), big);
+    assert_eq!(mock.tool_calls().len(), 1);
 }

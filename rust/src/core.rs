@@ -55,6 +55,10 @@ pub trait DeskAdapter: Send + Sync {
     fn stage_proposal<'a>(&'a self, _proposal: &'a Value) -> Fut<'a, Value> {
         no_interface(self.id(), "proposal")
     }
+    /// INK-R140: the user's own lessons held by the desk. No desk face models this yet.
+    fn read_lessons(&self) -> Fut<'_, Vec<crate::lesson::Lesson>> {
+        no_interface(self.id(), "lesson read")
+    }
     /// The desk sharing ticket file the export carries, when there is one. Written to the repo, never logged (INK-R37).
     fn desk_access(&self) -> Fut<'_, Option<DeskAccess>> {
         Box::pin(async { Ok(None) })

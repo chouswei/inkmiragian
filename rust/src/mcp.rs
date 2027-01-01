@@ -11,17 +11,31 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 use crate::app::{self, Deps, DeskOp};
 use crate::circuit;
 use crate::core::PullOpts;
-use crate::errors::{error_body, scrub, Error};
+use crate::errors::{error_body, scrub, Error, Refusal, RefusalCode};
 use crate::feedback;
 use crate::graph_view::GraphViewInput;
 use crate::mechanism;
+use crate::paging::{self, Pager};
 use crate::rename::NAME;
 use crate::version::VERSION;
 use crate::view;
 
 /// The tool list as the Node release sends it, without the removed MemNet port and endpoint inputs (INK-R142).
-static TOOLS: LazyLock<Value> =
-    LazyLock::new(|| serde_json::from_str(include_str!("mcp_tools.json")).expect("the tool list"));
+static TOOLS: LazyLock<Value> = LazyLock::new(|| {
+    let mut tools: Value =
+        serde_json::from_str(include_str!("mcp_tools.json")).expect("the tool list");
+    for tool in tools.as_array_mut().expect("the tool list") {
+        // INK-R104: every tool whose answer can be long takes the cursor of its next page.
+        if tool["name"] != "report_feedback" {
+            tool["inputSchema"]["properties"]["cursor"] = json!({
+                "type": "string",
+                "maxLength": 64,
+                "description": "nextCursor of a paged response; repeat the other arguments unchanged",
+            });
+        }
+    }
+    tools
+});
 
 const LATEST_PROTOCOL: &str = "2025-11-25";
 const PROTOCOLS: &[&str] = &[
@@ -44,6 +58,7 @@ where
     let mut skipping = false;
     // Previews stay open between calls so that a saved one can be applied; they end with the server.
     let mut forwards = circuit::Forwards::new();
+    let mut pager = Pager::default();
     loop {
         let buf = input.fill_buf().await?;
         if buf.is_empty() {
@@ -64,7 +79,7 @@ where
             continue;
         }
         if !std::mem::take(&mut skipping) {
-            if let Some(reply) = handle(deps, &mut forwards, &line).await {
+            if let Some(reply) = handle(deps, &mut forwards, &mut pager, &line).await {
                 let mut out = reply.to_string();
                 out.push('\n');
                 output.write_all(out.as_bytes()).await?;
@@ -108,7 +123,12 @@ fn bad_params(id: &Value, expected: &str, field: &str, got: Option<&Value>) -> V
 }
 
 /// None for anything that gets no answer: not a request, a notification, or a line that is not JSON-RPC.
-async fn handle(deps: &Deps, forwards: &mut circuit::Forwards, line: &[u8]) -> Option<Value> {
+async fn handle(
+    deps: &Deps,
+    forwards: &mut circuit::Forwards,
+    pager: &mut Pager,
+    line: &[u8],
+) -> Option<Value> {
     let message: Value = serde_json::from_slice(line).ok()?;
     let m = message.as_object()?;
     if m.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
@@ -127,7 +147,7 @@ async fn handle(deps: &Deps, forwards: &mut circuit::Forwards, line: &[u8]) -> O
         "initialize" => initialize(id, params),
         "ping" => ok(id, json!({})),
         "tools/list" => ok(id, json!({ "tools": *TOOLS })),
-        "tools/call" => call(deps, forwards, id, params).await,
+        "tools/call" => paged(deps, forwards, pager, id, params).await,
         _ => fail(id, -32601, "Method not found"),
     })
 }
@@ -162,6 +182,43 @@ fn text_result(text: String, is_error: bool) -> Value {
         result["isError"] = Value::Bool(true);
     }
     result
+}
+
+/// One tool call, or the next page of an earlier one.
+async fn paged(
+    deps: &Deps,
+    forwards: &mut circuit::Forwards,
+    pager: &mut Pager,
+    id: &Value,
+    params: &Map<String, Value>,
+) -> Value {
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let empty = Map::new();
+    let args = params
+        .get("arguments")
+        .and_then(Value::as_object)
+        .unwrap_or(&empty);
+    let key = paging::call_key(name, args);
+    if name != "report_feedback" {
+        if let Some(cursor) = args.get("cursor").and_then(Value::as_str) {
+            return pager.page(id, &key, cursor).unwrap_or_else(|| {
+                let gone = Refusal::new(
+                    RefusalCode::Usage,
+                    "that cursor is not held for this call; call the tool again without it",
+                );
+                let body = error_body(&gone.into(), &[]);
+                ok(
+                    id,
+                    text_result(serde_json::to_string(&body).unwrap_or_default(), true),
+                )
+            });
+        }
+    }
+    let reply = call(deps, forwards, id, params).await;
+    pager.bound(&key, reply)
 }
 
 async fn call(
