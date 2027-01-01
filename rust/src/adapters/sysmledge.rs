@@ -11,7 +11,7 @@ use tokio::sync::OnceCell;
 
 use crate::account::ResolvedDesk;
 use crate::config::assert_safe_url;
-use crate::core::{DeskAccess, DeskClient, Fut, RemoteStatus};
+use crate::core::{DeskAccess, DeskAdapter, Fut, RemoteStatus};
 use crate::errors::{scrub, Error, Refusal, RefusalCode};
 use crate::mcp_client::{McpClient, McpError};
 use crate::zip::{unzip_store, ZipEntry};
@@ -197,7 +197,7 @@ impl Sysmledge {
     }
 }
 
-impl DeskClient for Sysmledge {
+impl DeskAdapter for Sysmledge {
     fn id(&self) -> &'static str {
         "sysmledge"
     }

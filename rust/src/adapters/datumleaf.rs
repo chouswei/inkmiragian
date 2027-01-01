@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use super::sysmledge::{call_json, map_transport_error};
 use crate::account::ResolvedDesk;
 use crate::config::assert_safe_url;
-use crate::core::{DeskClient, Fut, RemoteStatus};
+use crate::core::{DeskAdapter, Fut, RemoteStatus};
 use crate::errors::{Error, Refusal, RefusalCode};
 use crate::mcp_client::McpClient;
 
@@ -53,7 +53,7 @@ fn nope<'a, T: Send + 'a>() -> Fut<'a, T> {
     Box::pin(async { Err(no_sync().into()) })
 }
 
-impl DeskClient for Datumleaf {
+impl DeskAdapter for Datumleaf {
     fn id(&self) -> &'static str {
         "datumleaf"
     }

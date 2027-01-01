@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value};
 
-use crate::core::{DeskClient, Fut, RemoteStatus};
+use crate::core::{DeskAdapter, Fut, RemoteStatus};
 use crate::errors::{Error, Refusal, RefusalCode};
 
 /// The stub of one adapter id (`endleaf` or `copperleaf`).
@@ -19,7 +19,7 @@ impl Stub {
     }
 }
 
-impl DeskClient for Stub {
+impl DeskAdapter for Stub {
     fn id(&self) -> &'static str {
         self.0
     }

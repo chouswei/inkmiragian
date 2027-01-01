@@ -13,7 +13,7 @@ pub use datumleaf::{DATUMLEAF_FACE_URL, DATUMLEAF_READ_ONLY};
 pub use sysmledge::SYSMLEDGE_READ_ONLY;
 
 use crate::account::ResolvedDesk;
-use crate::core::DeskClient;
+use crate::core::DeskAdapter;
 use crate::errors::{Error, Refusal, RefusalCode};
 
 pub const ADAPTERS: &[&str] = &[
@@ -34,7 +34,7 @@ pub fn read_only_for(adapter: &str) -> &'static [&'static str] {
 }
 
 /// Picks the adapter named by the desk link.
-pub async fn connect(r: &ResolvedDesk) -> Result<Box<dyn DeskClient>, Error> {
+pub async fn connect(r: &ResolvedDesk) -> Result<Box<dyn DeskAdapter>, Error> {
     Ok(match r.link.adapter.as_str() {
         "sysmledge" => Box::new(sysmledge::connect(r).await?),
         "endleaf" => Box::new(stubs::Stub("endleaf")),

@@ -11,7 +11,7 @@ use crate::account::{
 use crate::adapters::{self, copperleaf_circuit, datumleaf, read_only_for, solidleaf};
 use crate::config::{config_dir, load_legacy_links, GATEWAY_TOKEN_ENV, GATEWAY_TOKEN_KEY};
 use crate::core::{
-    assert_safe_file, desk_diff, desk_status, pull, stamp_verify, ClientFs, DeskClient, Fut,
+    assert_safe_file, desk_diff, desk_status, pull, stamp_verify, ClientFs, DeskAdapter, Fut,
     PullOpts, Runner,
 };
 use crate::errors::{scrub, Error, Refusal, RefusalCode};
@@ -158,7 +158,7 @@ fn check_before(r: &ResolvedDesk, op: &DeskOp, args: &Map<String, Value>) -> Res
 
 async fn perform(
     deps: &Deps,
-    desk: &dyn DeskClient,
+    desk: &dyn DeskAdapter,
     r: &ResolvedDesk,
     op: &DeskOp,
     args: &Map<String, Value>,

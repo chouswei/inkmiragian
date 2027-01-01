@@ -8,6 +8,7 @@ pub mod account;
 pub mod adapters;
 pub mod app;
 pub mod child;
+pub mod circuit;
 pub mod cli;
 pub mod config;
 pub mod core;

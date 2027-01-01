@@ -9,6 +9,7 @@ use serde_json::{json, Map, Value};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 
 use crate::app::{self, Deps, DeskOp};
+use crate::circuit;
 use crate::core::PullOpts;
 use crate::errors::{error_body, scrub, Error, Refusal, RefusalCode};
 use crate::mechanism;
@@ -38,9 +39,12 @@ where
 {
     let mut line = Vec::new();
     let mut skipping = false;
+    // Previews stay open between calls so that a saved one can be applied; they end with the server.
+    let mut forwards = circuit::Forwards::new();
     loop {
         let buf = input.fill_buf().await?;
         if buf.is_empty() {
+            circuit::close_held_previews(&mut forwards).await;
             return Ok(());
         }
         let end = buf.iter().position(|b| *b == b'\n');
@@ -57,7 +61,7 @@ where
             continue;
         }
         if !std::mem::take(&mut skipping) {
-            if let Some(reply) = handle(deps, &line).await {
+            if let Some(reply) = handle(deps, &mut forwards, &line).await {
                 let mut out = reply.to_string();
                 out.push('\n');
                 output.write_all(out.as_bytes()).await?;
@@ -101,7 +105,7 @@ fn bad_params(id: &Value, expected: &str, field: &str, got: Option<&Value>) -> V
 }
 
 /// None for anything that gets no answer: not a request, a notification, or a line that is not JSON-RPC.
-async fn handle(deps: &Deps, line: &[u8]) -> Option<Value> {
+async fn handle(deps: &Deps, forwards: &mut circuit::Forwards, line: &[u8]) -> Option<Value> {
     let message: Value = serde_json::from_slice(line).ok()?;
     let m = message.as_object()?;
     if m.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
@@ -120,7 +124,7 @@ async fn handle(deps: &Deps, line: &[u8]) -> Option<Value> {
         "initialize" => initialize(id, params),
         "ping" => ok(id, json!({})),
         "tools/list" => ok(id, json!({ "tools": *TOOLS })),
-        "tools/call" => call(deps, id, params).await,
+        "tools/call" => call(deps, forwards, id, params).await,
         _ => fail(id, -32601, "Method not found"),
     })
 }
@@ -157,7 +161,12 @@ fn text_result(text: String, is_error: bool) -> Value {
     result
 }
 
-async fn call(deps: &Deps, id: &Value, params: &Map<String, Value>) -> Value {
+async fn call(
+    deps: &Deps,
+    forwards: &mut circuit::Forwards,
+    id: &Value,
+    params: &Map<String, Value>,
+) -> Value {
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return bad_params(id, "string", "name", params.get("name"));
     };
@@ -191,7 +200,7 @@ async fn call(deps: &Deps, id: &Value, params: &Map<String, Value>) -> Value {
     let result = match &held {
         Ok(held) => {
             secrets.extend(held.iter().map(String::as_str));
-            run(deps, name, args).await
+            run(deps, forwards, name, args).await
         }
         Err(e) => Err(Error::Failed(e.to_string())),
     };
@@ -217,7 +226,12 @@ async fn call(deps: &Deps, id: &Value, params: &Map<String, Value>) -> Value {
     )
 }
 
-async fn run(deps: &Deps, name: &str, args: &Map<String, Value>) -> Result<Value, Error> {
+async fn run(
+    deps: &Deps,
+    forwards: &mut circuit::Forwards,
+    name: &str,
+    args: &Map<String, Value>,
+) -> Result<Value, Error> {
     let text = |k: &str| args.get(k).and_then(Value::as_str).map(str::to_owned);
     let required = |k: &str| text(k).unwrap_or_default();
     let flag = |k: &str| args.get(k).and_then(Value::as_bool).unwrap_or(false);
@@ -290,6 +304,23 @@ async fn run(deps: &Deps, name: &str, args: &Map<String, Value>) -> Result<Value
                 solidleaf_project: text("solidleafProject"),
             };
             mechanism::digest(deps, &input).await
+        }
+        "circuit_digest" => {
+            let input = circuit::Input {
+                file_path: required("filePath"),
+                doc_key: required("docKey"),
+                operation: text("operation"),
+                session: text("session").filter(|s| !s.is_empty()),
+                dry_run: args.get("dryRun").and_then(Value::as_bool),
+                prune: flag("prune"),
+                include_step: flag("includeStep"),
+                include_renders: flag("includeRenders"),
+                stage_to_copperleaf: flag("stageToCopperleaf"),
+                copperleaf_project: text("copperleafProject"),
+                forward_proposal_id: text("forwardProposalId"),
+                export_fabrication_to: text("exportFabricationTo"),
+            };
+            circuit::digest(deps, &input, forwards).await
         }
         // schematic_digest (INK-R58) and the view tools still to come.
         other => Err(app::not_yet_ported(other).into()),

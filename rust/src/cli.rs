@@ -10,6 +10,7 @@ use serde_json::{json, Map, Value};
 
 use crate::account::{self, DeskKeyLogin};
 use crate::app::{self, Deps, DeskOp, RepoFs};
+use crate::circuit;
 use crate::config::DEFAULT_ACCOUNT_HOST;
 use crate::core::PullOpts;
 use crate::errors::{error_body, Error, Refusal, RefusalCode};
@@ -317,7 +318,27 @@ async fn command(argv: &[String], env: &Env, secrets: &mut Vec<String>) -> Resul
             if p.has("write") && p.has("dry-run") {
                 return Err(usage_error("give --dry-run or --write, not both"));
             }
-            Err(app::not_yet_ported("circuit digest").into())
+            let text = |k: &str| p.flag(k).map(str::to_owned);
+            let input = circuit::Input {
+                file_path: p.pos(2).unwrap_or_default().to_owned(),
+                doc_key: text("doc").unwrap_or_default(),
+                operation: text("operation"),
+                session: text("session").filter(|s| !s.is_empty()),
+                dry_run: Some(!p.has("write")),
+                prune: p.has("prune"),
+                include_step: p.has("include-step"),
+                include_renders: p.has("include-renders"),
+                stage_to_copperleaf: p.has("stage"),
+                copperleaf_project: text("project"),
+                forward_proposal_id: text("proposal"),
+                export_fabrication_to: text("export-fabrication"),
+            };
+            // A one-shot command cannot hold a preview open, so it is closed again.
+            let mut forwards = circuit::Forwards::new();
+            let result = circuit::digest(&deps, &input, &mut forwards).await;
+            circuit::close_held_previews(&mut forwards).await;
+            print(&result?);
+            Ok(0)
         }
         "desk" => desk(&deps, &p, b).await,
         "view" => {

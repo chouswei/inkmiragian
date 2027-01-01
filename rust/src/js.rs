@@ -101,3 +101,33 @@ pub fn locale_cmp(a: &str, b: &str) -> Ordering {
         case(a).cmp(&case(b)).then_with(|| a.cmp(b))
     })
 }
+
+/// `String(v)` for a value that may be missing or null, which JavaScript spells out.
+pub fn raw_string(v: &Value) -> String {
+    match v {
+        Value::Null => "null".to_owned(),
+        other => string(other),
+    }
+}
+
+/// JavaScript truthiness.
+pub fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|n| n != 0.0),
+        Value::String(s) => !s.is_empty(),
+        _ => true,
+    }
+}
+
+/// `s.slice(0, n)`: the first `n` UTF-16 units.
+pub fn clip(s: &str, n: usize) -> String {
+    let mut used = 0;
+    s.chars()
+        .take_while(|c| {
+            used += c.len_utf16();
+            used <= n
+        })
+        .collect()
+}

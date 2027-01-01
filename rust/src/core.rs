@@ -31,7 +31,7 @@ pub struct DeskAccess {
 }
 
 /// What the core needs from one online desk (the adapter port, INK-R01, R23).
-pub trait DeskClient: Send + Sync {
+pub trait DeskAdapter: Send + Sync {
     fn id(&self) -> &'static str;
     /// Repo-relative path of the stamp file.
     fn stamp_path(&self) -> String;
@@ -162,7 +162,7 @@ fn read_stamp(fs: &dyn ClientFs, path: &str) -> Result<Option<DeskStamp>, Error>
 
 /// `release`: a release pull counts a file as in sync only when the stamp already names that release (INK-R37).
 pub async fn desk_status(
-    desk: &dyn DeskClient,
+    desk: &dyn DeskAdapter,
     fs: &dyn ClientFs,
     file: &str,
     release: Option<&str>,
@@ -208,7 +208,7 @@ pub async fn desk_status(
 
 /// The desk's current bytes for one file, checked against the status hash.
 async fn fetch_desk_file(
-    desk: &dyn DeskClient,
+    desk: &dyn DeskAdapter,
     file: &str,
     expect: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -294,7 +294,7 @@ pub fn is_proposal_path(f: &str) -> bool {
     f == "proposals" || f.starts_with("proposals/")
 }
 
-async fn wanted_files(desk: &dyn DeskClient, opts: &PullOpts) -> Result<Vec<String>, Error> {
+async fn wanted_files(desk: &dyn DeskAdapter, opts: &PullOpts) -> Result<Vec<String>, Error> {
     let mut names: Vec<String> = opts
         .file
         .iter()
@@ -325,7 +325,7 @@ async fn wanted_files(desk: &dyn DeskClient, opts: &PullOpts) -> Result<Vec<Stri
 /// INK-R08, R09, R13, R20, R21, R31, R33. Several files of one desk rev go onto one branch `desk-pull/<rev>` and one
 /// commit. Never merges, never pushes the default branch, never forces a push.
 pub async fn pull(
-    desk: &dyn DeskClient,
+    desk: &dyn DeskAdapter,
     fs: &dyn ClientFs,
     run: &dyn Runner,
     opts: &PullOpts,
@@ -685,7 +685,7 @@ const DIFF_MAX_OUT: usize = 200;
 
 /// Line diff of the desk's current file against the repo's applied file (read-only).
 pub async fn desk_diff(
-    desk: &dyn DeskClient,
+    desk: &dyn DeskAdapter,
     fs: &dyn ClientFs,
     file: &str,
 ) -> Result<DiffResult, Error> {
