@@ -1,6 +1,7 @@
-//! The lesson bridge (INK-R140): lessons move between the user's own MemNet graph and a product desk only through
-//! systemiragian and that desk's adapter. MemNet is reached only through the shared gateway, whose opening checks the
-//! host and that the graph is the user's own (INK-R83). Toward a desk a lesson is a proposal that only a human saves.
+//! The lesson bridge (INK-R139, INK-R140): lessons move between the user's SysMLEdge graph and a product desk only as
+//! proposals that a human saves, each side reached through its own desk's adapter. SysMLEdge owns the lesson graph and
+//! confirms it is the user's own before anything is read or staged; an unavailable desk refuses with its own code and
+//! nothing is written.
 
 use std::path::Path;
 
@@ -8,9 +9,7 @@ use serde_json::json;
 
 use crate::core::DeskAdapter;
 use crate::errors::{Error, Refusal, RefusalCode};
-use crate::gateway::Gateway;
 use crate::memnet::{self, Kind};
-use crate::rename::Env;
 
 const LABEL: &str = "LSN";
 const ROW_CAP: usize = 1000;
@@ -22,9 +21,10 @@ pub struct Lesson {
     pub text: String,
 }
 
-/// The user's own graph: where the gateway is configured, and the session that holds the lessons.
+/// The user's own graph: the SysMLEdge adapter, the configuration directory that names the graph and the session that
+/// holds the lessons.
 pub struct LocalGraph<'a> {
-    pub env: &'a Env,
+    pub sysmledge: &'a dyn DeskAdapter,
     pub dir: &'a Path,
     pub session: &'a str,
 }
@@ -36,12 +36,6 @@ fn kind() -> Kind {
     }
 }
 
-impl LocalGraph<'_> {
-    async fn open(&self) -> Result<Gateway, Error> {
-        Gateway::open(self.env, self.dir).await
-    }
-}
-
 /// Stages one local lesson on the desk and returns the desk's reply. A desk with no proposal interface, or a read-only
 /// one, refuses and neither graph changes.
 pub async fn to_desk(
@@ -49,12 +43,12 @@ pub async fn to_desk(
     desk: &dyn DeskAdapter,
     key: &str,
 ) -> Result<serde_json::Value, Error> {
-    let g = graph.open().await?;
+    memnet::own_graph(graph.sysmledge, graph.dir).await?;
     let query = format!(
         "MATCH {} RETURN n.text AS text",
         memnet::pattern("n", LABEL, key)
     );
-    let rows = memnet::read(&g, graph.session, &query, ROW_CAP, &kind()).await?;
+    let rows = memnet::read(graph.sysmledge, graph.session, &query, ROW_CAP, &kind()).await?;
     let Some(text) = rows.first().and_then(|r| r["text"].as_str()) else {
         return Err(Refusal::new(
             RefusalCode::NodeNotFound,
@@ -66,11 +60,12 @@ pub async fn to_desk(
         .await
 }
 
-/// Reads the user's lessons from the desk and stores them unchanged in the local graph. Returns how many.
+/// Reads the user's lessons from the desk and stages each, unchanged, as a proposal on SysMLEdge for a human to Save.
+/// Returns how many.
 pub async fn from_desk(graph: &LocalGraph<'_>, desk: &dyn DeskAdapter) -> Result<usize, Error> {
-    // The desk is read first: when it refuses, MemNet is not touched.
+    memnet::own_graph(graph.sysmledge, graph.dir).await?;
     let lessons = desk.read_lessons().await?;
-    // MemNet drops some characters; a lesson it would change is not stored at all.
+    // MemNet drops some characters; a lesson it would change is not staged at all.
     if lessons
         .iter()
         .any(|l| memnet::held(&l.key) != l.key || memnet::held(&l.text) != l.text)
@@ -81,11 +76,11 @@ pub async fn from_desk(graph: &LocalGraph<'_>, desk: &dyn DeskAdapter) -> Result
         )
         .into());
     }
-    let lines: Vec<String> = lessons
-        .iter()
-        .map(|l| memnet::merge(LABEL, &l.key, [("text", l.text.as_str())]))
-        .collect();
-    let g = graph.open().await?;
-    memnet::mutate(&g, graph.session, &lines, false, &kind()).await?;
+    for l in &lessons {
+        graph
+            .sysmledge
+            .stage_proposal(&json!({ "kind": "lesson", "key": l.key, "text": l.text }))
+            .await?;
+    }
     Ok(lessons.len())
 }

@@ -13,9 +13,10 @@ use super::sources::{
 };
 use super::types::*;
 use super::views::{containment_order, neighbourhood, normalise, traversal, Cut};
+use crate::adapters::{self, unavailable, Availability};
+use crate::core::DeskAdapter;
 use crate::core::{assert_safe_file, stamp_verify, ClientFs};
 use crate::errors::{Error, Refusal, RefusalCode};
-use crate::gateway::Gateway;
 use crate::stamp::{parse_stamp, DeskStamp, STAMP_PATH};
 
 #[derive(Debug, Clone)]
@@ -37,7 +38,8 @@ pub trait ViewDeps {
         tool: &str,
         args: Map<String, Value>,
     ) -> Result<Value, Error>;
-    async fn memnet(&self) -> Result<Gateway, Error>;
+    /// The adapter of one linked desk, its graph confirmed as the user's own, for MemNet reads.
+    async fn memnet(&self, desk: &str) -> Result<Box<dyn DeskAdapter>, Error>;
     /// Credentials this install holds; none may appear in an output.
     fn secrets(&self) -> Result<Vec<String>, Error>;
 }
@@ -169,6 +171,18 @@ fn check_stamp(fs: &dyn ClientFs) -> Result<DeskStamp, Error> {
 /// The named desk, else the SysMLEdge desk linked to the stamp's project, else the only SysMLEdge desk.
 fn pick_desk(desks: &[LinkedDesk], asked: Option<&str>, project_id: &str) -> Result<String, Error> {
     if let Some(asked) = asked {
+        // INK-R108: a desk with no reachable face refuses with its own code, linked or not.
+        let adapter = desks
+            .iter()
+            .find(|d| d.desk == asked)
+            .map_or(asked, |d| d.adapter.as_str());
+        if let Some(spec) = adapters::spec_of(adapter) {
+            if let (Availability::FaceUnavailable, Some(code)) =
+                (spec.availability, spec.call_refusal)
+            {
+                return Err(unavailable::face_refusal(spec.desk.as_str(), code).into());
+            }
+        }
         let hit = desks.iter().find(|d| d.desk == asked).ok_or_else(|| {
             refused(
                 RefusalCode::NoSuchDesk,
@@ -176,9 +190,10 @@ fn pick_desk(desks: &[LinkedDesk], asked: Option<&str>, project_id: &str) -> Res
             )
         })?;
         if hit.adapter != "sysmledge" {
-            return Err(usage(format!(
-                "desk \"{asked}\" has no working graph to view; only a SysMLEdge desk does"
-            )));
+            return Err(refused(
+                RefusalCode::GraphSourceMissing,
+                format!("desk \"{asked}\" holds no such graph, neither from the desk nor from a MemNet session; only a SysMLEdge desk does"),
+            ));
         }
         if hit
             .project_id
@@ -203,7 +218,7 @@ fn pick_desk(desks: &[LinkedDesk], asked: Option<&str>, project_id: &str) -> Res
     hit.map(|d| d.desk.clone()).ok_or_else(|| {
         refused(
             RefusalCode::GraphSourceMissing,
-            format!("no linked SysMLEdge desk for the project in {STAMP_PATH}; link the desk (systemiragian auth login), or view from your MemNet session that holds its graph (--source memnet --memnet-session <id>)"),
+            format!("no linked SysMLEdge desk for the project in {STAMP_PATH}; link the desk (systemiragian auth login)"),
         )
     })
 }
@@ -374,8 +389,9 @@ async fn from_memnet<D: ViewDeps>(
         .as_deref()
         .filter(|s| !s.is_empty())
         .ok_or_else(|| missing("no MemNet session given; name the one that holds the desk graph (--memnet-session), or view from the desk (--source desk)".into()))?;
-    let g = deps.memnet().await?;
-    let (project, rev) = read_memnet_record(&g, session).await?.ok_or_else(|| {
+    let desk = pick_desk(&deps.desks()?, input.desk.as_deref(), &stamp.project_id)?;
+    let g = deps.memnet(&desk).await?;
+    let (project, rev) = read_memnet_record(g.as_ref(), session).await?.ok_or_else(|| {
         refused(
             RefusalCode::GraphRevUnknown,
             "the MemNet session does not record the desk project and desk revision of its graph; nothing was rendered",
@@ -385,7 +401,7 @@ async fn from_memnet<D: ViewDeps>(
         return Err(missing(format!("the MemNet session holds the graph of another desk project than {STAMP_PATH} records; give the matching session, or view from the desk (--source desk)")));
     }
     let warning = check_rev(&rev, stamp, input.current_revision)?;
-    let read = read_memnet_graph(&g, session).await?;
+    let read = read_memnet_graph(g.as_ref(), session).await?;
     if read.nodes.is_empty() {
         return Err(missing("the MemNet session holds no desk graph; view from the desk (--source desk), or give the MemNet session that holds it".into()));
     }

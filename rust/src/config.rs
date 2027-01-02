@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use url::Url;
 
-use crate::errors::{scrub, Error, Refusal, RefusalCode};
+use crate::errors::{Error, Refusal, RefusalCode};
 use crate::rename::{default_config_dir, env_var, Env, EnvSuffix, Say};
 use crate::store::write_private;
 
@@ -190,75 +190,8 @@ pub fn load_legacy_links(dir: &Path) -> Vec<LegacyLink> {
         .collect()
 }
 
-/// Environment variable and configuration file settings of the shared MemNet gateway (INK-R83, INK-R142).
-pub const GATEWAY_URL_ENV: &str = "SYSTEMIRAGIAN_GATEWAY_URL";
-pub const GATEWAY_TOKEN_ENV: &str = "SYSTEMIRAGIAN_GATEWAY_TOKEN";
-/// The file in the configuration directory that may hold `{"gatewayUrl": "..."}`.
+/// The file in the configuration directory that may hold `{"memnetGraphId": "..."}`, the user's own graph.
 pub const CONFIG_FILE: &str = "config.json";
-
-/// A credential. It is not printable by accident.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Secret(String);
-
-impl Secret {
-    pub fn expose(&self) -> &str {
-        &self.0
-    }
-}
-
-impl std::fmt::Debug for Secret {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("[redacted]")
-    }
-}
-
-#[derive(Clone, PartialEq, Eq)]
-pub struct Gateway {
-    /// As configured. Its host still has to pass the allowlist check before anything connects.
-    pub url: String,
-    pub token: Secret,
-}
-
-/// The URL is printed as configured, so any user name or password in it is taken out first.
-impl std::fmt::Debug for Gateway {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Gateway")
-            .field("url", &scrub(&self.url, &[]))
-            .field("token", &self.token)
-            .finish()
-    }
-}
-
-/// INK-R83: the gateway URL, from a non-empty environment value, else from `config.json`, and its credential, from the
-/// environment only: neither `config.json` nor the key store is read for it. There is no default, loopback included.
-/// Nothing is connected here.
-pub fn gateway(env: &Env, dir: &Path) -> Result<Gateway, Error> {
-    let set = |name: &str| env.get(name).filter(|v| !v.is_empty()).cloned();
-    let configured = || {
-        let config: Value = read_json(&dir.join(CONFIG_FILE))?;
-        let url = config.get("gatewayUrl")?.as_str()?;
-        (!url.is_empty()).then(|| url.to_owned())
-    };
-    let url = set(GATEWAY_URL_ENV).or_else(configured).ok_or_else(|| {
-        Refusal::new(
-            RefusalCode::GatewayUrlUnset,
-            format!(
-                "no MemNet gateway is configured; set {GATEWAY_URL_ENV} or gatewayUrl in {}",
-                dir.join(CONFIG_FILE).display()
-            ),
-        )
-    })?;
-    let token = set(GATEWAY_TOKEN_ENV).ok_or_else(|| {
-        Refusal::new(
-            RefusalCode::GatewayCredentialUnset,
-            format!("no MemNet gateway credential is configured; set {GATEWAY_TOKEN_ENV}"),
-        )
-    })?;
-    Ok(Gateway {
-        url,
-        token: Secret(token),
-    })
-}
 
 #[cfg(test)]
 mod tests {
@@ -367,54 +300,5 @@ mod tests {
         )
         .unwrap();
         assert_eq!(load_legacy_links(dir), [link]);
-    }
-
-    #[test]
-    fn debug_hides_the_credential_and_url_credentials() {
-        let tmp = tempfile::tempdir().unwrap();
-        let e = env(&[
-            (GATEWAY_URL_ENV, "https://u:hunter2pw@g.example"),
-            (GATEWAY_TOKEN_ENV, "tok-env"),
-        ]);
-        let shown = format!("{:?}", gateway(&e, tmp.path()).unwrap());
-        assert!(!shown.contains("hunter2pw") && !shown.contains("tok-env"));
-    }
-
-    #[test]
-    fn the_gateway_has_no_default_and_the_environment_wins() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path();
-        let code = |e: &Env| gateway(e, dir).unwrap_err().refusal_code();
-
-        assert_eq!(code(&env(&[])), Some(RefusalCode::GatewayUrlUnset));
-        assert_eq!(
-            code(&env(&[
-                (GATEWAY_URL_ENV, ""),
-                (GATEWAY_TOKEN_ENV, "tok-env")
-            ])),
-            Some(RefusalCode::GatewayUrlUnset)
-        );
-        std::fs::write(
-            dir.join(CONFIG_FILE),
-            r#"{"gatewayUrl":"https://g.example","gatewayToken":"ignored-here"}"#,
-        )
-        .unwrap();
-        assert_eq!(code(&env(&[])), Some(RefusalCode::GatewayCredentialUnset));
-
-        // Only the environment holds the credential: an empty value is unset, whatever `config.json` says.
-        assert_eq!(
-            code(&env(&[(GATEWAY_TOKEN_ENV, "")])),
-            Some(RefusalCode::GatewayCredentialUnset)
-        );
-        let e = env(&[(GATEWAY_TOKEN_ENV, "tok-env")]);
-        assert_eq!(gateway(&e, dir).unwrap().url, "https://g.example");
-
-        let e = env(&[
-            (GATEWAY_URL_ENV, "http://127.0.0.1:1"),
-            (GATEWAY_TOKEN_ENV, "tok-env"),
-        ]);
-        let from_env = gateway(&e, dir).unwrap();
-        assert_eq!(from_env.url, "http://127.0.0.1:1");
-        assert_eq!(from_env.token.expose(), "tok-env");
     }
 }

@@ -9,7 +9,7 @@ use crate::account::{
     self, held_secrets, known_desks, resolve_desk, AccountDeps, LinkKind, ResolvedDesk,
 };
 use crate::adapters::{self, read_only_for, unavailable, DeskId};
-use crate::config::{config_dir, GATEWAY_TOKEN_ENV};
+use crate::config::config_dir;
 use crate::core::{
     assert_safe_file, desk_diff, desk_status, pull, stamp_verify, ClientFs, DeskAdapter, Fut,
     PullOpts, Runner,
@@ -49,7 +49,6 @@ impl Runner for RepoRunner {
             let out = tokio::process::Command::new(cmd)
                 .args(args)
                 .current_dir(&self.root)
-                .env_remove(GATEWAY_TOKEN_ENV)
                 .stdin(std::process::Stdio::null())
                 .output()
                 .await
@@ -70,7 +69,7 @@ pub struct Deps {
     pub fs: RepoFs,
     pub run: RepoRunner,
     pub account: AccountDeps,
-    /// The customer's environment: the gateway settings and where the PC applications are.
+    /// The customer's environment: where the PC applications are.
     pub env: Env,
 }
 
@@ -311,15 +310,7 @@ pub fn not_yet_ported(what: &str) -> Refusal {
 }
 
 pub fn held(deps: &Deps) -> Result<Vec<String>, Error> {
-    let mut all = held_secrets(&deps.account)?;
-    // The MemNet gateway credential is redacted like any other.
-    all.extend(
-        deps.env
-            .get(GATEWAY_TOKEN_ENV)
-            .filter(|t| !t.is_empty())
-            .cloned(),
-    );
-    Ok(all)
+    held_secrets(&deps.account)
 }
 
 /// The project of the user's only link of one adapter. An account token is never sent to Solidleaf or Copperleaf.
@@ -332,21 +323,6 @@ fn linked_project(account: &AccountDeps, adapter: &str) -> Result<Option<String>
         [only] => only.link.project_id.clone(),
         _ => None,
     })
-}
-
-/// A staging refusal that follows a MemNet write says that the write stands. The code is the adapter's.
-pub(crate) fn after_memnet(e: Error) -> Error {
-    match e {
-        Error::Refusal(mut r) => {
-            let said = r.message.replace(
-                "nothing was read or written",
-                "nothing was read or written on that desk",
-            );
-            r.message = format!("{said} (the digest was written to MemNet)");
-            Error::Refusal(r)
-        }
-        other => other,
-    }
 }
 
 /// INK-R94: the Copperleaf project a circuit proposal is for: the one given, else the one of the user's own Copperleaf

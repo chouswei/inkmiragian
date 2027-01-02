@@ -1,12 +1,12 @@
 //! INK-R102: the two places a working graph is read from, both with reads only (INK-R103). The desk: `gql` and
-//! `pin_map`. The user's MemNet: `query gql-read` on the session that holds the desk graph, through the gateway
-//! (INK-R142). No SysML text is read or parsed here.
+//! `pin_map`. The user's MemNet: `query gql-read` on the session that holds the desk graph, through that desk's
+//! adapter (INK-R148). No SysML text is read or parsed here.
 
 use serde_json::{json, Map, Value};
 
 use super::types::{DeskRead, ViewEdge, ViewGraph, ViewNode};
+use crate::core::DeskAdapter;
 use crate::errors::{Error, Refusal, RefusalCode};
-use crate::gateway::Gateway;
 use crate::memnet::error_code;
 
 /// INK-R141: the desk's own row cap for one read (nodes and edges share it).
@@ -104,13 +104,14 @@ fn object(v: Value) -> Map<String, Value> {
 }
 
 /// A refusal, or the desk's own error code, is passed on; anything else means the desk could not be reached.
+/// INK-R108: a desk that cannot be reached, offline included, refuses with its own code.
 pub fn desk_error(e: Error) -> Error {
     match e {
         Error::Refusal(_) | Error::Atelier(_) => e,
         e if e.to_string().contains("refused:") => e,
         _ => Refusal::new(
-            RefusalCode::GraphSourceMissing,
-            "the linked desk could not be reached; view a desk graph from the desk (--source desk) when online, or from your MemNet session that holds it (--source memnet --memnet-session <id>)",
+            RefusalCode::SysmledgeFaceUnavailable,
+            "the SysMLEdge desk could not be reached; nothing was rendered",
         )
         .into(),
     }
@@ -158,7 +159,11 @@ fn unavailable(message: impl Into<String>) -> Error {
 }
 
 /// Every row of one bounded read. A label or relation the session never saw gives no rows.
-async fn query(g: &Gateway, session: &str, gql: &str) -> Result<Vec<Value>, Error> {
+async fn query(
+    g: &(impl DeskAdapter + ?Sized),
+    session: &str,
+    gql: &str,
+) -> Result<Vec<Value>, Error> {
     let mut out = Vec::new();
     let mut page = vec!["--paged".to_owned()];
     loop {
@@ -166,7 +171,7 @@ async fn query(g: &Gateway, session: &str, gql: &str) -> Result<Vec<Value>, Erro
             .map(str::to_owned)
             .into();
         args.append(&mut page);
-        let r = g.send(&args, "").await?;
+        let r = g.read_memnet(&args).await?;
         if r.exit_code != 0 {
             let code = error_code(&r).unwrap_or_default();
             return match code.as_str() {
@@ -201,7 +206,7 @@ async fn query(g: &Gateway, session: &str, gql: &str) -> Result<Vec<Value>, Erro
 
 /// The desk project and revision the session records; None when it records none, or two that differ.
 pub async fn read_memnet_record(
-    g: &Gateway,
+    g: &(impl DeskAdapter + ?Sized),
     session: &str,
 ) -> Result<Option<(String, String)>, Error> {
     let gql = format!(
@@ -219,7 +224,10 @@ pub async fn read_memnet_record(
     Ok(one.then(|| first.clone()))
 }
 
-pub async fn read_memnet_graph(g: &Gateway, session: &str) -> Result<ViewGraph, Error> {
+pub async fn read_memnet_graph(
+    g: &(impl DeskAdapter + ?Sized),
+    session: &str,
+) -> Result<ViewGraph, Error> {
     let mut graph = ViewGraph::default();
     for (tag, kind) in TAGS {
         let gql =

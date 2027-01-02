@@ -53,8 +53,6 @@ refusal_codes! {
     UnknownFormatVersion => "unknownFormatVersion",
     SolidcraftFailed => "solidcraftFailed",
     UrdfNotPrimary => "urdfNotPrimary", // INK-R79, INK-R82
-    UnauthenticatedEndpoint => "unauthenticatedEndpoint",
-    NonTailnetRemoteHost => "nonTailnetRemoteHost", // INK-R83
     StaleDeskBase => "staleDeskBase",
     ConcurrentDeskConflict => "concurrentDeskConflict",
     SaveForbidden => "saveForbidden", // INK-R84, INK-R85
@@ -84,9 +82,8 @@ refusal_codes! {
     DatumleafExportUnavailable => "datumleafExportUnavailable",
     EndleafExportUnavailable => "endleafExportUnavailable",
     SyngraphFaceUnavailable => "syngraphFaceUnavailable",
+    SysmledgeFaceUnavailable => "sysmledgeFaceUnavailable",
     NotYetPorted => "notYetPorted",
-    GatewayUrlUnset => "gatewayUrlUnset",
-    GatewayCredentialUnset => "gatewayCredentialUnset",
 }
 
 impl std::fmt::Display for RefusalCode {
@@ -267,7 +264,12 @@ mod tests {
 
     #[test]
     fn codes_are_the_node_codes_then_the_rust_only_ones() {
+        // INK-R166: the Node release's codes for its MemNet connection have no use here.
+        let dropped = |c: &str| {
+            c.starts_with("gate") || c.starts_with("nonTail") || c == "unauthenticatedEndpoint"
+        };
         let mut want = node_codes();
+        want.retain(|c| !dropped(c));
         want.extend(
             [
                 "deskAdapterMissing",
@@ -277,9 +279,8 @@ mod tests {
                 "datumleafExportUnavailable",
                 "endleafExportUnavailable",
                 "syngraphFaceUnavailable",
+                "sysmledgeFaceUnavailable",
                 "notYetPorted",
-                "gatewayUrlUnset",
-                "gatewayCredentialUnset",
             ]
             .map(String::from),
         );

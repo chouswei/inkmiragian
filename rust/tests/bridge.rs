@@ -1,8 +1,8 @@
 //! VER-132 (four ends and eight paths), VER-133 (remote control of the PC applications) and the lesson bridge
 //! (INK-R140).
 
-#[path = "common/gateway.rs"]
-mod fake_gateway;
+#[path = "common/desk.rs"]
+mod mock_desk;
 
 use serde_json::{json, Map, Value};
 use systemiragian::adapters::DeskId;
@@ -12,7 +12,7 @@ use systemiragian::core::{DeskAdapter, Fut, RemoteStatus};
 use systemiragian::errors::RefusalCode;
 use systemiragian::lesson::{self, Lesson, LocalGraph};
 
-use fake_gateway::{configure, deps, stub, Gateway, GRAPH_ID, TOKEN};
+use mock_desk::{configure, deps, stub, MockDesk, GRAPH_ID};
 
 const MODEL: &str = include_str!("../../sysml-models/models/root-inkmiragian.sysml");
 
@@ -155,17 +155,13 @@ fn reply(stdout: &str) -> Value {
 }
 
 #[tokio::test]
-async fn ink_r140_lessons_move_unchanged_and_only_through_the_users_own_graph() {
-    let gateway = Gateway::start(GRAPH_ID);
+async fn ink_r140_lessons_move_unchanged_as_proposals_through_the_users_own_graph() {
     let dir = tempfile::tempdir().unwrap();
-    let d = deps(dir.path(), &[("SYSTEMIRAGIAN_GATEWAY_TOKEN", TOKEN)]);
-    let config = |graph: &str| {
-        json!({ "gatewayUrl": gateway.url, "memnetGraphId": graph,
-                "memnetHostAllowlist": ["127.0.0.1"] })
-    };
-    configure(&d, &config(GRAPH_ID));
+    let d = deps(dir.path(), &[]);
+    configure(&d, &json!({ "memnetGraphId": GRAPH_ID }));
+    let sysmledge = MockDesk::new("sysmledge");
     let graph = LocalGraph {
-        env: &d.env,
+        sysmledge: &sysmledge,
         dir: &d.account.dir,
         session: "lessons-session",
     };
@@ -177,16 +173,15 @@ async fn ink_r140_lessons_move_unchanged_and_only_through_the_users_own_graph() 
         staged: Default::default(),
     };
 
-    gateway.expect([reply("")]);
+    // Toward SysMLEdge: a proposal, and no MemNet write.
     assert_eq!(lesson::from_desk(&graph, &desk).await.unwrap(), 1);
-    let sent = gateway.take();
-    assert!(
-        sent.iter()
-            .any(|s| s.stdin.contains("check the footprint first")),
-        "{sent:?}"
+    assert_eq!(
+        sysmledge.staged.lock().unwrap().as_slice(),
+        [json!({ "kind": "lesson", "key": "k1", "text": "check the footprint first" })]
     );
+    assert!(sysmledge.take().is_empty());
 
-    gateway.expect([reply(
+    sysmledge.expect([reply(
         "@ROW: 0|{\"text\":\"as it is held\"}\n@STAT: read_cursor|-\n",
     )]);
     lesson::to_desk(&graph, &desk, "k1").await.unwrap();
@@ -194,27 +189,60 @@ async fn ink_r140_lessons_move_unchanged_and_only_through_the_users_own_graph() 
         desk.staged.lock().unwrap().as_slice(),
         [json!({ "kind": "lesson", "key": "k1", "text": "as it is held" })]
     );
+    sysmledge.take();
 
-    // A graph that is not the user's own: nothing is read, written or staged.
-    configure(&d, &config("someone-elses-graph"));
-    gateway.take();
-    let e = lesson::to_desk(&graph, &desk, "k1").await.unwrap_err();
-    assert_eq!(
-        e.refusal_code(),
-        Some(RefusalCode::MemnetUnavailable),
-        "{e}"
-    );
-    assert!(lesson::from_desk(&graph, &desk).await.is_err());
+    // A graph that is not the user's own: nothing is read or staged.
+    sysmledge.serve_graph("someone-elses-graph");
+    for e in [
+        lesson::to_desk(&graph, &desk, "k1").await.unwrap_err(),
+        lesson::from_desk(&graph, &desk).await.unwrap_err(),
+    ] {
+        assert_eq!(
+            e.refusal_code(),
+            Some(RefusalCode::MemnetUnavailable),
+            "{e}"
+        );
+    }
     assert_eq!(desk.staged.lock().unwrap().len(), 1);
-    assert!(gateway.take().iter().all(|s| s.stdin.is_empty()));
+    assert_eq!(sysmledge.staged.lock().unwrap().len(), 1);
+    assert!(sysmledge.take().is_empty());
 }
 
 #[tokio::test]
-async fn ink_r140_a_desk_with_no_lesson_interface_refuses_before_memnet() {
+async fn ink_r140_an_unavailable_sysmledge_desk_refuses_and_stages_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let d = deps(dir.path(), &[]);
+    configure(&d, &json!({ "memnetGraphId": GRAPH_ID }));
+    let sysmledge = systemiragian::adapters::unavailable::Unavailable(
+        *systemiragian::adapters::spec_of("sysmledge").unwrap(),
+    );
     let graph = LocalGraph {
-        env: &d.env,
+        sysmledge: &sysmledge,
+        dir: &d.account.dir,
+        session: "lessons-session",
+    };
+    let desk = MockDesk::new("solidleaf");
+    for e in [
+        lesson::to_desk(&graph, &desk, "k1").await.unwrap_err(),
+        lesson::from_desk(&graph, &desk).await.unwrap_err(),
+    ] {
+        assert_eq!(
+            e.refusal_code(),
+            Some(RefusalCode::SysmledgeFaceUnavailable),
+            "{e}"
+        );
+    }
+    assert!(desk.staged.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn ink_r140_a_desk_with_no_lesson_interface_refuses_and_stages_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = deps(dir.path(), &[]);
+    configure(&d, &json!({ "memnetGraphId": GRAPH_ID }));
+    let sysmledge = MockDesk::new("sysmledge");
+    let graph = LocalGraph {
+        sysmledge: &sysmledge,
         dir: &d.account.dir,
         session: "lessons-session",
     };
@@ -226,6 +254,7 @@ async fn ink_r140_a_desk_with_no_lesson_interface_refuses_before_memnet() {
         let e = lesson::from_desk(&graph, &desk).await.unwrap_err();
         assert!(e.refusal_code().is_some(), "{e}");
     }
+    assert!(sysmledge.staged.lock().unwrap().is_empty());
 }
 
 #[cfg(unix)]
@@ -254,7 +283,7 @@ async fn ver_133_supported_operations_run_without_a_human_and_change_no_record()
     std::fs::write(&config, cad.to_string()).unwrap();
     let solidcraft = stub(work.path(), "stub-solidcraft.mjs", &config);
 
-    // No gateway and no desk is configured: these operations need neither, so none can change a record.
+    // No desk is configured: these operations need neither, so none can change a record.
     let d = deps(
         work.path(),
         &[

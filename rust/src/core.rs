@@ -10,6 +10,7 @@ use serde_json::{json, Map, Value};
 
 use crate::errors::{scrub, Error, Refusal, RefusalCode};
 use crate::graph_view::DeskRead;
+use crate::line_diff::line_diff;
 use crate::stamp::{
     format_stamp, parse_stamp, sha256_hex, stamp_sha_for, DeskStamp, StampFile, DESK_ID_RE,
     RELEASE_RE,
@@ -32,6 +33,14 @@ pub struct DeskAccess {
 }
 
 /// What the core needs from one online desk (the adapter port, INK-R01, R23).
+/// The answer to one MemNet verb on a desk's own graph.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MemnetReply {
+    pub exit_code: i64,
+    pub stdout: String,
+    pub stderr: String,
+}
+
 pub trait DeskAdapter: Send + Sync {
     fn id(&self) -> &'static str;
     /// Repo-relative path of the stamp file.
@@ -47,6 +56,23 @@ pub trait DeskAdapter: Send + Sync {
     fn list_files(&self) -> Fut<'_, Vec<String>>;
     /// Relay one tool call to the online desk's MCP. The adapter adds the credential.
     fn call_tool<'a>(&'a self, name: &'a str, args: Map<String, Value>) -> Fut<'a, Value>;
+    /// INK-R148: the id of the user's own working graph on the desk, as `graph id` reports it. This and the two
+    /// operations below are the only way to MemNet; an adapter whose face has none refuses and nothing is connected.
+    fn graph_id(&self) -> Fut<'_, MemnetReply> {
+        no_memnet(self.id())
+    }
+    /// INK-R148: one MemNet read verb on the desk's own graph.
+    fn read_memnet<'a>(&'a self, _args: &'a [String]) -> Fut<'a, MemnetReply> {
+        no_memnet(self.id())
+    }
+    /// INK-R83: one session or mutate verb written straight into the desk's working graph, with no proposal and no Save.
+    fn write_working_graph<'a>(
+        &'a self,
+        _args: &'a [String],
+        _stdin: &'a str,
+    ) -> Fut<'a, MemnetReply> {
+        no_memnet(self.id())
+    }
     /// INK-R163: the desk's saved graph, whole or around one node to a depth; bounded. A desk with no graph refuses.
     fn read_graph<'a>(&'a self, _around: Option<(&'a str, i64)>) -> Fut<'a, DeskRead> {
         no_interface(self.id(), "graph read")
@@ -63,6 +89,10 @@ pub trait DeskAdapter: Send + Sync {
     fn desk_access(&self) -> Fut<'_, Option<DeskAccess>> {
         Box::pin(async { Ok(None) })
     }
+}
+
+fn no_memnet<'a, T: Send + 'a>(desk: &'static str) -> Fut<'a, T> {
+    Box::pin(async move { Err(crate::adapters::memnet_refusal(desk).into()) })
 }
 
 fn no_interface<'a, T: Send + 'a>(desk: &'static str, what: &'static str) -> Fut<'a, T> {
@@ -702,9 +732,6 @@ pub enum DiffResult {
     },
 }
 
-const DIFF_MAX_LINES: usize = 3000;
-const DIFF_MAX_OUT: usize = 200;
-
 /// Line diff of the desk's current file against the repo's applied file (read-only).
 pub async fn desk_diff(
     desk: &dyn DeskAdapter,
@@ -736,43 +763,4 @@ pub async fn desk_diff(
         diff,
         truncated,
     })
-}
-
-/// Small LCS diff: "-" lines only in the repo copy, "+" lines only on the desk. Capped.
-pub fn line_diff(a: &[&str], b: &[&str]) -> (String, bool) {
-    let (n, m) = (a.len(), b.len());
-    if n > DIFF_MAX_LINES || m > DIFF_MAX_LINES {
-        return (
-            format!("(files too large to diff: {n} vs {m} lines; compare the sha256 values)"),
-            true,
-        );
-    }
-    let width = m + 1;
-    let mut t = vec![0u32; (n + 1) * width];
-    for i in (0..n).rev() {
-        for j in (0..m).rev() {
-            t[i * width + j] = if a[i] == b[j] {
-                t[(i + 1) * width + j + 1] + 1
-            } else {
-                t[(i + 1) * width + j].max(t[i * width + j + 1])
-            };
-        }
-    }
-    let mut out = Vec::new();
-    let (mut i, mut j) = (0, 0);
-    while i < n || j < m {
-        if i < n && j < m && a[i] == b[j] {
-            i += 1;
-            j += 1;
-        } else if j < m && (i == n || t[i * width + j + 1] >= t[(i + 1) * width + j]) {
-            out.push(format!("+{}", b[j]));
-            j += 1;
-        } else {
-            out.push(format!("-{}", a[i]));
-            i += 1;
-        }
-    }
-    let truncated = out.len() > DIFF_MAX_OUT;
-    out.truncate(DIFF_MAX_OUT);
-    (out.join("\n"), truncated)
 }

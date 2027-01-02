@@ -1,5 +1,5 @@
-//! INK-R83, INK-R89, INK-R91: writes one document's circuit graph into a MemNet session over the same gateway as
-//! mechanism_digest. Only nodes and edges of the given docKey are touched; stale ones are deleted only with prune. The
+//! INK-R83, INK-R89, INK-R91: writes one document's circuit graph into the Copperleaf working graph, with no proposal
+//! and no Save. Only nodes and edges of the given docKey are touched; stale ones are deleted only with prune. The
 //! source sha, graph hash and outputs go in last, so they mark a finished write.
 
 use std::collections::{HashMap, HashSet};
@@ -8,8 +8,8 @@ use serde_json::Value;
 
 use super::graph::{Edge, Graph, EDGE_SHAPES, NODE_PROPS};
 use super::project::sha256;
+use crate::core::DeskAdapter;
 use crate::errors::{Error, Refusal, RefusalCode};
-use crate::gateway::Gateway;
 use crate::js;
 use crate::memnet::{self, held, merge, mutate, pattern, quote, read, schema_line, Kind};
 use crate::redact::js_number;
@@ -65,7 +65,7 @@ fn edge_key(id: &EdgeId) -> String {
 /// True when the digest was already written. `retain` keeps the saved nodes it names, and their edges, when this
 /// digest could not read them again (board data after a failed board export, INK-R90).
 pub async fn write(
-    g: &Gateway,
+    g: &(impl DeskAdapter + ?Sized),
     session: &str,
     graph: &Graph,
     doc_key: &str,

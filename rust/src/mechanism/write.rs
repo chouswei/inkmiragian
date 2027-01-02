@@ -1,4 +1,4 @@
-//! INK-R83: writes one document's mechanism graph into a MemNet session. Only nodes and edges of the given docKey are
+//! INK-R83: writes one document's mechanism graph into the Solidleaf working graph, with no proposal and no Save. Only nodes and edges of the given docKey are
 //! touched; stale ones are deleted only with prune. The source sha and graph hash go in last, so they mark a finished
 //! write.
 
@@ -8,8 +8,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::graph::{Edge, Graph, Node, EDGE_SHAPES, NODE_PROPS};
+use crate::core::DeskAdapter;
 use crate::errors::{Error, Refusal, RefusalCode};
-use crate::gateway::Gateway;
 use crate::js;
 use crate::memnet::{held, merge, mutate, pattern, quote, read, schema_line, Kind, Limits};
 use crate::redact::js_number;
@@ -81,7 +81,7 @@ fn merge_node(n: &Node, values: &[(&str, &str)]) -> String {
 type Existing = (Vec<OldNode>, Vec<(EdgeId, Vec<OldEdge>)>);
 
 async fn existing(
-    g: &Gateway,
+    g: &(impl DeskAdapter + ?Sized),
     session: &str,
     doc: &str,
     cap: usize,
@@ -149,7 +149,7 @@ async fn existing(
 
 #[allow(clippy::too_many_arguments)]
 pub async fn write(
-    g: &Gateway,
+    g: &(impl DeskAdapter + ?Sized),
     session: &str,
     limits: Limits,
     graph: &Graph,

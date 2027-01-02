@@ -1,12 +1,14 @@
-//! INK-R83, INK-R89: the MemNet verbs both digests use. Each goes through [`Gateway`] (INK-R142).
+//! INK-R83, INK-R89, INK-R148: the MemNet verbs the digests, lessons and view use. Each goes through the owning desk's
+//! [`DeskAdapter`]; nothing here opens a connection.
 
 use std::path::Path;
 
 use regex::Regex;
 use serde_json::{Map, Value};
 
+use crate::config::CONFIG_FILE;
+use crate::core::{DeskAdapter, MemnetReply as Reply};
 use crate::errors::{Error, Refusal, RefusalCode};
-use crate::gateway::{Gateway, Reply};
 use crate::store::write_private;
 
 const BATCH_LINES: usize = 1000;
@@ -66,13 +68,50 @@ pub fn check(r: &Reply, kind: &Kind) -> Result<(), Error> {
     }
 }
 
-pub async fn open_session(g: &Gateway, kind: &Kind) -> Result<String, Error> {
+/// Key of `config.json`: the id of the user's own graph.
+const GRAPH_ID_KEY: &str = "memnetGraphId";
+
+/// INK-R139, INK-R140: the graph the desk holds is the user's own. Asked of the desk before any other read or write,
+/// so a desk that cannot be reached refuses with its own code first.
+pub async fn own_graph(desk: &(impl DeskAdapter + ?Sized), dir: &Path) -> Result<(), Error> {
+    let reply = desk.graph_id().await?;
+    let file: Value = std::fs::read(dir.join(CONFIG_FILE))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    let own = file[GRAPH_ID_KEY]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| {
+            unavailable(format!(
+                "own-graph id is unset; set {GRAPH_ID_KEY} in {CONFIG_FILE}. Nothing was written"
+            ))
+        })?;
+    let found = reply
+        .stdout
+        .lines()
+        .find_map(|l| l.strip_prefix("@GRAPH: ")?.split_once('|'))
+        .map(|(id, _)| id);
+    match found {
+        Some(id) if reply.exit_code == 0 && id == own => Ok(()),
+        Some(_) if reply.exit_code == 0 => Err(unavailable(format!(
+            "the {} desk serves a graph that is not yours (the graph id does not match); nothing was written",
+            desk.id()
+        ))),
+        _ => Err(unavailable(format!(
+            "the {} desk did not report its graph id; nothing was written",
+            desk.id()
+        ))),
+    }
+}
+
+pub async fn open_session(g: &(impl DeskAdapter + ?Sized), kind: &Kind) -> Result<String, Error> {
     let mut args = strings(&["session", "open"]);
     for line in &kind.schema {
         args.extend(["--map".to_owned(), line.clone()]);
     }
     args.extend(strings(&["--ttl", TTL_MINUTES]));
-    let r = g.send(&args, "").await?;
+    let r = g.write_working_graph(&args, "").await?;
     match capture(r"(?m)^@SESSION: ([^|\s]+)\|", &r.stdout) {
         Some(id) if r.exit_code == 0 => Ok(id),
         _ => Err(Refusal::new(
@@ -94,7 +133,7 @@ pub struct Limits {
 
 /// The session's row cap and use, or None when the session is gone. Raising the cap is asked for first.
 pub async fn session_rows(
-    g: &Gateway,
+    g: &(impl DeskAdapter + ?Sized),
     session: &str,
     kind: &Kind,
 ) -> Result<Option<Limits>, Error> {
@@ -105,7 +144,7 @@ pub async fn session_rows(
         )
     };
     let mut r = g
-        .send(
+        .write_working_graph(
             &strings(&[
                 "session",
                 "set-limits",
@@ -118,7 +157,7 @@ pub async fn session_rows(
         .await?;
     if r.exit_code != 0 && !gone(&r) {
         r = g
-            .send(&strings(&["session", "limits", "--session", session]), "")
+            .write_working_graph(&strings(&["session", "limits", "--session", session]), "")
             .await?;
     }
     if r.exit_code != 0 && gone(&r) {
@@ -181,7 +220,7 @@ pub fn merge<'a>(
 }
 
 pub async fn mutate(
-    g: &Gateway,
+    g: &(impl DeskAdapter + ?Sized),
     session: &str,
     lines: &[String],
     dry_run: bool,
@@ -203,7 +242,8 @@ pub async fn mutate(
         let n = line.len() + 1;
         if (batch.len() >= BATCH_LINES || bytes + n > BATCH_BYTES) && !batch.is_empty() {
             check(
-                &g.send(&args, &format!("{}\n", batch.join("\n"))).await?,
+                &g.write_working_graph(&args, &format!("{}\n", batch.join("\n")))
+                    .await?,
                 kind,
             )?;
             batch.clear();
@@ -214,7 +254,8 @@ pub async fn mutate(
     }
     if !batch.is_empty() {
         check(
-            &g.send(&args, &format!("{}\n", batch.join("\n"))).await?,
+            &g.write_working_graph(&args, &format!("{}\n", batch.join("\n")))
+                .await?,
             kind,
         )?;
     }
@@ -223,7 +264,7 @@ pub async fn mutate(
 
 /// Every row of a paged read. A relation the session has never held gives no rows.
 pub async fn read(
-    g: &Gateway,
+    g: &(impl DeskAdapter + ?Sized),
     session: &str,
     query: &str,
     cap: usize,
@@ -234,7 +275,7 @@ pub async fn read(
     loop {
         let mut args = strings(&["query", "gql-read", "--query", query, "--session", session]);
         args.append(&mut page);
-        let r = g.send(&args, "").await?;
+        let r = g.read_memnet(&args).await?;
         if r.exit_code != 0 && error_code(&r).as_deref() == Some("unknown_relation") {
             return Ok(rows);
         }

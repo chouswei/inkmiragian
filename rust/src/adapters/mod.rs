@@ -184,6 +184,19 @@ pub fn spec_of(adapter: &str) -> Option<&'static AdapterSpec> {
     ADAPTERS.iter().find(|a| a.desk.as_str() == adapter)
 }
 
+/// INK-R148: the refusal of a MemNet read or write on a desk whose face offers none: the desk's own code.
+pub fn memnet_refusal(desk: &str) -> Refusal {
+    let code = match spec_of(desk) {
+        Some(s) if s.desk == DeskId::Sysmledge => RefusalCode::SysmledgeFaceUnavailable,
+        Some(s) => s.sync_refusal.unwrap_or(RefusalCode::AdapterStub),
+        None => RefusalCode::AdapterStub,
+    };
+    Refusal::new(
+        code,
+        format!("the {desk} desk's face offers no MemNet access to this release; nothing was read or written"),
+    )
+}
+
 /// INK-R38: each adapter's read-only allowlist.
 pub fn read_only_for(adapter: &str) -> &'static [&'static str] {
     spec_of(adapter).map_or(&[], |s| s.read_only)

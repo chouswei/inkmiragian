@@ -1,4 +1,4 @@
-//! What the view commands share (INK-R43, INK-R101): the graph view over the app's own desks and gateway, a loopback
+//! What the view commands share (INK-R43, INK-R101): the graph view over the app's own desks, a loopback
 //! read-only page server and the browser opener.
 
 use std::future::Future;
@@ -10,15 +10,16 @@ use serde_json::{json, Map, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::account;
-use crate::adapters::atelier::AtelierReader;
+use crate::account::{self, resolve_desk};
+use crate::adapters::{self, atelier::AtelierReader};
 use crate::app::{self, Deps, DeskOp, RepoFs};
 use crate::atelier::{Reply, Sources};
-use crate::config::GATEWAY_TOKEN_ENV;
-use crate::core::ClientFs;
+use crate::core::{ClientFs, DeskAdapter};
 use crate::errors::Error;
-use crate::gateway::Gateway;
-use crate::graph_view::{build_graph_view, GraphViewInput, GraphViewResult, LinkedDesk, ViewDeps};
+use crate::graph_view::{
+    build_graph_view, desk_error, GraphViewInput, GraphViewResult, LinkedDesk, ViewDeps,
+};
+use crate::memnet;
 
 struct AppView<'a>(&'a Deps);
 
@@ -53,9 +54,14 @@ impl ViewDeps for AppView<'_> {
         app::desk_op(self.0, desk, op).await
     }
 
-    async fn memnet(&self) -> Result<Gateway, Error> {
+    async fn memnet(&self, desk: &str) -> Result<Box<dyn DeskAdapter>, Error> {
         let account = &self.0.account;
-        Gateway::open(&self.0.env, &account.dir).await
+        let resolved = resolve_desk(account, desk, false).await?;
+        let adapter = adapters::connect(&resolved, account.store.as_ref())
+            .await
+            .map_err(desk_error)?;
+        memnet::own_graph(adapter.as_ref(), &account.dir).await?;
+        Ok(adapter)
     }
 
     fn secrets(&self) -> Result<Vec<String>, Error> {
@@ -258,7 +264,6 @@ pub fn open_url(url: &str) {
     let _ = std::process::Command::new(cmd)
         .args(args)
         .arg(url)
-        .env_remove(GATEWAY_TOKEN_ENV)
         .stdin(null())
         .stdout(null())
         .stderr(null())

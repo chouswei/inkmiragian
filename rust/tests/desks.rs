@@ -190,13 +190,32 @@ async fn ver_131_every_desk_is_listed_readable_or_refusing_and_proposal_only() {
     }
 }
 
-/// VER-131: no adapter reaches MemNet itself; only the gateway does (INK-R142).
-#[test]
-fn ver_131_adapters_reach_memnet_only_through_the_gateway() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/adapters");
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        let text = std::fs::read_to_string(&path).unwrap().to_lowercase();
-        assert!(!text.contains("memnet"), "{}", path.display());
+/// VER-131, VER-134: a desk's adapter is the only way to its MemNet data, and an adapter whose face offers none
+/// refuses with the desk's own code.
+#[tokio::test]
+async fn ver_131_an_adapter_with_no_memnet_face_refuses_with_its_desk_code() {
+    use systemiragian::adapters::{memnet_refusal, unavailable::Unavailable, ADAPTERS};
+    use systemiragian::core::DeskAdapter as _;
+
+    let want = [
+        "sysmledgeFaceUnavailable",
+        "atelierExportUnavailable",
+        "solidleafFaceUnavailable",
+        "copperleafFaceUnavailable",
+        "datumleafExportUnavailable",
+        "endleafExportUnavailable",
+        "syngraphFaceUnavailable",
+    ];
+    for (spec, code) in ADAPTERS.iter().zip(want) {
+        let desk = Unavailable(*spec);
+        assert_eq!(memnet_refusal(desk.id()).code.as_str(), code);
+        for refused in [
+            desk.graph_id().await,
+            desk.read_memnet(&[]).await,
+            desk.write_working_graph(&[], "").await,
+        ] {
+            let e = refused.unwrap_err();
+            assert_eq!(e.refusal_code().unwrap().as_str(), code);
+        }
     }
 }

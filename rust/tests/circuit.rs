@@ -1,9 +1,9 @@
-//! circuit_digest against the stub PCBCraft, a mock gateway and a mock Copperleaf. The golden file was recorded from
+//! circuit_digest against the stub PCBCraft and a mock Copperleaf desk. The golden file was recorded from
 //! the Node release: its result text and, request by request, what it sent to MemNet and to Copperleaf.
 // The stand-in PC application is a shell script, so these run on Unix only.
 #![cfg(unix)]
 
-#[path = "common/gateway.rs"]
+#[path = "common/desk.rs"]
 mod support;
 
 #[path = "common/mod.rs"]
@@ -22,7 +22,7 @@ use systemiragian::adapters::copperleaf_circuit::{
 };
 use systemiragian::adapters::CircuitDesk;
 use systemiragian::circuit::{close_held_previews, digest, digest_through, Forwards, Input};
-use systemiragian::core::{DeskAdapter, Fut, RemoteStatus};
+use systemiragian::core::{DeskAdapter, Fut, MemnetReply, RemoteStatus};
 use systemiragian::errors::RefusalCode;
 
 const GOLDEN: &str = include_str!("golden/circuit.json");
@@ -58,7 +58,7 @@ fn input(file: &Path, given: &Value) -> Input {
 
 /// The Copperleaf client behind the adapter port, standing in for the face this release cannot reach. The tool and the
 /// CLI use the registry's adapter, which refuses.
-struct Face(CopperleafCircuit);
+struct Face(CopperleafCircuit, MockDesk);
 
 impl DeskAdapter for Face {
     fn id(&self) -> &'static str {
@@ -84,6 +84,19 @@ impl DeskAdapter for Face {
     }
     fn call_tool<'a>(&'a self, _: &'a str, _: Map<String, Value>) -> Fut<'a, Value> {
         unreachable!()
+    }
+    fn graph_id(&self) -> Fut<'_, MemnetReply> {
+        self.1.graph_id()
+    }
+    fn read_memnet<'a>(&'a self, args: &'a [String]) -> Fut<'a, MemnetReply> {
+        self.1.read_memnet(args)
+    }
+    fn write_working_graph<'a>(
+        &'a self,
+        args: &'a [String],
+        stdin: &'a str,
+    ) -> Fut<'a, MemnetReply> {
+        self.1.write_working_graph(args, stdin)
     }
     fn stage_proposal<'a>(&'a self, proposal: &'a Value) -> Fut<'a, Value> {
         Box::pin(async move {
@@ -119,7 +132,10 @@ async fn face(url: &str) -> Face {
         bearer: "desk-key-good-0001".to_owned(),
         kind: LinkKind::Legacy,
     };
-    Face(copperleaf_circuit::connect(&resolved).await.unwrap())
+    Face(
+        copperleaf_circuit::connect(&resolved).await.unwrap(),
+        MockDesk::new("copperleaf"),
+    )
 }
 
 /// A PC with the stub PCBCraft and the reference project of one golden run.
@@ -155,7 +171,6 @@ impl Pc {
 async fn results_and_traffic_match_the_node_release_byte_for_byte() {
     let runs = runs();
     let pc = Pc::new(&runs[0]);
-    let gateway = Gateway::start(GRAPH_ID);
     let replies = Arc::new(Mutex::new(VecDeque::<String>::new()));
     let queue = replies.clone();
     let desk = mock::Mock::start(move |_, _, _| {
@@ -164,16 +179,9 @@ async fn results_and_traffic_match_the_node_release_byte_for_byte() {
     });
     let d = deps(
         pc.work.path(),
-        &[
-            ("PCBCRAFT_CLI", pc.cli.to_str().unwrap()),
-            ("SYSTEMIRAGIAN_GATEWAY_URL", &gateway.url),
-            ("SYSTEMIRAGIAN_GATEWAY_TOKEN", TOKEN),
-        ],
+        &[("PCBCRAFT_CLI", pc.cli.to_str().unwrap())],
     );
-    configure(
-        &d,
-        &json!({ "memnetGraphId": GRAPH_ID, "memnetHostAllowlist": ["127.0.0.1"] }),
-    );
+    configure(&d, &json!({ "memnetGraphId": GRAPH_ID }));
     login_with_desk_key(
         &d.account,
         &DeskKeyLogin {
@@ -194,7 +202,9 @@ async fn results_and_traffic_match_the_node_release_byte_for_byte() {
         std::fs::write(&pc.config, run["config"].to_string()).unwrap();
         write_files(&pc.project, &run["files"]);
         let recorded = run["requests"].as_array().unwrap();
-        gateway.expect(recorded.iter().map(|r| r["reply"].clone()));
+        copperleaf
+            .1
+            .expect(recorded.iter().map(|r| r["reply"].clone()));
         let calls = run["calls"].as_array().unwrap();
         replies.lock().unwrap().extend(
             calls
@@ -220,11 +230,7 @@ async fn results_and_traffic_match_the_node_release_byte_for_byte() {
             assert_eq!(tool, call["name"].as_str().unwrap(), "{name}");
             assert_eq!(args.to_string(), call["args"].as_str().unwrap(), "{name}");
         }
-        let mut sent = gateway.take();
-        // The graph id check is the one request the Node release does not make.
-        if sent.first().is_some_and(|s| s.args == ["graph", "id"]) {
-            sent.remove(0);
-        }
+        let sent = copperleaf.1.take();
         for (i, (got, want)) in sent.iter().zip(recorded).enumerate() {
             assert_eq!(json!(got.args), want["args"], "{name} request {i}");
             assert_eq!(
@@ -234,7 +240,7 @@ async fn results_and_traffic_match_the_node_release_byte_for_byte() {
             );
         }
         assert_eq!(sent.len(), recorded.len(), "{name}");
-        assert_eq!(gateway.left(), 0, "{name}");
+        assert_eq!(copperleaf.1.left(), 0, "{name}");
     }
     close_held_previews(&mut forwards).await;
 
@@ -255,93 +261,46 @@ async fn results_and_traffic_match_the_node_release_byte_for_byte() {
 }
 
 #[tokio::test]
-async fn a_write_without_a_gateway_stops_before_pcbcraft_opens_the_project() {
+async fn an_unavailable_copperleaf_desk_stops_a_write_before_pcbcraft_opens_the_project() {
     let pc = Pc::new(&runs()[0]);
-    let silent = Silent::start();
-    for (url, code) in [
-        ("", RefusalCode::GatewayUrlUnset),
-        (&*silent.url(), RefusalCode::GatewayCredentialUnset),
-    ] {
-        let d = deps(
-            pc.work.path(),
-            &[
-                ("PCBCRAFT_CLI", pc.cli.to_str().unwrap()),
-                ("SYSTEMIRAGIAN_GATEWAY_URL", url),
-            ],
-        );
+    // A linked Copperleaf face: nothing may be sent to it.
+    let linked = Silent::start();
+    let d = deps(
+        pc.work.path(),
+        &[("PCBCRAFT_CLI", pc.cli.to_str().unwrap())],
+    );
+    configure(&d, &json!({ "memnetGraphId": GRAPH_ID }));
+    login_with_desk_key(
+        &d.account,
+        &DeskKeyLogin {
+            desk: "copperleaf",
+            adapter: "copperleaf",
+            face_url: &linked.url(),
+            key: "desk-key-good-0001",
+            project_id: Some("cl-1"),
+        },
+    )
+    .unwrap();
+    for (operation, stage_to_copperleaf) in
+        [("digest", false), ("digest", true), ("readBack", false)]
+    {
         let write = Input {
-            dry_run: Some(false),
-            ..input(&pc.project, &json!({}))
+            stage_to_copperleaf,
+            ..input(
+                &pc.project,
+                &json!({ "dryRun": false, "operation": operation }),
+            )
         };
         let refused = digest(&d, &write, &mut Forwards::new()).await.unwrap_err();
-        assert_eq!(refused.refusal_code(), Some(code));
-    }
-    assert_eq!(silent.connections(), 0);
-    assert!(!pc.log().contains("\"mcp\""));
-}
-
-#[tokio::test]
-async fn staging_writes_memnet_and_then_refuses_with_the_copperleaf_adapter_code() {
-    let runs = runs();
-    let write = runs.iter().find(|r| r["name"] == "write").unwrap();
-    let recorded = write["requests"].as_array().unwrap();
-    // Both ways of asking for a proposal from a digest.
-    for ask in [
-        json!({ "dryRun": false, "operation": "readBack" }),
-        json!({ "dryRun": false, "stage": true }),
-    ] {
-        let pc = Pc::new(&runs[0]);
-        let gateway = Gateway::start(GRAPH_ID);
-        // A linked Copperleaf face: nothing may be sent to it.
-        let desk = Silent::start();
-        let d = deps(
-            pc.work.path(),
-            &[
-                ("PCBCRAFT_CLI", pc.cli.to_str().unwrap()),
-                ("SYSTEMIRAGIAN_GATEWAY_URL", &gateway.url),
-                ("SYSTEMIRAGIAN_GATEWAY_TOKEN", TOKEN),
-            ],
-        );
-        configure(
-            &d,
-            &json!({ "memnetGraphId": GRAPH_ID, "memnetHostAllowlist": ["127.0.0.1"] }),
-        );
-        login_with_desk_key(
-            &d.account,
-            &DeskKeyLogin {
-                desk: "copperleaf",
-                adapter: "copperleaf",
-                face_url: &desk.url(),
-                key: "desk-key-good-0001",
-                project_id: Some("cl-1"),
-            },
-        )
-        .unwrap();
-        gateway.expect(recorded.iter().map(|r| r["reply"].clone()));
-        let mut given = input(&pc.project, &ask);
-        given.stage_to_copperleaf = ask["stage"] == true;
-
-        let refused = digest(&d, &given, &mut Forwards::new()).await.unwrap_err();
-
         assert_eq!(
             refused.refusal_code(),
             Some(RefusalCode::CopperleafFaceUnavailable),
-            "{ask}"
+            "{operation}"
         );
-        assert!(
-            refused.to_string().contains("written to MemNet"),
-            "{refused}"
-        );
-        let mut sent = gateway.take();
-        assert_eq!(sent.remove(0).args, ["graph", "id"]);
-        // The same graph a digest without staging writes.
-        assert_eq!(sent.len(), recorded.len(), "{ask}");
-        for (got, want) in sent.iter().zip(recorded) {
-            assert_eq!(json!(got.args), want["args"], "{ask}");
-            assert_eq!(got.stdin, want["stdin"].as_str().unwrap(), "{ask}");
-        }
-        assert_eq!(desk.connections(), 0);
     }
+    assert_eq!(linked.connections(), 0);
+    assert!(!pc.log().contains("\"mcp\""));
+    assert!(!d.account.dir.join("circuit-sessions.json").exists());
 }
 
 #[tokio::test]

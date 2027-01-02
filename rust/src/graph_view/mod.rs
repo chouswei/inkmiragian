@@ -9,6 +9,7 @@ mod views;
 
 pub use engine::{build_graph_view, GraphViewResult, LinkedDesk, ViewDeps};
 pub use sources::{
-    around_query, graph_query, parse_desk_reply, DESK_MAX_DEPTH, DESK_MAX_ROWS, MEMNET_RECORD_LABEL,
+    around_query, desk_error, graph_query, parse_desk_reply, DESK_MAX_DEPTH, DESK_MAX_ROWS,
+    MEMNET_RECORD_LABEL,
 };
 pub use types::*;

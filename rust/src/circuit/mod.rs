@@ -20,7 +20,6 @@ use crate::adapters::copperleaf_circuit::CircuitBaseline;
 use crate::adapters::{self, CircuitDesk};
 use crate::app::{self, Deps};
 use crate::errors::{Error, Refusal, RefusalCode};
-use crate::gateway::Gateway;
 use crate::js;
 use crate::memnet;
 use findings::{clean, scrub_paths, Finding};
@@ -677,12 +676,12 @@ fn result_of(
 }
 
 /// The session given, else the one kept for this document while it lives, else a new one.
-async fn memnet_session(g: &Gateway, input: &Input, dir: &Path) -> Result<String, Error> {
+async fn memnet_session(g: &dyn CircuitDesk, input: &Input, dir: &Path) -> Result<String, Error> {
     if let Some(id) = &input.session {
         return Ok(id.clone());
     }
     let kind = write::kind();
-    let slot = format!("{} {}", g.target(), input.doc_key);
+    let slot = format!("{} {}", g.id(), input.doc_key);
     if let Some(id) = memnet::kept_session(dir, SESSIONS_FILE, &slot) {
         if memnet::session_rows(g, &id, &kind).await?.is_some() {
             return Ok(id);
@@ -698,7 +697,8 @@ struct Once<'a> {
     copperleaf: &'a dyn CircuitDesk,
     dry_run: bool,
     stage: bool,
-    gateway: Option<&'a Gateway>,
+    /// Write the digest into the Copperleaf working graph.
+    write: bool,
 }
 
 async fn stage_on(
@@ -709,7 +709,7 @@ async fn stage_on(
     Ok(js::string(js::get(&staged, "proposalId")))
 }
 
-/// digest and readBack: the graph into MemNet and, when asked, the difference onto Copperleaf.
+/// digest and readBack: the graph into the Copperleaf working graph and, when asked, the difference as a proposal.
 async fn digest_once(
     deps: &Deps,
     input: &Input,
@@ -738,7 +738,6 @@ async fn digest_in(
     }
 
     let mut desk: Option<(String, CircuitBaseline)> = None;
-    let mut unreachable_face = None;
     let mut snaps = None;
     let mut changes: Vec<Value> = Vec::new();
     let mut all = local.findings.clone();
@@ -746,18 +745,11 @@ async fn digest_in(
     if o.stage {
         let project_id =
             app::copperleaf_project(&deps.account, input.copperleaf_project.as_deref())?;
-        match o
+        let base = o
             .copperleaf
             .read_baseline(&project_id, &input.doc_key)
-            .await
-        {
-            Ok(base) => asked = Some((project_id, base)),
-            // With no face there is nothing to compare or stage, but the MemNet write below still runs.
-            Err(Error::Refusal(r)) if r.code == RefusalCode::CopperleafFaceUnavailable => {
-                unreachable_face = Some(r);
-            }
-            Err(e) => return Err(e),
-        }
+            .await?;
+        asked = Some((project_id, base));
     }
     if let Some((project_id, base)) = asked {
         let saved = base.saved.as_ref();
@@ -842,7 +834,8 @@ async fn digest_in(
     }
 
     let mut noop = false;
-    if let Some(g) = o.gateway {
+    if o.write {
+        let g = o.copperleaf;
         let id = memnet_session(g, input, &deps.account.dir).await?;
         // Findings stay until a digest without them is saved by a human; board data stays when its export failed.
         let finding = format!("{doc}:finding:");
@@ -865,15 +858,6 @@ async fn digest_in(
     if let (Some((_, base)), Some(proposal)) = (&desk, proposal) {
         let id = stage_on(o.copperleaf, proposal).await?;
         staged = Some((id, base.current_rev.clone()));
-    }
-    // With no baseline there is no proposal to stage; the adapter's refusal of the read is the answer.
-    if let Some(refusal) = unreachable_face {
-        let e = Error::Refusal(refusal);
-        return Err(if o.gateway.is_some() {
-            app::after_memnet(e)
-        } else {
-            e
-        });
     }
     Ok(result_of(&local, &made, false, noop, staged))
 }
@@ -1105,7 +1089,7 @@ async fn apply(
         copperleaf,
         dry_run: true,
         stage: false,
-        gateway: None,
+        write: false,
     };
     let note = match save_failed {
         Some(note) => note,
@@ -1114,7 +1098,7 @@ async fn apply(
                 copperleaf,
                 dry_run: false,
                 stage: true,
-                gateway: None,
+                write: false,
             };
             match digest_once(deps, input, cli, after()?, write).await {
                 Ok(mut read_back) => {
@@ -1247,19 +1231,17 @@ async fn dispatch(
         .as_deref()
         .map(|t| fabrication_dir(t, &project))
         .transpose()?;
-    // A refused target or a missing credential stops the run before PCBCraft opens the project (INK-R83).
-    let gateway = if dry_run {
-        None
-    } else {
-        Some(Gateway::open(&deps.env, &deps.account.dir).await?)
-    };
+    // An unavailable desk, or a graph that is not the user's, stops before PCBCraft opens the project (INK-R83).
+    if !dry_run {
+        memnet::own_graph(copperleaf, &deps.account.dir).await?;
+    }
     let stage = !dry_run && (operation == "readBack" || input.stage_to_copperleaf);
     let path = project.path.to_string_lossy().into_owned();
     let once = Once {
         copperleaf,
         dry_run,
         stage,
-        gateway: gateway.as_ref(),
+        write: !dry_run,
     };
     let mut result = digest_once(deps, input, &cli, project, once).await?;
     let Some(dir) = dir else { return Ok(result) };

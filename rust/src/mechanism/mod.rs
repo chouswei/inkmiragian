@@ -1,7 +1,7 @@
 //! INK-R78 to INK-R84, INK-R98, INK-R100: the one core behind the mechanism_digest tool and
 //! `systemiragian mechanism digest`. Hash the files, check the tested versions, query headless SolidCraft, optionally
-//! cross-check against URDF, build the graph, write MemNet, then stage through the Solidleaf adapter when asked. A dry run (the
-//! default) writes nowhere and contacts neither MemNet nor Solidleaf.
+//! cross-check against URDF, build the graph, stage through the Solidleaf adapter when asked, then write the Solidleaf working graph through
+//! the same adapter (INK-R148). A dry run (the default) writes nowhere and contacts no desk.
 
 mod graph;
 mod solidcraft;
@@ -16,10 +16,9 @@ use sha2::{Digest, Sha256};
 
 use crate::adapters;
 use crate::adapters::solidleaf::SolidleafDigestProposal;
-use crate::app::{self, Deps};
+use crate::app::Deps;
 use crate::core::DeskAdapter;
 use crate::errors::{Error, Refusal, RefusalCode};
-use crate::gateway::Gateway;
 use crate::js;
 use crate::memnet;
 use graph::{Graph, Replies};
@@ -317,7 +316,7 @@ fn counts<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
 
 /// The session given, else the one kept for this document and target, else a new one.
 async fn session(
-    g: &Gateway,
+    g: &dyn DeskAdapter,
     input: &Input,
     dir: &Path,
 ) -> Result<(String, memnet::Limits), Error> {
@@ -329,7 +328,7 @@ async fn session(
             .ok_or_else(|| required("MemNet does not have that session; nothing was written"))?;
         return Ok((id.clone(), limits));
     }
-    let slot = format!("{} {}", g.target(), input.doc_key);
+    let slot = format!("{} {}", g.id(), input.doc_key);
     if let Some(id) = memnet::kept_session(dir, SESSIONS_FILE, &slot) {
         if let Some(limits) = memnet::session_rows(g, &id, &kind).await? {
             return Ok((id, limits));
@@ -379,12 +378,10 @@ pub async fn digest_through(
         return Err(usage("stageToSolidleaf needs solidleafProject"));
     }
 
-    // A refused target or a missing credential stops before SolidCraft starts and before anything is written.
-    let gateway = if input.dry_run {
-        None
-    } else {
-        Some(Gateway::open(&deps.env, &deps.account.dir).await?)
-    };
+    // An unavailable desk, or a graph that is not the user's, stops before SolidCraft starts and before any write.
+    if !input.dry_run {
+        memnet::own_graph(solidleaf, &deps.account.dir).await?;
+    }
     let x = extract(input, deps).await?;
     let graph = graph::build(&input.doc_key, &x.replies)?;
     let hash = graph::graph_hash(&graph);
@@ -424,13 +421,11 @@ pub async fn digest_through(
     for k in ["created", "updated", "unchanged", "stale", "pruned"] {
         set(k, 0.into());
     }
-    let Some(gateway) = gateway else {
+    if input.dry_run {
         return Ok(Value::Object(result));
-    };
+    }
 
-    // INK-R98: staging, which goes only through the desk's adapter, comes before any MemNet change, so a refused stage
-    // changes nothing. Only a face this release cannot reach lets the MemNet write go on, and is answered after it.
-    let mut unreachable_face = None;
+    // INK-R98: staging comes before the working-graph write, so a refused stage changes nothing.
     if let Some(project) = project.filter(|_| input.stage_to_solidleaf) {
         let proposal = SolidleafDigestProposal {
             project_id: project.to_owned(),
@@ -457,33 +452,26 @@ pub async fn digest_through(
                     result.insert(to.to_owned(), js::get(&staged, from).clone());
                 }
             }
-            Err(e) if e.refusal_code() == Some(RefusalCode::SolidleafFaceUnavailable) => {
-                unreachable_face = Some(e);
-            }
             Err(e) => return Err(e),
         }
     }
-    let written = async {
-        let (id, limits) = session(&gateway, input, &deps.account.dir).await?;
-        let provenance = write::Provenance {
-            source_sha256: &x.source_sha256,
-            graph_hash: &hash,
-            solidcraft_version: &x.version,
-            cad_format_version: &x.format,
-        };
-        write::write(
-            &gateway,
-            &id,
-            limits,
-            &graph,
-            &input.doc_key,
-            &provenance,
-            input.prune,
-        )
-        .await
-    }
-    .await;
-    let counts = written?;
+    let (id, limits) = session(solidleaf, input, &deps.account.dir).await?;
+    let provenance = write::Provenance {
+        source_sha256: &x.source_sha256,
+        graph_hash: &hash,
+        solidcraft_version: &x.version,
+        cad_format_version: &x.format,
+    };
+    let counts = write::write(
+        solidleaf,
+        &id,
+        limits,
+        &graph,
+        &input.doc_key,
+        &provenance,
+        input.prune,
+    )
+    .await?;
     for (k, v) in [
         ("noop", Value::from(counts.noop)),
         ("created", counts.created.into()),
@@ -495,8 +483,5 @@ pub async fn digest_through(
         result.insert(k.to_owned(), v);
     }
 
-    if let Some(refused) = unreachable_face {
-        return Err(app::after_memnet(refused));
-    }
     Ok(Value::Object(result))
 }
