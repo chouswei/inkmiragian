@@ -1,0 +1,58 @@
+[workspace]
+
+[package]
+name = "systemiragian"
+# The first Rust release is 0.6.0 (INK-R34); package.json stays with the Node release.
+version = "0.6.0"
+edition = "2021"
+rust-version = "1.85"
+resolver = "3"
+license = "Apache-2.0"
+repository = "https://github.com/sysci-labs/systemiragian"
+publish = false
+
+[lib]
+name = "systemiragian"
+path = "src/lib.rs"
+
+[[bin]]
+name = "systemiragian"
+path = "src/main.rs"
+
+[dependencies]
+flate2 = "1"
+tempfile = "3"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std", "io-util", "process", "time", "net", "signal"] }
+url = "2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The pure-Rust (zbus) Secret Service client. Used directly because the entries the Node release wrote through
+# secret-tool are keyed `service` + `key`, which keyring cannot search for.
+secret-service = { version = "4", features = ["rt-tokio-crypto-rust"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["apple-native"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+# keyring always writes a roaming credential; the Node release wrote local-machine ones.
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["sync"] }
+proptest = "1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

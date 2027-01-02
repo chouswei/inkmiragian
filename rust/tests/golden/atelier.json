@@ -1,0 +1,1491 @@
+{
+ "rows": [
+  {
+   "h": "r00000001",
+   "kind": "ask",
+   "text": "ask | symphony: port | goal: port the client | part-of: r00000099",
+   "rev": "000001",
+   "truncated": false,
+   "links": []
+  },
+  {
+   "h": "r00000002",
+   "kind": "plan",
+   "text": "plan | symphony: port | movement: 1\nmovements: M1, M2\n- boundary B1 | adapters gate | after: M1 | holds: P2, P9 (later)\nboundary B2 | no after | holds: none\nmovement 3: extra",
+   "rev": "000002",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000003",
+   "kind": "task",
+   "text": "task | node: P1 | movement: 1 | title: Adapters 漢\nbody desk:proj_a@abc1234 and proposal: fix-1. datumleaf: ti.ads127@3",
+   "rev": "000003",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000004",
+   "kind": "task",
+   "text": "task | node: P2 | movement: 2 | name: Bridge",
+   "rev": "000004",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    },
+    {
+     "type": "dep",
+     "to": "r00000003"
+    }
+   ]
+  },
+  {
+   "h": "r00000005",
+   "kind": "task",
+   "text": "task | node: P10 | movement: 2 | goal: Paging",
+   "rev": "000005",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    },
+    {
+     "type": "depends-on",
+     "to": "r00000004"
+    },
+    {
+     "type": "dep",
+     "to": "r00000999"
+    }
+   ]
+  },
+  {
+   "h": "r00000006",
+   "kind": "task",
+   "text": "task | node: P4 | title: no movement",
+   "rev": "000006",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000007",
+   "kind": "task",
+   "text": "task | node: P5 | movement: 7 | title: unlisted",
+   "rev": "000007",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000008",
+   "kind": "test-gate",
+   "text": "test-gate | task: P1 | cargo test",
+   "rev": "000008",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000009",
+   "kind": "test-gate",
+   "text": "test-gate | nothing named",
+   "rev": "000009",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000010",
+   "kind": "blocker",
+   "text": "blocker | P1 | reason: waiting for model Save by owner",
+   "rev": "000010",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    },
+    {
+     "type": "task",
+     "to": "r00000003"
+    }
+   ]
+  },
+  {
+   "h": "r00000011",
+   "kind": "done",
+   "text": "done | task: P1 | adapters in | PR https://example.test/1 pending",
+   "rev": "000011",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    },
+    {
+     "type": "replaces",
+     "to": "r00000010"
+    }
+   ]
+  },
+  {
+   "h": "r00000012",
+   "kind": "blocker",
+   "text": "blocker | P2 | needs: owner | which face?",
+   "rev": "000012",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000013",
+   "kind": "escalate",
+   "text": "escalate | node: P2 | to conductor",
+   "rev": "000013",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000014",
+   "kind": "done",
+   "text": "done | task: P77 | unknown part",
+   "rev": "000014",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000015",
+   "kind": "done",
+   "text": "done | two links",
+   "rev": "000015",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    },
+    {
+     "type": "x",
+     "to": "r00000003"
+    },
+    {
+     "type": "x",
+     "to": "r00000004"
+    }
+   ]
+  },
+  {
+   "h": "r00000016",
+   "kind": "review",
+   "text": "review | scope: score, boundary B1, final | verdict: fix | movement: 1",
+   "rev": "000016",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000017",
+   "kind": "review",
+   "text": "review | scope: boundary B7",
+   "rev": "000017",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000018",
+   "kind": "review",
+   "text": "review | nothing",
+   "rev": "000018",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000019",
+   "kind": "progress",
+   "text": "progress | movement 2 of 3 | 2 of 5 parts done, 1 running, 0 blocked",
+   "rev": "000019",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000020",
+   "kind": "move",
+   "text": "move | task: P2 | from: a | to: b",
+   "rev": "000020",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000021",
+   "kind": "steer",
+   "text": "steer | movement: 2 | tell P10 and r00000003 to slow",
+   "rev": "000021",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    },
+    {
+     "type": "x",
+     "to": "r00000004"
+    }
+   ]
+  },
+  {
+   "h": "r00000022",
+   "kind": "replan",
+   "text": "replan | movement: 9 | nothing",
+   "rev": "000022",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000023",
+   "kind": "handoff",
+   "text": "handoff | no place",
+   "rev": "000023",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000024",
+   "kind": "stop",
+   "text": "stop | P1 stop here",
+   "rev": "000024",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000025",
+   "kind": "digest",
+   "text": "digest | movement: 1 | accepted\nsecond line",
+   "rev": "000025",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000026",
+   "kind": "digest",
+   "text": "digest | accepted with no movement",
+   "rev": "000026",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000027",
+   "kind": "close",
+   "text": "close | symphony: port | status: ready to merge",
+   "rev": "000027",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000028",
+   "kind": "note",
+   "text": "note | free text",
+   "rev": "000028",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000029",
+   "kind": "done",
+   "text": "done | orphan",
+   "rev": "000029",
+   "truncated": false,
+   "links": []
+  },
+  {
+   "h": "r00000030",
+   "kind": "task",
+   "text": "task | node: P6 | movement: 1 | cut",
+   "rev": "000030",
+   "truncated": true,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000031",
+   "kind": "ask",
+   "text": "a second ask\nplain later line",
+   "rev": "000031",
+   "truncated": false,
+   "links": []
+  },
+  {
+   "h": "r00000032",
+   "kind": "plan",
+   "text": "plan | size: solo",
+   "rev": "000032",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000031"
+    }
+   ]
+  },
+  {
+   "h": "r00000033",
+   "kind": "task",
+   "text": "brief | solo: tidy | tidy the docs",
+   "rev": "000033",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000031"
+    }
+   ]
+  },
+  {
+   "h": "r00000034",
+   "kind": "blocker",
+   "text": "blocker | solo: tidy | stuck",
+   "rev": "000034",
+   "truncated": false,
+   "links": []
+  },
+  {
+   "h": "r00000035",
+   "kind": "done",
+   "text": "done | finished",
+   "rev": "000035",
+   "truncated": false,
+   "links": [
+    {
+     "type": "replaces",
+     "to": "r00000034"
+    }
+   ]
+  },
+  {
+   "h": "r00000036",
+   "kind": "task",
+   "text": "brief | solo: other | second job",
+   "rev": "000036",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000001"
+    }
+   ]
+  },
+  {
+   "h": "r00000037",
+   "kind": "close",
+   "text": "close | merged",
+   "rev": "000037",
+   "truncated": false,
+   "links": [
+    {
+     "type": "part-of",
+     "to": "r00000031"
+    }
+   ]
+  }
+ ],
+ "score": {
+  "sessionName": "s1",
+  "partial": false,
+  "symphonies": [
+   {
+    "askRowId": "r00000001",
+    "label": "port",
+    "notes": [
+     {
+      "rowId": "r00000003",
+      "partId": "P1",
+      "movement": 1,
+      "noteState": "done",
+      "stateInferred": false,
+      "held": false,
+      "summary": "adapters in, pr https //example.test/1 pending",
+      "rawText": "task | node: P1 | movement: 1 | title: Adapters 漢\nbody desk:proj_a@abc1234 and proposal: fix-1. datumleaf: ti.ads127@3",
+      "testGateRowIds": [
+       "r00000008"
+      ],
+      "testGates": [
+       {
+        "rowId": "r00000008",
+        "kind": "test-gate",
+        "summary": "cargo test",
+        "rawText": "test-gate | task: P1 | cargo test"
+       }
+      ],
+      "history": [
+       {
+        "rowId": "r00000010",
+        "kind": "blocker",
+        "summary": "waiting for model Save by owner",
+        "rawText": "blocker | P1 | reason: waiting for model Save by owner"
+       },
+       {
+        "rowId": "r00000011",
+        "kind": "done",
+        "summary": "adapters in, pr https //example.test/1 pending",
+        "rawText": "done | task: P1 | adapters in | PR https://example.test/1 pending"
+       }
+      ],
+      "title": "Adapters 漢"
+     },
+     {
+      "rowId": "r00000030",
+      "partId": "P6",
+      "movement": 1,
+      "noteState": "waiting",
+      "stateInferred": false,
+      "held": false,
+      "summary": "cut",
+      "rawText": "task | node: P6 | movement: 1 | cut",
+      "testGateRowIds": [],
+      "testGates": [],
+      "history": [],
+      "title": ""
+     },
+     {
+      "rowId": "r00000004",
+      "partId": "P2",
+      "movement": 2,
+      "noteState": "escalate",
+      "stateInferred": false,
+      "held": true,
+      "summary": "to conductor",
+      "rawText": "task | node: P2 | movement: 2 | name: Bridge",
+      "testGateRowIds": [],
+      "testGates": [],
+      "history": [
+       {
+        "rowId": "r00000012",
+        "kind": "blocker",
+        "summary": "needs owner, which face?",
+        "rawText": "blocker | P2 | needs: owner | which face?"
+       },
+       {
+        "rowId": "r00000013",
+        "kind": "escalate",
+        "summary": "to conductor",
+        "rawText": "escalate | node: P2 | to conductor"
+       }
+      ],
+      "title": "Bridge"
+     },
+     {
+      "rowId": "r00000005",
+      "partId": "P10",
+      "movement": 2,
+      "noteState": "playing",
+      "stateInferred": true,
+      "held": false,
+      "summary": "Paging",
+      "rawText": "task | node: P10 | movement: 2 | goal: Paging",
+      "testGateRowIds": [],
+      "testGates": [],
+      "history": [],
+      "title": "Paging"
+     }
+    ],
+    "dependsLinks": [
+     {
+      "fromRowId": "r00000003",
+      "toRowId": "r00000004"
+     },
+     {
+      "fromRowId": "r00000004",
+      "toRowId": "r00000005"
+     }
+    ],
+    "boundaries": [
+     {
+      "boundaryId": "B1",
+      "name": "adapters gate",
+      "heldPartIds": [
+       "P2",
+       "P9"
+      ],
+      "afterMovement": 1,
+      "reviewResult": "fix"
+     },
+     {
+      "boundaryId": "B2",
+      "name": "no after",
+      "heldPartIds": []
+     }
+    ],
+    "progressMismatch": true,
+    "marks": [
+     {
+      "rowId": "r00000020",
+      "kind": "move",
+      "movement": 2,
+      "partIds": [
+       "P2"
+      ],
+      "summary": "a → b",
+      "rawText": "move | task: P2 | from: a | to: b"
+     },
+     {
+      "rowId": "r00000021",
+      "kind": "steer",
+      "partIds": [
+       "P10",
+       "P2"
+      ],
+      "summary": "tell P10 and r00000003 to slow",
+      "rawText": "steer | movement: 2 | tell P10 and r00000003 to slow",
+      "movement": 2
+     },
+     {
+      "rowId": "r00000024",
+      "kind": "stop",
+      "partIds": [
+       "P1"
+      ],
+      "summary": "P1 stop here",
+      "rawText": "stop | P1 stop here"
+     }
+    ],
+    "closeState": "awaitingMerge",
+    "closed": false,
+    "movements": [
+     1,
+     2,
+     3
+    ],
+    "parts": [
+     {
+      "partId": "P1",
+      "title": "Adapters 漢"
+     },
+     {
+      "partId": "P6",
+      "title": ""
+     },
+     {
+      "partId": "P2",
+      "title": "Bridge"
+     },
+     {
+      "partId": "P10",
+      "title": "Paging"
+     }
+    ],
+    "reviews": [
+     {
+      "rowId": "r00000016",
+      "rawText": "review | scope: score, boundary B1, final | verdict: fix | movement: 1",
+      "result": "fix",
+      "movement": 1,
+      "scope": "scoreCheck"
+     },
+     {
+      "rowId": "r00000016",
+      "rawText": "review | scope: score, boundary B1, final | verdict: fix | movement: 1",
+      "result": "fix",
+      "movement": 1,
+      "scope": "boundary",
+      "boundaryId": "B1"
+     },
+     {
+      "rowId": "r00000016",
+      "rawText": "review | scope: score, boundary B1, final | verdict: fix | movement: 1",
+      "result": "fix",
+      "movement": 1,
+      "scope": "finalCombined"
+     },
+     {
+      "rowId": "r00000017",
+      "rawText": "review | scope: boundary B7",
+      "scope": "boundary",
+      "boundaryId": "B7"
+     }
+    ],
+    "digests": [
+     {
+      "rowId": "r00000025",
+      "movement": 1,
+      "rawText": "digest | movement: 1 | accepted\nsecond line"
+     }
+    ],
+    "openingRows": [
+     {
+      "rowId": "r00000001",
+      "kind": "ask",
+      "summary": "port the client",
+      "rawText": "ask | symphony: port | goal: port the client | part-of: r00000099"
+     },
+     {
+      "rowId": "r00000002",
+      "kind": "plan",
+      "summary": "",
+      "rawText": "plan | symphony: port | movement: 1\nmovements: M1, M2\n- boundary B1 | adapters gate | after: M1 | holds: P2, P9 (later)\nboundary B2 | no after | holds: none\nmovement 3: extra"
+     }
+    ],
+    "closeRow": {
+     "rowId": "r00000027",
+     "kind": "close",
+     "summary": "status ready to merge",
+     "rawText": "close | symphony: port | status: ready to merge"
+    },
+    "movementCount": 3,
+    "nowMovement": 2,
+    "progressCounts": "2 of 5 parts done, 1 running, 0 blocked",
+    "recomputedCounts": "1 of 6 parts done, 1 blocked"
+   }
+  ],
+  "soloLines": [
+   {
+    "rowIds": [
+     "r00000031",
+     "r00000033",
+     "r00000034",
+     "r00000035"
+    ],
+    "label": "tidy: tidy the docs",
+    "rawText": "brief | solo: tidy | tidy the docs\n\nblocker | solo: tidy | stuck\n\ndone | finished",
+    "noteState": "done"
+   },
+   {
+    "rowIds": [
+     "r00000036"
+    ],
+    "label": "other: second job",
+    "rawText": "brief | solo: other | second job",
+    "noteState": "waiting"
+   }
+  ],
+  "unplaced": [
+   {
+    "rowId": "r00000028",
+    "reason": "kind \"note\" is not read by score mode"
+   },
+   {
+    "rowId": "r00000029",
+    "reason": "not linked to an ask row by part-of"
+   },
+   {
+    "rowId": "r00000030",
+    "reason": "row text could not be read whole"
+   },
+   {
+    "rowId": "r00000037",
+    "reason": "not linked to an ask row by part-of"
+   },
+   {
+    "rowId": "r00000014",
+    "reason": "names unknown task or part P77"
+   },
+   {
+    "rowId": "r00000015",
+    "reason": "links several tasks and names none"
+   },
+   {
+    "rowId": "r00000006",
+    "reason": "task row states no movement"
+   },
+   {
+    "rowId": "r00000007",
+    "reason": "movement M7 is not listed by any plan row"
+   },
+   {
+    "rowId": "r00000005",
+    "reason": "depends on a row that is not a placed task of this symphony"
+   },
+   {
+    "rowId": "r00000009",
+    "reason": "names no task or part of this symphony"
+   },
+   {
+    "rowId": "r00000017",
+    "reason": "review row states no verdict"
+   },
+   {
+    "rowId": "r00000018",
+    "reason": "review row states no readable scope"
+   },
+   {
+    "rowId": "r00000002",
+    "reason": "boundary B1 holds P9, which names no task of this symphony"
+   },
+   {
+    "rowId": "r00000002",
+    "reason": "boundary B2 states no movement it follows"
+   },
+   {
+    "rowId": "r00000017",
+    "reason": "reviews boundary B7, which no plan row names"
+   },
+   {
+    "rowId": "r00000022",
+    "reason": "movement M9 is not listed by any plan row"
+   },
+   {
+    "rowId": "r00000023",
+    "reason": "states no movement and names no part"
+   },
+   {
+    "rowId": "r00000026",
+    "reason": "digest row states no movement"
+   }
+  ],
+  "needsYou": [
+   {
+    "rowId": "r00000012",
+    "kind": "ownerBlocker",
+    "label": "port: P2 needs owner, which face?",
+    "rawText": "blocker | P2 | needs: owner | which face?"
+   },
+   {
+    "rowId": "r00000027",
+    "kind": "pendingClose",
+    "label": "port: status ready to merge",
+    "rawText": "close | symphony: port | status: ready to merge"
+   }
+  ]
+ },
+ "graph": {
+  "sessionName": "s1",
+  "nodes": [
+   {
+    "nodeId": "r00000001",
+    "kind": "atelierRow",
+    "label": "port the client",
+    "rowKind": "ask",
+    "title": "port the client",
+    "rawText": "ask | symphony: port | goal: port the client | part-of: r00000099",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000002",
+    "kind": "atelierRow",
+    "label": "port · Movement 1",
+    "rowKind": "plan",
+    "title": "port · Movement 1",
+    "movement": 1,
+    "rawText": "plan | symphony: port | movement: 1\nmovements: M1, M2\n- boundary B1 | adapters gate | after: M1 | holds: P2, P9 (later)\nboundary B2 | no after | holds: none\nmovement 3: extra",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000003",
+    "kind": "atelierRow",
+    "label": "P1 · Adapters 漢",
+    "rowKind": "task",
+    "title": "P1 · Adapters 漢",
+    "movement": 1,
+    "rawText": "task | node: P1 | movement: 1 | title: Adapters 漢\nbody desk:proj_a@abc1234 and proposal: fix-1. datumleaf: ti.ads127@3",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000004",
+    "kind": "atelierRow",
+    "label": "P2 · Bridge",
+    "rowKind": "task",
+    "title": "P2 · Bridge",
+    "movement": 2,
+    "rawText": "task | node: P2 | movement: 2 | name: Bridge",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000005",
+    "kind": "atelierRow",
+    "label": "P10 · Paging",
+    "rowKind": "task",
+    "title": "P10 · Paging",
+    "movement": 2,
+    "rawText": "task | node: P10 | movement: 2 | goal: Paging",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000006",
+    "kind": "atelierRow",
+    "label": "P4 · no movement",
+    "rowKind": "task",
+    "title": "P4 · no movement",
+    "rawText": "task | node: P4 | title: no movement",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000007",
+    "kind": "atelierRow",
+    "label": "P5 · unlisted",
+    "rowKind": "task",
+    "title": "P5 · unlisted",
+    "movement": 7,
+    "rawText": "task | node: P5 | movement: 7 | title: unlisted",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000008",
+    "kind": "atelierRow",
+    "label": "P1 · [redacted]",
+    "rowKind": "test-gate",
+    "title": "P1 · [redacted]",
+    "rawText": "test-gate | task: P1 | [redacted]",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000009",
+    "kind": "atelierRow",
+    "label": "nothing named",
+    "rowKind": "test-gate",
+    "title": "nothing named",
+    "rawText": "test-gate | nothing named",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000010",
+    "kind": "atelierRow",
+    "label": "P1 · waiting for model Save by owner",
+    "rowKind": "blocker",
+    "title": "P1 · waiting for model Save by owner",
+    "rawText": "blocker | P1 | reason: waiting for model Save by owner",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000011",
+    "kind": "atelierRow",
+    "label": "P1 · adapters in, pr https //example.test/1 pending",
+    "rowKind": "done",
+    "title": "P1 · adapters in, pr https //example.test/1 pending",
+    "rawText": "done | task: P1 | adapters in | PR https://example.test/1 pending",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000012",
+    "kind": "atelierRow",
+    "label": "P2 · needs owner, which face?",
+    "rowKind": "blocker",
+    "title": "P2 · needs owner, which face?",
+    "rawText": "blocker | P2 | needs: owner | which face?",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000013",
+    "kind": "atelierRow",
+    "label": "P2 · to conductor",
+    "rowKind": "escalate",
+    "title": "P2 · to conductor",
+    "rawText": "escalate | node: P2 | to conductor",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000014",
+    "kind": "atelierRow",
+    "label": "P77 · unknown part",
+    "rowKind": "done",
+    "title": "P77 · unknown part",
+    "rawText": "done | task: P77 | unknown part",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000015",
+    "kind": "atelierRow",
+    "label": "two links",
+    "rowKind": "done",
+    "title": "two links",
+    "rawText": "done | two links",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000016",
+    "kind": "atelierRow",
+    "label": "verdict fix",
+    "rowKind": "review",
+    "title": "verdict fix",
+    "movement": 1,
+    "rawText": "review | scope: score, boundary B1, final | verdict: fix | movement: 1",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000017",
+    "kind": "atelierRow",
+    "label": "(no text)",
+    "rowKind": "review",
+    "title": "(no text)",
+    "rawText": "review | scope: boundary B7",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000018",
+    "kind": "atelierRow",
+    "label": "nothing",
+    "rowKind": "review",
+    "title": "nothing",
+    "rawText": "review | nothing",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000019",
+    "kind": "atelierRow",
+    "label": "2 of 5 parts done, 1 running, 0 blocked",
+    "rowKind": "progress",
+    "title": "2 of 5 parts done, 1 running, 0 blocked",
+    "rawText": "progress | movement 2 of 3 | 2 of 5 parts done, 1 running, 0 blocked",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000020",
+    "kind": "atelierRow",
+    "label": "P2 · a → b",
+    "rowKind": "move",
+    "title": "P2 · a → b",
+    "rawText": "move | task: P2 | from: a | to: b",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000021",
+    "kind": "atelierRow",
+    "label": "tell P10 and r00000003 to slow",
+    "rowKind": "steer",
+    "title": "tell P10 and r00000003 to slow",
+    "movement": 2,
+    "rawText": "steer | movement: 2 | tell P10 and r00000003 to slow",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000022",
+    "kind": "atelierRow",
+    "label": "nothing",
+    "rowKind": "replan",
+    "title": "nothing",
+    "movement": 9,
+    "rawText": "replan | movement: 9 | nothing",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000023",
+    "kind": "atelierRow",
+    "label": "no place",
+    "rowKind": "handoff",
+    "title": "no place",
+    "rawText": "handoff | no place",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000024",
+    "kind": "atelierRow",
+    "label": "P1 stop here",
+    "rowKind": "stop",
+    "title": "P1 stop here",
+    "rawText": "stop | P1 stop here",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000025",
+    "kind": "atelierRow",
+    "label": "accepted",
+    "rowKind": "digest",
+    "title": "accepted",
+    "movement": 1,
+    "rawText": "digest | movement: 1 | accepted\nsecond line",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000026",
+    "kind": "atelierRow",
+    "label": "accepted with no movement",
+    "rowKind": "digest",
+    "title": "accepted with no movement",
+    "rawText": "digest | accepted with no movement",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000027",
+    "kind": "atelierRow",
+    "label": "status ready to merge",
+    "rowKind": "close",
+    "title": "status ready to merge",
+    "rawText": "close | symphony: port | status: ready to merge",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000028",
+    "kind": "atelierRow",
+    "label": "free text",
+    "rowKind": "note",
+    "title": "free text",
+    "rawText": "note | free text",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000029",
+    "kind": "atelierRow",
+    "label": "orphan",
+    "rowKind": "done",
+    "title": "orphan",
+    "rawText": "done | orphan",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000030",
+    "kind": "atelierRow",
+    "label": "P6 · cut",
+    "rowKind": "task",
+    "title": "P6 · cut",
+    "movement": 1,
+    "rawText": "task | node: P6 | movement: 1 | cut",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000031",
+    "kind": "atelierRow",
+    "label": "a second ask",
+    "rowKind": "ask",
+    "title": "a second ask",
+    "rawText": "a second ask\nplain later line",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000032",
+    "kind": "atelierRow",
+    "label": "size solo",
+    "rowKind": "plan",
+    "title": "size solo",
+    "rawText": "plan | size: solo",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000033",
+    "kind": "atelierRow",
+    "label": "tidy the docs",
+    "rowKind": "task",
+    "title": "tidy the docs",
+    "rawText": "brief | solo: tidy | tidy the docs",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000034",
+    "kind": "atelierRow",
+    "label": "stuck",
+    "rowKind": "blocker",
+    "title": "stuck",
+    "rawText": "blocker | solo: tidy | stuck",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000035",
+    "kind": "atelierRow",
+    "label": "finished",
+    "rowKind": "done",
+    "title": "finished",
+    "rawText": "done | finished",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000036",
+    "kind": "atelierRow",
+    "label": "second job",
+    "rowKind": "task",
+    "title": "second job",
+    "rawText": "brief | solo: other | second job",
+    "stale": false
+   },
+   {
+    "nodeId": "r00000037",
+    "kind": "atelierRow",
+    "label": "merged",
+    "rowKind": "close",
+    "title": "merged",
+    "rawText": "close | merged",
+    "stale": false
+   },
+   {
+    "nodeId": "desk:proj_a@abc1234",
+    "kind": "deskRev",
+    "label": "proj_a@abc1234",
+    "rowKind": "desk rev",
+    "title": "proj_a@abc1234",
+    "stale": true,
+    "staleReason": "the desk moved to a different rev",
+    "currentRef": "proj_a@ffff0000"
+   },
+   {
+    "nodeId": "proposal:fix-1",
+    "kind": "proposal",
+    "label": "fix-1",
+    "rowKind": "proposal",
+    "title": "fix-1",
+    "stale": false
+   },
+   {
+    "nodeId": "part:ti.ads127@3",
+    "kind": "datumleafPart",
+    "label": "ti.ads127@3",
+    "rowKind": "part",
+    "title": "ti.ads127@3",
+    "stale": true,
+    "staleReason": "Datumleaf has a newer audit seq",
+    "currentRef": "ti.ads127@9"
+   }
+  ],
+  "edges": [
+   {
+    "sourceId": "r00000002",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000003",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000004",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000004",
+    "targetId": "r00000003",
+    "kind": "atelierLink",
+    "relation": "dep"
+   },
+   {
+    "sourceId": "r00000005",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000005",
+    "targetId": "r00000004",
+    "kind": "atelierLink",
+    "relation": "depends-on"
+   },
+   {
+    "sourceId": "r00000006",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000007",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000008",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000009",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000010",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000010",
+    "targetId": "r00000003",
+    "kind": "atelierLink",
+    "relation": "task"
+   },
+   {
+    "sourceId": "r00000011",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000011",
+    "targetId": "r00000010",
+    "kind": "atelierLink",
+    "relation": "replaces"
+   },
+   {
+    "sourceId": "r00000012",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000013",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000014",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000015",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000015",
+    "targetId": "r00000003",
+    "kind": "atelierLink",
+    "relation": "x"
+   },
+   {
+    "sourceId": "r00000015",
+    "targetId": "r00000004",
+    "kind": "atelierLink",
+    "relation": "x"
+   },
+   {
+    "sourceId": "r00000016",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000017",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000018",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000019",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000020",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000021",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000021",
+    "targetId": "r00000004",
+    "kind": "atelierLink",
+    "relation": "x"
+   },
+   {
+    "sourceId": "r00000022",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000023",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000024",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000025",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000026",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000027",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000028",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000030",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000032",
+    "targetId": "r00000031",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000033",
+    "targetId": "r00000031",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000035",
+    "targetId": "r00000034",
+    "kind": "atelierLink",
+    "relation": "replaces"
+   },
+   {
+    "sourceId": "r00000036",
+    "targetId": "r00000001",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000037",
+    "targetId": "r00000031",
+    "kind": "atelierLink",
+    "relation": "part-of"
+   },
+   {
+    "sourceId": "r00000003",
+    "targetId": "desk:proj_a@abc1234",
+    "kind": "refsDeskRev"
+   },
+   {
+    "sourceId": "r00000003",
+    "targetId": "proposal:fix-1",
+    "kind": "refsProposal"
+   },
+   {
+    "sourceId": "r00000003",
+    "targetId": "part:ti.ads127@3",
+    "kind": "refsDatumleafPart"
+   }
+  ],
+  "partial": false,
+  "lastRev": "000040",
+  "latestSeq": 40
+ }
+}
