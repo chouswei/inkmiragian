@@ -20,7 +20,7 @@ package InkmiragianRequirements {
   requirement <'INK-R01'> LocalDesk : InkReq {
     doc /* systemiragian is the bridge between the human, the AI agents, the online desks, and the applications in the user's PC. */
     requirement detailedBehaviour {
-      doc /* systemiragian SHALL be the single local bridge on the user's PC, with one core and one adapter per desk, between the user's tools and files, all seven online desks (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph), and the user's own MemNet graph, which it reaches only through the shared MemNet gateway. */
+      doc /* systemiragian SHALL be the single local bridge on the user's PC, with one core and one adapter per desk, between the user's tools and files, all seven online desks (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph), and the user's own MemNet graph, which it reaches only through the owning desk's adapter. */
     }
     requirement graphExchange {
       doc /* Exchanges between systemiragian and a desk SHALL carry graphs; SysML and other text or exchange formats SHALL be produced only at the boundary, for the user's files. */
@@ -78,7 +78,7 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-09"); :>> group = "tools";
   }
   requirement <'INK-R12'> NoPropose : InkReq {
-    doc /* inkmiragian SHALL NOT save, commit or merge on any online desk; its only write to an online desk SHALL be staging proposals as INK-R84, INK-R85, INK-R94 and INK-R140 allow, under the user's own desk key; the human-gated Save SHALL remain with the desk. */
+    doc /* inkmiragian SHALL NOT save, commit or merge on any online desk; its only writes to an online desk SHALL be staging proposals as INK-R84, INK-R85, INK-R94, INK-R139 and INK-R140 allow and, in the Rust build, digest writes into the owning desk's working graph as INK-R148 allows, under the user's own desk key; every change to the desk record SHALL remain a human-gated Save on the desk. */
     doc /* Reason: preserves the human Save on every online desk while allowing mechanism digest proposals and lesson transfer proposals to be staged for review. */
     :>> method = VerificationMethod::inspection; :>> verifiedBy = ("VER-01", "VER-09"); :>> group = "tools";
   }
@@ -141,8 +141,8 @@ package InkmiragianRequirements {
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-15"); :>> group = "security";
   }
   requirement <'INK-R32'> LocalOnlyBinding : InkReq {
-    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for every MemNet read or write of schematic_digest, mechanism_digest, circuit_digest, graph_view and lesson storage and transfer, the shared MemNet gateway (INK-R49, INK-R83, INK-R91, INK-R108, INK-R139, INK-R140), and, only for the npm wrapper downloading release binaries and their checksums, the GitHub Releases of sysci-labs/systemiragian and its download hosts over HTTPS (INK-R34), and, for report_feedback and systemiragian feedback, the systemiragian feedback server set by the SYSTEMIRAGIAN_FEEDBACK_URL configuration, which has no default (INK-R115, INK-R130). No outbound call, redirect or fallback SHALL connect directly to a MemNet engine, including a private or per-product memnet serve, or directly to the online MemNet, over the tailnet, loopback or the public web; the user's online graph SHALL be reached only through the product desks (INK-R140). Every connection to a MemNet SHALL go to the shared MemNet gateway and SHALL pass both the host allowlist check and the graph id check of INK-R83, applied at that gateway. */
-    doc /* Reason: updated 2026-12-28 (owner decision) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. */
+    doc /* inkmiragian mcp and non-view CLI commands SHALL open no listener in v1 (R03 HTTP MCP is later); inkmiragian atelier view MAY bind 127.0.0.1 only and SHALL never bind a remote interface. Outbound calls SHALL go only to the account host, linked desk hosts, Datumleaf and Atelier, and, for every MemNet read or write of schematic_digest, mechanism_digest, circuit_digest, graph_view and lesson storage and transfer, the owning desk's public face through that desk's adapter (INK-R49, INK-R83, INK-R91, INK-R108, INK-R139, INK-R140), and, only for the npm wrapper downloading release binaries and their checksums, the GitHub Releases of sysci-labs/systemiragian and its download hosts over HTTPS (INK-R34), and, for report_feedback and systemiragian feedback, the systemiragian feedback server set by the SYSTEMIRAGIAN_FEEDBACK_URL configuration, which has no default (INK-R115, INK-R130). No outbound call, redirect or fallback SHALL connect directly to a MemNet engine, including a private or per-product memnet serve, or directly to the MemNet gateway or to MemNet, over any network; the user's online graph SHALL be reached only through the product desks (INK-R140). Every MemNet read or write SHALL go through the owning desk's adapter to that desk's public face and SHALL pass the own-graph check of INK-R83 through that desk. */
+    doc /* Reason: updated 2026-12-28 (owner decision) to allow the loopback-only human visual Atelier desk (INK-R43) while keeping stdio MCP and all remote-listener bans intact. The shared MemNet gateway exists only inside the operator's private network and is never public, so a user's PC cannot reach it. Only the desks use that gateway; systemiragian uses the desks' public faces. */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-12", "VER-13"); :>> group = "security";
   }
 
@@ -362,13 +362,13 @@ package InkmiragianRequirements {
     doc /* Reason: owner idea relayed 2026-12-29, edit the circuit in the knowledge graph, then project it as an Endleaf circuits document; owner decision places it inside inkmiragian. */
     doc /* Reason: Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. Existing compact outputs: schematic digest counts and warnings (INK-R48, INK-R58), mechanism graphs without raw CAD geometry (INK-R78, INK-R81), circuit graphs and netlist differences (INK-R89, INK-R92, INK-R93), desk status and diffs (INK-R06, INK-R07), and compact refusals (INK-R27). desk_pull still writes the requested desk files to the user's project (INK-R08); the Rust schematic_digest reproduces the compact result of the schematic-digest package (INK-R58). */
     requirement inputs : InkReq {
-      doc /* schematic_digest SHALL take file, doc, optional session, dryRun (default true) and prune (default false), and receives the shared MemNet gateway URL as gatewayUrl and the gateway credential from the user's configuration or environment (INK-R83). The former servePort input and --port flag of schematic_digest and systemiragian schematic digest are removed. */
+      doc /* schematic_digest SHALL take file, doc, optional session, dryRun (default true) and prune (default false), and SHALL read and write MemNet only through the Copperleaf desk adapter, which owns schematic digests, with the user's own Copperleaf credential (INK-R83). The former servePort input and --port flag of schematic_digest and systemiragian schematic digest are removed. */
     }
     requirement dryRunOption : InkReq {
       doc /* With dryRun true, schematic_digest SHALL parse the file and return counts, warnings and the source sha256, and SHALL NOT connect to MemNet. */
     }
     requirement sessionRequired : InkReq {
-      doc /* With dryRun false and no session given, the Rust schematic reader SHALL reuse the session stored for this doc, or open one on the user's MemNet through the shared MemNet gateway (INK-R83); the sessionRequired refusal then applies only when that session cannot be opened. */
+      doc /* With dryRun false and no session given, the Rust schematic reader SHALL reuse the session stored for this doc, or open one on the user's MemNet through the Copperleaf desk adapter (INK-R83); the sessionRequired refusal then applies only when that session cannot be opened. */
     }
     requirement noSessionLifecycle : InkReq {
       doc /* schematic_digest SHALL NOT close a MemNet session; the Rust schematic reader MAY open its session with the circuit SCHEMA map and MAY opt that session into raised rows. */
@@ -383,47 +383,47 @@ package InkmiragianRequirements {
   }
 
   requirement <'INK-R49'> LocalMemNetServeWrite : InkReq {
-    doc /* Originally moved to the schematic-digest package, requirement SD-R03 of its model. The Rust build SHALL write schematic digests to the user's MemNet only through the shared MemNet gateway (INK-R58, INK-R83). */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R03 of its model. The Rust build SHALL write schematic digests to the user's MemNet only through the Copperleaf desk adapter; Copperleaf SHALL write the digest straight into its working graph, not as a proposal and without a Save, and while Copperleaf is unavailable the write SHALL refuse with copperleafFaceUnavailable and write nothing (INK-R58, INK-R83, INK-R148). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-22"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R50'> SchematicGraphSchema : InkReq {
-    doc /* Originally moved to the schematic-digest package, requirement SD-R04 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R04 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the Copperleaf desk adapter for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R51'> SchematicReimportIdempotent : InkReq {
-    doc /* Originally moved to the schematic-digest package, requirement SD-R05 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R05 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the Copperleaf desk adapter for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-22"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R52'> SchematicNoGeometry : InkReq {
-    doc /* Originally moved to the schematic-digest package, requirement SD-R06 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R06 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the Copperleaf desk adapter for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R53'> SchematicCoverage : InkReq {
-    doc /* Originally moved to the schematic-digest package, requirement SD-R07 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R07 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the Copperleaf desk adapter for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R54'> SchematicFixturePrivacy : InkReq {
-    doc /* Originally moved to the schematic-digest package, requirement SD-R08 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R08 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the Copperleaf desk adapter for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-21"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R55'> SchematicRaisedRowCap : InkReq {
-    doc /* Originally moved to the schematic-digest package, requirement SD-R09 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R09 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the Copperleaf desk adapter for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-23"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R56'> LocalMemNetLifecycle : InkReq {
-    doc /* Originally moved to the schematic-digest package, requirement SD-R10 of its model. The Rust build SHALL NOT start, stop or configure a memnet serve and SHALL reach the user's MemNet only through the shared MemNet gateway (INK-R58, INK-R83). */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R10 of its model. The Rust build SHALL NOT start, stop or configure a memnet serve and SHALL reach the user's MemNet only through the owning desk's adapter (INK-R58, INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-24"); :>> group = "schematic-digest";
   }
 
   requirement <'INK-R57'> SchematicSessionReuse : InkReq {
-    doc /* Originally moved to the schematic-digest package, requirement SD-R11 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the shared MemNet gateway for MemNet access (INK-R83). */
+    doc /* Originally moved to the schematic-digest package, requirement SD-R11 of its model. The Rust build SHALL implement this behaviour itself in Rust, without spawning Node; the Rust schematic reader must pass parity before it is offered to users (INK-R58), and SHALL use only the Copperleaf desk adapter for MemNet access (INK-R83). */
     :>> method = VerificationMethod::test; :>> verifiedBy = ("VER-25"); :>> group = "schematic-digest";
   }
 
@@ -437,13 +437,13 @@ package InkmiragianRequirements {
       doc /* Until the Rust schematic reader passes the parity verification of INK-R142, the Node release SHALL remain the supported path for schematic digests, and the Rust build SHALL refuse both schematic_digest and systemiragian schematic digest, in dry runs and writes, with the refusal code notYetPorted and a message telling the user to use the Node release, without reading or writing MemNet. */
     }
     requirement sameInterface : InkReq {
-      doc /* After the Rust schematic reader passes parity, schematic_digest SHALL keep its input and result unchanged, including rowCap, except for the shared gateway exception of INK-R142, and SHALL return the same result as the schematic-digest package. */
+      doc /* After the Rust schematic reader passes parity, schematic_digest SHALL keep its input and result unchanged, including rowCap, except for the desk-only MemNet exception of INK-R142, and SHALL return the same result as the schematic-digest package. */
     }
     requirement passRefusals : InkReq {
-      doc /* After the Rust schematic reader passes parity, schematic_digest SHALL return the same refusal codes and messages as the schematic-digest package, except for the shared gateway exception of INK-R142. */
+      doc /* After the Rust schematic reader passes parity, schematic_digest SHALL return the same refusal codes and messages as the schematic-digest package, except for the desk-only MemNet exception of INK-R142. */
     }
     requirement noOwnServe : InkReq {
-      doc /* systemiragian SHALL NOT start, stop or configure a memnet serve, and SHALL NOT offer memnet up, down or status. systemiragian SHALL reach the user's MemNet only through the shared MemNet gateway (INK-R83). */
+      doc /* systemiragian SHALL NOT start, stop or configure a memnet serve, and SHALL NOT offer memnet up, down or status. systemiragian SHALL reach the user's MemNet only through the owning desk's adapter (INK-R83). */
     }
     requirement sessionState : InkReq {
       doc /* The Rust schematic reader SHALL reuse the existing schematic session state kept per document by the schematic-digest package, in the same format, so that sessions recorded by the Node release remain usable. */
@@ -779,8 +779,8 @@ package InkmiragianRequirements {
   requirement <'INK-R139'> LocalValidatedResultsAndLessons : InkReq {
     subject client : InkmiragianInterfaces::McpToolSet;
     attribute requirementId : String = "INK-R139";
-    doc /* systemiragian shall let the user store the validated results and lessons of each pass in their own local MemNet graph and retrieve them unchanged at the start of every step of the next pass, together with the results and lessons of earlier passes. */
-    doc /* Reason: Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Existing digests keep design graphs in the user's MemNet (INK-R48, INK-R49, INK-R78, INK-R83 and INK-R91), and graph_view reads that graph offline (INK-R108); none of those requirements keeps validated results and lessons or serves them to the next pass. The user's local MemNet stays on the user's PC and is reached only through the shared MemNet gateway (INK-R83), and credentials remain excluded (INK-R17). Lessons move between this local graph and the user's online desks only as INK-R140 states. */
+    doc /* systemiragian shall let the user store the validated results and lessons of each pass in their own MemNet graph on SysMLEdge and retrieve them unchanged at the start of every step of the next pass, together with the results and lessons of earlier passes. */
+    doc /* Reason: Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Existing digests keep design graphs in the user's MemNet (INK-R48, INK-R49, INK-R78, INK-R83 and INK-R91), and graph_view reads that graph through each desk (INK-R108); none of those requirements keeps validated results and lessons or serves them to the next pass. In the Rust build, SysMLEdge owns the user's validated results and lessons, and systemiragian reads them and sends them as proposals only through the SysMLEdge desk adapter; while SysMLEdge is unavailable, the call refuses with sysmledgeFaceUnavailable and nothing is written. One desk keeps lessons from every pass together, and SysMLEdge is the general working-model desk; the Node release keeps them in the user's local MemNet. Credentials remain excluded (INK-R17). Lessons move between SysMLEdge and other desks only as INK-R140 states. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-103");
     :>> group = "local-graph";
@@ -789,19 +789,19 @@ package InkmiragianRequirements {
   requirement <'INK-R140'> LessonTransferThroughDesks : InkReq {
     subject client : InkmiragianInterfaces::McpToolSet;
     attribute requirementId : String = "INK-R140";
-    doc /* systemiragian shall let the user carry lessons between their local graph and their online desks only through systemiragian and the product desks, and shall never connect to the online MemNet directly. */
-    doc /* Reason: Carries the lessons that INK-R139 stores in the user's local MemNet. Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Only SysteMirage products reach the online MemNet, and each product keeps every user's data apart. Existing transport, credential and privacy rules apply (INK-R17, INK-R21, INK-R22, INK-R32, INK-R83). */
+    doc /* systemiragian shall let the user carry lessons between their lesson graph on SysMLEdge and their other online desks only through systemiragian and the desks' adapters, and shall never connect to MemNet or to the MemNet gateway directly. */
+    doc /* Reason: Carries the lessons that INK-R139 stores through SysMLEdge. The shared MemNet gateway exists only inside the operator's private network and is never public, so a user's PC cannot reach it. Only the desks use that gateway; systemiragian uses the desks' public faces. The Node release carries lessons to and from the user's local MemNet. Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. Only SysteMirage products reach the online MemNet, and each product keeps every user's data apart. Existing transport, credential and privacy rules apply (INK-R17, INK-R21, INK-R22, INK-R32, INK-R83). */
     requirement toDesk {
-      doc /* systemiragian SHALL send a lesson from the user's local MemNet to the chosen product desk only as a proposal through that desk's own MCP or proposal interface, under the user's own desk key; the desk's saved graph SHALL change only when a human saves the proposal (INK-R12, INK-R85). Read-only products, including Datumleaf, SHALL remain read-only (INK-R40). */
+      doc /* systemiragian SHALL read the lesson through the SysMLEdge desk adapter and SHALL send that lesson to the chosen product desk only as a proposal through that destination desk's adapter, under the user's own desk key; the desk's saved graph SHALL change only when a human saves the proposal (INK-R12, INK-R85). Read-only products, including Datumleaf, SHALL remain read-only (INK-R40). */
     }
     requirement fromDesk {
-      doc /* systemiragian SHALL read the user's own lessons from the chosen product desk through that desk's own MCP or other read interface and SHALL store the unchanged lessons in the user's local MemNet (INK-R139). */
+      doc /* systemiragian SHALL read the user's own lessons from the chosen product desk through that desk's adapter and SHALL store the unchanged lessons as a proposal through the SysMLEdge desk adapter (INK-R139). */
     }
     requirement ownGraphCheck {
-      doc /* Before sending a lesson from the local MemNet or storing a lesson read from a product desk into it, systemiragian SHALL reach the local MemNet only through the shared MemNet gateway and SHALL confirm that it is the user's own graph by both the host allowlist check and the graph id check of INK-R83, applied at that gateway. If either check fails, systemiragian SHALL refuse and send no lesson or graph content to any MemNet or desk and change neither graph. */
+      doc /* Before sending a lesson from SysMLEdge or storing a lesson read from a product desk on SysMLEdge, systemiragian SHALL confirm through each desk involved that the graph is the user's own graph by the own-graph check of INK-R83. If the check fails, systemiragian SHALL refuse with a code and send no lesson or graph content to any desk and change no graph. While either desk's face is unavailable, the transfer SHALL refuse with that desk's code and write nothing. */
     }
     requirement noFallback {
-      doc /* When the product desk is unavailable or refuses a lesson transfer, or answers with a redirect, systemiragian SHALL refuse with a code, SHALL write neither graph and SHALL NOT follow the redirect or fall back to any direct connection to the online MemNet or to a MemNet engine. */
+      doc /* When the product desk is unavailable or refuses a lesson transfer, or answers with a redirect, systemiragian SHALL refuse with a code, SHALL write neither graph and SHALL NOT follow the redirect or fall back to another desk or to any direct connection to MemNet, the MemNet gateway or a MemNet engine. */
     }
     :>> method = InkmiragianInterfaces::VerificationMethod::test;
     :>> verifiedBy = ("VER-104");
@@ -829,10 +829,10 @@ package InkmiragianRequirements {
   requirement <'INK-R142'> RustBehaviourParity : InkReq {
     subject client : InkmiragianInterfaces::McpToolSet;
     attribute requirementId : String = "INK-R142";
-    doc /* The Rust build of systemiragian shall keep the behaviour and interfaces of the Node release unchanged for the user and for agents, with two named exceptions: reaching MemNet through the shared MemNet gateway, and the bridge additions. */
+    doc /* The Rust build of systemiragian shall keep the behaviour and interfaces of the Node release unchanged for the user and for agents, with two named exceptions: reaching MemNet only through desks, and the bridge additions. */
     doc /* Reason: A change of implementation language must not change what users and agents see. The Node release stays supported until parity is shown (INK-R34). */
     requirement sameInterfaces {
-      doc /* The Rust build SHALL keep the MCP tool names, input and result schemas and annotations, the CLI commands, flags, output and exit codes, the refusal codes, the digest output formats including digestSchemaVersion, the lesson bridge, the own-graph checks, credential redaction, the feedback tool and the human-gated Save rule unchanged from the Node release, except as the shared gateway exception below states. */
+      doc /* The Rust build SHALL keep the MCP tool names, input and result schemas and annotations, the CLI commands, flags, output and exit codes, the refusal codes, the digest output formats including digestSchemaVersion, the lesson bridge, the own-graph checks, credential redaction, the feedback tool and the human-gated Save rule unchanged from the Node release, except as the desk-only MemNet exception below states. */
     }
     requirement sameTestCorpus {
       doc /* The Rust build SHALL pass the behavioural test corpus of the Node release, run as black-box tests against the built binary on every release target (INK-R34). */
@@ -843,12 +843,12 @@ package InkmiragianRequirements {
     requirement schematicTransition {
       doc /* From 0.6.0 until the Rust schematic reader passes parity, the Rust build SHALL refuse schematic_digest and systemiragian schematic digest with notYetPorted (INK-R58); these two interfaces SHALL reach full parity before 1.0.0. Parity checks of a Rust build before that point SHALL expect this refusal and SHALL apply the result comparison to every other interface. */
     }
-    requirement sharedGatewayException {
-      doc /* Shared gateway exception: the Rust build SHALL use the shared MemNet gateway as its only MemNet target. It SHALL replace the servePort input of schematic_digest, its CLI --port flag, and the memnetEndpoint inputs of mechanism_digest and circuit_digest and their CLI --endpoint flag with gatewayUrl and a gateway credential, both taken from the user's configuration or the environment, with no loopback default and with no default MemNet target of any kind. If gatewayUrl is unset, the operation needing MemNet SHALL refuse with gatewayUrlUnset; if the credential is unset, it SHALL refuse with gatewayCredentialUnset (INK-R83). */
-      doc /* Reason: Derived from inkmirage-platform@95fcc9ec58315c44e7fe9a9bef8b89039c1e1d63 SM-R-22, which requires every SysteMirage product and desk to reach MemNet only through the one shared MemNet gateway and forbids a private or per-product engine process. */
+    requirement deskOnlyMemNetException {
+      doc /* Desk-only MemNet exception: the Node release talks to MemNet directly, whereas the Rust build reaches MemNet only through the owning desks' adapters and their public faces (INK-R83). The Rust build SHALL remove the servePort input of schematic_digest, its CLI --port flag, and the memnetEndpoint inputs of mechanism_digest and circuit_digest and their CLI --endpoint flag; it SHALL accept no MemNet address or separate MemNet credential. While the owning desk's face is unavailable, a MemNet read or write SHALL refuse with that desk's code and write nothing. Offline graph_view SHALL likewise refuse with that desk's code (INK-R108). The own-graph check SHALL be done through the owning desk. The owning desk SHALL write each non-dry digest straight into its working graph, without a proposal or a Save (INK-R148). */
+      doc /* Reason: The shared MemNet gateway exists only inside the operator's private network and is never public, so a user's PC cannot reach it. Only the desks use that gateway; systemiragian uses the desks' public faces. Derived from inkmirage-platform@95fcc9ec58315c44e7fe9a9bef8b89039c1e1d63 SM-R-22, which requires every SysteMirage product and desk to reach MemNet only through the one shared MemNet gateway and forbids a private or per-product engine process. */
     }
     requirement bridgeAdditionsException {
-      doc /* Bridge additions exception: the Rust build SHALL add the seven desk adapters and their refusal codes, desks_list entries for all seven product desks with their adapter status, graph reads and proposal staging on the generic adapter, the Datumleaf parts path and the Solidleaf return report (INK-R143 to INK-R164). These additions SHALL NOT change the behaviour of any existing interface except as this requirement and the shared gateway exception state. */
+      doc /* Bridge additions exception: the Rust build SHALL add the seven desk adapters and their refusal codes, desks_list entries for all seven product desks with their adapter status, graph reads and proposal staging on the generic adapter, the Datumleaf parts path and the Solidleaf return report (INK-R143 to INK-R164). Digest staging through the desk adapter: in the Rust build, digest staging goes only through the desk's adapter. While the Solidleaf adapter refuses with solidleafFaceUnavailable, mechanism_digest proposal staging SHALL refuse with solidleafFaceUnavailable; while the Copperleaf adapter refuses with copperleafFaceUnavailable, circuit_digest proposal staging SHALL refuse with copperleafFaceUnavailable. In both cases nothing SHALL be written to the desk or to MemNet, and the Rust build SHALL NOT stage the proposal through any other path or use another desk as a fallback. This differs from the Node release, which stages digest proposals to a linked face. These additions SHALL NOT change the behaviour of any existing interface except as this requirement and the desk-only MemNet exception state. */
     }
     requirement parityLimits {
       doc /* The reference fixture set SHALL hold at least 10 parity fixtures, including the 2-sheet schematic, the 200-sheet schematic, one mechanism fixture, one circuit fixture, one PCB fixture, and one fixture per desk adapter (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph). On this set, the Rust build SHALL meet the latency and memory limits of INK-R141. */
@@ -869,14 +869,14 @@ package SystemiragianLocalLessonsVerification {
     objective {
       verify LocalValidatedResultsAndLessons;
     }
-    doc /* At the end of a first pass, store a validated result and a lesson in the user's local MemNet. End the systemiragian process and start it again. Store a different validated result and lesson for a second pass. At the start of the idea, model, hardware and software, and validation steps of the next pass, retrieve the stored content and confirm that all four entries are returned unchanged, each linked to its pass. Confirm that storing them sends nothing to an online desk and exposes no credential. */
+    doc /* With a mock SysMLEdge public face, at the end of a first pass, store a validated result and a lesson as proposals through the SysMLEdge adapter; confirm that the saved graph changes only after a human Save. Save them as a human. End the systemiragian process and start it again. Store a different validated result and lesson for a second pass and save them. At the start of the idea, model, hardware and software, and validation steps of the next pass, retrieve the stored content through the SysMLEdge adapter and confirm that all four entries are returned unchanged, each linked to its pass. Make SysMLEdge unavailable: confirm refusal with sysmledgeFaceUnavailable and no write. Confirm that lesson storage contacts no other desk and no MemNet gateway and exposes no credential. */
   }
   verification def <'VER-104'> VerifyLessonTransferThroughDesks {
     subject client : McpToolSet;
     objective {
       verify LessonTransferThroughDesks;
     }
-    doc /* With a local MemNet, a mock product desk and a mock online MemNet reachable over mock loopback, tailnet and public addresses: send a lesson stored under INK-R139 to the mock desk and confirm one proposal under the user's own desk key and no saved change before a human Save. Read a different lesson from the mock desk and confirm it is stored unchanged in the local MemNet. Repeat with the desk unavailable, refusing, read-only and redirecting to the mock online MemNet: confirm refusal where the transfer cannot proceed, no write to either graph and no followed redirect. Confirm through all recorded connections that systemiragian never connects to the mock online MemNet and that no credential appears in any output. */
+    doc /* With a mock SysMLEdge desk, a mock product desk and a mock online MemNet and mock MemNet gateway: send a lesson stored under INK-R139 from the mock SysMLEdge desk to the mock desk and confirm one proposal under the user's own desk key and no saved change before a human Save. Read a different lesson from the mock desk and confirm it is staged unchanged as a proposal through the SysMLEdge adapter. Repeat with the desk unavailable, refusing, read-only and redirecting to the mock online MemNet: confirm refusal where the transfer cannot proceed, no write to either graph and no followed redirect. Confirm through all recorded connections that systemiragian never connects to the mock online MemNet or the mock MemNet gateway and that no credential appears in any output. */
   }
 
   verification def <'VER-107'> VerifyCompactGraphContext {
@@ -916,7 +916,7 @@ package SystemiragianLocalLessonsVerification {
     objective {
       verify RustBehaviourParity;
     }
-    doc /* Run the behavioural test corpus of the Node release as black-box tests, through the MCP server over stdio and through the CLI, against the Node release and against the Rust binary on each release target: confirm both pass and give the same tool list, schemas, annotations, outputs, exit codes and refusal codes. Exercise the lesson bridge, the own-graph checks, credential redaction, the feedback tool and attempts to save on a desk: confirm the same results and that neither build saves. Compare MCP transcripts and CLI output of both builds on the same inputs, normalising only the version string. Include the reference fixture set of INK-R142: at least 10 parity fixtures, including the 2-sheet schematic, the 200-sheet schematic, one mechanism fixture, one circuit fixture, one PCB fixture, and one fixture per desk adapter (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph); apply the named exceptions of INK-R142 to the bridge additions. Fail if any required fixture is missing. */
+    doc /* Run the behavioural test corpus of the Node release as black-box tests, through the MCP server over stdio and through the CLI, against the Node release and against the Rust binary on each release target: confirm both pass and give the same tool list, schemas, annotations, outputs, exit codes and refusal codes. Exercise the lesson bridge, the own-graph checks, credential redaction, the feedback tool and attempts to save on a desk: confirm the same results and that neither build saves. Compare MCP transcripts and CLI output of both builds on the same inputs, normalising only the version string. Include the reference fixture set of INK-R142: at least 10 parity fixtures, including the 2-sheet schematic, the 200-sheet schematic, one mechanism fixture, one circuit fixture, one PCB fixture, and one fixture per desk adapter (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph); apply the named exceptions of INK-R142 to the bridge additions. Under the bridge additions exception, run non-dry mechanism_digest and circuit_digest requesting staging while the Solidleaf and Copperleaf public faces are absent and a linked face is available: confirm the Rust build refuses with solidleafFaceUnavailable and copperleafFaceUnavailable respectively and writes nothing to any desk or to MemNet, whereas the Node release stages to the linked face. Under the desk-only MemNet exception, confirm that the Node release talks to MemNet directly and the Rust build reads and writes MemNet only through the owning desks. Fail if any required fixture is missing. */
   }
 
   verification def <'VER-114'> VerifyIdenticalDigestOutput {
@@ -924,7 +924,7 @@ package SystemiragianLocalLessonsVerification {
     objective {
       verify RustBehaviourParity;
     }
-    doc /* Run schematic_digest, mechanism_digest and circuit_digest, as dry runs and as writes against a mock shared MemNet gateway, and graph_view JSON, on the reference fixtures with the Node release and with the Rust binary: compare the output bytes and the graph content written to the mock gateway, and confirm they are identical, including digestSchemaVersion. The check fails unless the reference fixture set holds at least 10 parity fixtures, including the 2-sheet schematic, the 200-sheet schematic, one mechanism fixture, one circuit fixture, one PCB fixture, and one fixture per desk adapter (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph) (INK-R142). Also run each desk adapter on its fixture, with the named exceptions of INK-R142 applied. Record the fixture set used. */
+    doc /* Run schematic_digest, mechanism_digest and circuit_digest, as dry runs and as writes, and graph_view JSON, on the reference fixtures with the Node release against a mock MemNet and with the Rust binary against mock public faces of the owning desks: compare the output bytes and the graph content written, and confirm they are identical, including digestSchemaVersion. The check fails unless the reference fixture set holds at least 10 parity fixtures, including the 2-sheet schematic, the 200-sheet schematic, one mechanism fixture, one circuit fixture, one PCB fixture, and one fixture per desk adapter (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph) (INK-R142). Also run each desk adapter on its fixture, with the named exceptions of INK-R142 applied. Record the fixture set used. */
   }
   verification def <'VER-115'> VerifySchematicTransitionRefusal {
     subject client : InkmiragianInterfaces::McpToolSet;

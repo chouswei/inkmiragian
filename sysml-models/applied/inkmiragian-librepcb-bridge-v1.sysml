@@ -20,8 +20,6 @@ package InkmiragianCircuitInterfaces {
     enum pendingProposalConflict;
     enum schemaMissing;
     enum graphExceedsCap;
-    enum unauthenticatedEndpoint;
-    enum nonTailnetRemoteHost;
     enum staleDeskBase;
     enum saveForbidden;
   }
@@ -53,7 +51,6 @@ package InkmiragianCircuitInterfaces {
     attribute filePath : String;
     attribute docKey : String;
     attribute operation : CircuitOperation = CircuitOperation::digest;
-    attribute gatewayUrl : String[0..1];   /* shared MemNet gateway URL resolved from the user's configuration or environment; no default, no credential in tool input (INK-R83) */
     attribute session : String[0..1];
     attribute dryRun : Boolean = true;
     attribute prune : Boolean = false;
@@ -133,7 +130,7 @@ package InkmiragianCircuitInterfaces {
     in item result : PcbCraftOutput;
   }
   port def CircuitMemNetPort {
-    doc /* Graph exchange with the user's MemNet only through the shared MemNet gateway (INK-R83, INK-R91). */
+    doc /* Graph exchange with the user's MemNet only through the Copperleaf desk adapter and the Copperleaf public face (INK-R83, INK-R91). */
     out item graphBatch : CircuitGraphBatch;
     in item graphAck : CircuitGraphAck;
   }
@@ -276,8 +273,8 @@ package InkmiragianCircuitRequirements {
   requirement <'INK-R91'> CircuitMemNetWrite : InkReq {
     subject digester : CircuitDigest;
     attribute requirementId : String = "INK-R91";
-    doc /* circuit_digest SHALL write to the user MemNet only through the shared MemNet gateway, on loopback or on an authenticated tailnet host, using the configured gatewayUrl and credential and the transport and own-graph check rules of INK-R83, SHALL refuse with graphExceedsCap before writing when the graph exceeds the target session row cap, and SHALL refuse with schemaMissing when the target session lacks a required node label. */
-    doc /* Reason: Any user can run the bridge locally while agents query that user graph over the tailnet. Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. The circuit graph kept here is part of the user's local graph that the next pass starts from; INK-R139 adds validated results and lessons. */
+    doc /* circuit_digest SHALL write circuit and PCB graphs to the user MemNet only through the Copperleaf desk adapter and the Copperleaf public face, using the own-graph check of INK-R83, SHALL check that the Copperleaf adapter is available before any write and refuse with copperleafFaceUnavailable, writing nothing, while it is unavailable, in the Rust build SHALL have Copperleaf write the digest straight into its working graph, not as a proposal and without a Save (INK-R148), SHALL refuse with graphExceedsCap before writing when the graph exceeds the target session row cap, and SHALL refuse with schemaMissing when the target session lacks a required node label. */
+    doc /* Reason: Any user can run the bridge locally while agents query that user graph through Copperleaf. The shared MemNet gateway exists only inside the operator's private network and is never public, so a user's PC cannot reach it. Only the desks use that gateway; systemiragian uses the desks' public faces. Derived from inkmirage-platform@426cfa56 SM-R-6, a step of the platform root SM-R-1. The circuit graph kept here is part of the user's local graph that the next pass starts from; INK-R139 adds validated results and lessons. */
     requirement prune {
       doc /* circuit_digest SHALL touch only nodes of its own docKey; when that docKey belongs to another reader, another circuit editor or another PCBCraft project it SHALL refuse with docKeyConflict; it SHALL delete stale nodes only with prune true. */
       doc /* Reason: Protects graphs written by schematic_digest and other documents. */
@@ -306,7 +303,7 @@ package InkmiragianCircuitRequirements {
     requirement detailedBehaviour {
       doc /* After the user saves in PCBCraft, when the user or an agent invokes circuit_digest with operation readBack, inkmiragian SHALL export the schematic JSON netlist with project.export_netlist (pcbcraft-netlist/1), the board netlist with pcb.export_netlist (pcbcraft-netlist/2) when a board exists and can be exported, and the BOM with project.bom, compare the schematic and board netlists with those of the last human-saved circuit digest of that docKey on the Copperleaf desk by netlist diff, using project.compare_netlist, and stage every added, removed and changed schematic, board, placement and BOM element as one Copperleaf proposal under the user own desk key. */
     }
-    doc /* Reason: The saved desk digest is the baseline; the user or an agent starts read-back after saving, and inkmiragian detects manual edits itself without relying on PCBCraft back-annotation. Derived from inkmirage-platform@426cfa56 SM-R-5, a step of the platform root SM-R-1. Circuit netlist diff and recorded mismatches: INK-R92 and INK-R93. Desk status and desk differences: INK-R06 and INK-R07. Stamp verification: INK-R10 and INK-R19. Proposal-only writes and human Save: INK-R12 and INK-R85. */
+    doc /* Reason: The saved desk digest is the baseline; the user or an agent starts read-back after saving, and inkmiragian detects manual edits itself without relying on PCBCraft back-annotation. Derived from inkmirage-platform@426cfa56 SM-R-5, a step of the platform root SM-R-1. Circuit netlist diff and recorded mismatches: INK-R92 and INK-R93. Desk status and desk differences: INK-R06 and INK-R07. Stamp verification: INK-R10 and INK-R19. Proposal-only changes to the desk record and human Save: INK-R12 and INK-R85. Digest writes into the desk working graph: INK-R148. */
     requirement baseline {
       doc /* The Copperleaf read-back proposal SHALL carry the normalized schematic, board and BOM snapshot, including the saved board placement, terminal-to-pad mapping and field data read from the native project, its source hash and canonical graph hash; that snapshot SHALL become the next baseline only when a human saves the proposal on Copperleaf; saving a forwardUpdate proposal SHALL NOT replace that baseline. */
       doc /* Reason: An unsaved or rejected proposal must not hide later edits; the exports alone do not retain every board-side detail. */
@@ -365,7 +362,7 @@ package InkmiragianCircuitRequirements {
   requirement <'INK-R94'> CopperleafCircuitProposals : InkReq {
     subject digester : CircuitDigest;
     attribute requirementId : String = "INK-R94";
-    doc /* circuit_digest SHALL send Copperleaf writes only as proposals through a separate proposal-only Copperleaf adapter, using the user own Copperleaf desk key from KeyStore, after checking the canonical graph hash and the current desk base revision; it SHALL refuse a stale base with staleDeskBase and preserve user-authored requirements and annotations outside the generated package. */
+    doc /* circuit_digest SHALL send changes to the Copperleaf desk record only as proposals through the Copperleaf desk adapter in the Rust build (through the separate proposal-only Copperleaf adapter in the Node release), using the user own Copperleaf desk key from KeyStore, after checking the canonical graph hash and the current desk base revision; it SHALL refuse a stale base with staleDeskBase and preserve user-authored requirements and annotations outside the generated package. In the Rust build, while the Copperleaf adapter refuses with copperleafFaceUnavailable, circuit_digest SHALL refuse with copperleafFaceUnavailable, and nothing SHALL be written to Copperleaf or to MemNet (INK-R142). */
     doc /* Reason: Bridges local circuit digests into the Copperleaf working graph. */
     requirement human {
       doc /* inkmiragian SHALL never save, commit or merge a Copperleaf proposal; every Copperleaf Save SHALL remain human-gated (INK-R12, INK-R85). */
@@ -466,7 +463,7 @@ package InkmiragianCircuitVerification {
     objective {
       verify CircuitMemNetWrite;
     }
-    doc /* Write to the shared MemNet gateway over loopback and authenticated tailnet HTTPS; confirm unauthenticated and public remote endpoints refuse. Repeat unchanged input: confirm no-op. Change a nested file during export: confirm sourceChanged. Try another reader docKey and exceed the row cap: confirm refusal without writes. Confirm pruning affects only this document and no credential or absolute path appears. */
+    doc /* Write circuit and PCB graphs through the Copperleaf adapter to a mock Copperleaf public HTTPS face; confirm the digest is written straight into Copperleaf's working graph, creates no proposal, needs no Save and leaves the desk record unchanged; confirm a rejected credential and a plain HTTP address refuse. Repeat unchanged input: confirm no-op. Change a nested file during export: confirm sourceChanged. Try another reader docKey and exceed the row cap: confirm refusal without writes. Confirm pruning affects only this document and no credential or absolute path appears. */
   }
 
   verification def <'VER-59'> VerifyCircuitReadBack {
@@ -491,7 +488,7 @@ package InkmiragianCircuitVerification {
       verify CopperleafCircuitProposals;
       verify CircuitHumanCheckedFabrication;
     }
-    doc /* Stage to a mock Copperleaf desk on current and stale revisions: confirm a proposal under the user own desk key, conflict refusal, and no Save. Confirm renders reach the desk only with includeRenders. Confirm digest and readBack make no PCBCraft project write. Request a normal digest and a fabrication export: confirm the normal digest creates no fabrication files, the explicit local export uses pcbcraft-cli export and is marked for human review, and every result says notAssessed. */
+    doc /* Stage to a mock Copperleaf desk on current and stale revisions: confirm a proposal under the user own desk key, conflict refusal, and no Save. In the Rust build, with no Copperleaf public face but with another linked Copperleaf face available, run a non-dry circuit_digest requesting staging: confirm staging refuses with copperleafFaceUnavailable, no other face receives a proposal, and nothing is written to the desk or to MemNet. Run the same as a dry run: confirm nothing is written. Confirm renders reach the desk only with includeRenders. Confirm digest and readBack make no PCBCraft project write. Request a normal digest and a fabrication export: confirm the normal digest creates no fabrication files, the explicit local export uses pcbcraft-cli export and is marked for human review, and every result says notAssessed. */
   }
 
   part circuitVerificationPlan {
@@ -502,13 +499,13 @@ package InkmiragianCircuitVerification {
     part ver57 : VerificationCase { :>> id = "VER-57"; :>> exam = false; :>> covers = ("INK-R89", "INK-R90");
       :>> steps = "Digest a multi-variant PCBCraft project with one board and nets with and without persistent UUIDs: confirm every part, terminal connection, board package, placement and variant BOM entry matches project.export_netlist, pcb.export_netlist and project.bom, traversals work, and renders and requested STEP are retrievable from MemNet. Make STEP fail: confirm the graph remains and missingArtifact is recorded. Digest a project without a board and a populated board without a baseline: confirm the schematic graph remains and the missing board export is flagged."; }
     part ver58 : VerificationCase { :>> id = "VER-58"; :>> exam = false; :>> covers = ("INK-R91");
-      :>> steps = "Write to the shared MemNet gateway over loopback and authenticated tailnet HTTPS; confirm unauthenticated and public remote endpoints refuse. Repeat unchanged input: confirm no-op. Change a nested file during export: confirm sourceChanged. Try another reader docKey and exceed the row cap: confirm refusal without writes. Confirm pruning affects only this document and no credential or absolute path appears."; }
+      :>> steps = "Write circuit and PCB graphs through the Copperleaf adapter to a mock Copperleaf public HTTPS face; confirm the digest is written straight into Copperleaf's working graph, creates no proposal, needs no Save and leaves the desk record unchanged; confirm a rejected credential and a plain HTTP address refuse. Repeat unchanged input: confirm no-op. Change a nested file during export: confirm sourceChanged. Try another reader docKey and exceed the row cap: confirm refusal without writes. Confirm pruning affects only this document and no credential or absolute path appears."; }
     part ver59 : VerificationCase { :>> id = "VER-59"; :>> exam = false; :>> covers = ("INK-R92");
       :>> steps = "Save manual PCBCraft edits to a schematic part value, a connection, a board placement and a BOM assembly choice, without back-annotation, then run readBack: confirm one Copperleaf proposal containing each difference from the last saved desk digest. Repeat while pending: confirm no duplicate. Save the proposal as a human and rerun: confirm no proposal. Change another element while a different proposal is pending: confirm pendingProposalConflict."; }
     part ver60 : VerificationCase { :>> id = "VER-60"; :>> exam = false; :>> covers = ("INK-R93");
       :>> steps = "Digest projects with a board-side pin or gate swap, value, field and package difference, a pending schematic change, an unplaced component and a conflicting Copperleaf edit: confirm every boardOnlyEdit, outOfSync and other finding appears in MemNet and in the Copperleaf proposal. Return out_of_sync from a fabrication check: confirm it is flagged. Make the check exit 3 with findings: confirm exports and findings are retained. Make a check fail to run or return update_unavailable: confirm checkUnavailable. Resolve the findings and save the next read-back: confirm only then are they cleared."; }
     part ver61 : VerificationCase { :>> id = "VER-61"; :>> exam = false; :>> covers = ("INK-R94", "INK-R96");
-      :>> steps = "Stage to a mock Copperleaf desk on current and stale revisions: confirm a proposal under the user own desk key, conflict refusal, and no Save. Confirm renders reach the desk only with includeRenders. Confirm digest and readBack make no PCBCraft project write. Request a normal digest and a fabrication export: confirm the normal digest creates no fabrication files, the explicit local export uses pcbcraft-cli export and is marked for human review, and every result says notAssessed."; }
+      :>> steps = "Stage to a mock Copperleaf desk on current and stale revisions: confirm a proposal under the user own desk key, conflict refusal, and no Save. In the Rust build, with no Copperleaf public face but with another linked Copperleaf face available, run a non-dry circuit_digest requesting staging: confirm staging refuses with copperleafFaceUnavailable, no other face receives a proposal, and nothing is written to the desk or to MemNet. Run the same as a dry run: confirm nothing is written. Confirm renders reach the desk only with includeRenders. Confirm digest and readBack make no PCBCraft project write. Request a normal digest and a fabrication export: confirm the normal digest creates no fabrication files, the explicit local export uses pcbcraft-cli export and is marked for human review, and every result says notAssessed."; }
     part ver62 : VerificationCase { :>> id = "VER-62"; :>> exam = false; :>> covers = ("INK-R95");
       :>> steps = "Preview an Update PCB: confirm pcb.preview_update receives board and expected_revision, the Copperleaf proposal lists every change and mismatch, and the project is unchanged. Apply before a human Save, after rejection and with dryRun true: confirm no write. Save as a human: confirm pcb.apply_update uses the same plan_token and expected_revision once and file.save persists it. Make the revision stale, change the files on disk or end the session: confirm nothing is applied and a new preview is staged for another human Save. Make file.save fail: confirm no overwrite. Confirm no placement, routing or baseline initialization command is sent and plan_token never appears in tool inputs, results or desk proposals."; }
   }
@@ -524,7 +521,7 @@ package InkmiragianCircuitVerification {
 package InkmiragianCircuitBehaviour {
   private import ScalarValues::*;
   action def CircuitDigestFlow {
-    doc /* Invoked on request after the user saves; refusal stops before any remote write (INK-R86 to INK-R96). */
+    doc /* Invoked on request after the user saves; refusal stops before any remote write (INK-R86 to INK-R96). In the Rust build, diffAndStageCopperleaf stages only through the Copperleaf desk adapter. The flow checks Copperleaf availability and the own graph through the Copperleaf adapter before writeUserMemNet; copperleafFaceUnavailable returns that code and nothing is written to Copperleaf or to MemNet (INK-R91, INK-R94). */
     action hashSavedProject;
     action checkTestedPcbCraft;
     action exportWithPcbCraft;
