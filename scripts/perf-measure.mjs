@@ -19,8 +19,6 @@ const ladderOnly = argv.includes("--ladder");
 const maxRatio = argv.includes("--max-ratio") ? Number(argv[argv.indexOf("--max-ratio") + 1]) : 2.5;
 if (!(maxRatio > 0)) throw new Error("--max-ratio needs a positive number");
 const failures = [];
-/** Over the limit and printed, but not failing the run. */
-const gaps = [];
 const check = (ok, what) => {
   if (!ok) failures.push(what);
   return ok ? "ok" : "OVER";
@@ -174,15 +172,15 @@ async function diffRun(b) {
   if (JSON.parse(r.text).state !== "different") throw new Error(`desk_diff compared nothing: ${r.text.slice(0, 300)}`);
 }
 
-/** Time and peak memory ratios fail the run up to `gatedUpTo`; above it they are only reported, as a known gap. */
-async function ladder(name, sizes, prepare, run, gatedUpTo = Infinity) {
-  console.log(`\n${name}: median of 5, ratio to the size before (limit ${maxRatio}x)`);
+/** Median time and peak memory at each size; a ratio over the limit to the size before fails the run. */
+async function ladder(name, sizes, prepare, run, runs = 5) {
+  console.log(`\n${name}: median of ${runs}, ratio to the size before (limit ${maxRatio}x)`);
   let before;
   let beforeMb;
   for (const n of sizes) {
     const state = await prepare(n);
     const times = [];
-    for (let i = 0; i < 5; i += 1) times.push(await timed(() => run(state, n)));
+    for (let i = 0; i < runs; i += 1) times.push(await timed(() => run(state, n)));
     const t = median(times);
     const mb = await peakMb(state.server.pid);
     const grown = (now, then, what) => {
@@ -190,8 +188,8 @@ async function ladder(name, sizes, prepare, run, gatedUpTo = Infinity) {
       const ratio = now / then;
       const text = `${ratio.toFixed(2)}x`;
       if (ratio < maxRatio) return `${text} ok`;
-      (n > gatedUpTo ? gaps : failures).push(`${name} N=${n} ${what} ratio ${text}`);
-      return `${text} OVER${n > gatedUpTo ? " (known gap, not gated)" : ""}`;
+      failures.push(`${name} N=${n} ${what} ratio ${text}`);
+      return `${text} OVER`;
     };
     console.log(
       `  N=${n}\t${ms(t)}\t${grown(t, before, "time")}` + (mb ? `\tpeak ${mb.toFixed(1)} MB\t${grown(mb, beforeMb, "memory")}` : ""),
@@ -209,15 +207,9 @@ async function ladders() {
     () => bench(() => ({})),
     mechanismDigest,
   );
-  // desk_diff is the Node release's LCS line diff, which takes O(n*m) time and memory, capped at 3000 lines a side.
-  // INK-R141 asks for O((n+m) log(n+m)); sizes above 1024 lines show the difference and are reported, not gated.
-  await ladder(
-    "diff (desk_diff of an N-line file)",
-    [256, 512, 1024, 2048],
-    diffBench,
-    diffRun,
-    1024,
-  );
+  // INK-R141: O((n+m) log(n+m)). The sizes stop at 2048, the last doubling under the 3000-line cap: above the cap the
+  // call only answers that the files are too large. The calls are short, so the median takes more runs.
+  await ladder("diff (desk_diff of an N-line file)", [256, 512, 1024, 2048], diffBench, diffRun, 21);
   // One desk read holds 150 rows, nodes and edges together (INK-R141), so this ladder stops at 64 nodes.
   await ladder(
     "graph slice (graph_view neighbourhood of N nodes)",
@@ -274,7 +266,7 @@ async function limits() {
     console.log(`peak RSS, ${name}: ${mb ? `${mb.toFixed(1)} MB (limit 64 MB) ${check(mb < 64, `peak RSS ${name}`)}` : "not measured (no /proc)"}`);
   }
 
-  // The line diff takes no more than 3000 lines a side, which bounds its quadratic table.
+  // The largest files the line diff compares: 3000 lines a side.
   const atCap = await diffBench(2999);
   const diffMs = await timed(() => diffRun(atCap));
   const diffMb = await peakMb(atCap.server.pid);
@@ -310,6 +302,5 @@ async function limits() {
 
 if (!ladderOnly) await limits();
 await ladders();
-if (gaps.length) console.log(`\nknown gap, over the limit and not gated: ${gaps.join("; ")}`);
 console.log(failures.length ? `\nover the limit: ${failures.join("; ")}` : "\nall gated measurements within the limits");
 process.exit(failures.length ? 1 : 0);

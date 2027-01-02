@@ -43,6 +43,8 @@ jobs:
       - run: cargo build --manifest-path rust/Cargo.toml --release
       - run: npm ci
       - run: npm run build
+      # VER-134 (INK-R166): no gateway name, private network or VPN in the sources or the binary.
+      - run: node scripts/ver-134-scan.mjs rust/target/release/systemiragian
       # INK-R142: the Node build and the release binary, black box.
       - run: node scripts/parity-check.mjs rust/target/release/systemiragian
 
@@ -91,6 +93,12 @@ jobs:
         run: cargo build --manifest-path rust/Cargo.toml --release --target ${{ matrix.target }}
       - if: matrix.target == 'aarch64-unknown-linux-musl'
         run: cargo zigbuild --manifest-path rust/Cargo.toml --release --target ${{ matrix.target }}
+      # VER-134 (INK-R166), on every release target.
+      - name: no gateway, private network or VPN in the sources or the binary
+        run: |
+          ext=""
+          if [[ "$RUNNER_OS" == Windows ]]; then ext=.exe; fi
+          node scripts/ver-134-scan.mjs rust/target/${{ matrix.target }}/release/systemiragian$ext
       - if: runner.os == 'Linux'
         name: the binary is statically linked
         run: |
@@ -101,9 +109,8 @@ jobs:
       - if: matrix.test
         run: cargo test --manifest-path rust/Cargo.toml --release --target ${{ matrix.target }}
 
-  # VER-112 in its own job. Shared runners are noisy, so this job allows 3x per doubling, not the 2.5x that
-  # scripts/perf-measure.mjs applies by default. It times whole calls, so at these sizes it catches only steep growth;
-  # read the printed numbers.
+  # VER-112 in its own job, at the 2.5x per doubling that scripts/perf-measure.mjs applies. It compares medians of whole
+  # calls, so at these sizes it catches only steep growth; read the printed numbers.
   rust-ladder:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
@@ -121,4 +128,4 @@ jobs:
             rust/target
           key: cargo-ladder-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
       - run: cargo build --manifest-path rust/Cargo.toml --release
-      - run: node scripts/perf-measure.mjs rust/target/release/systemiragian --ladder --max-ratio 3
+      - run: node scripts/perf-measure.mjs rust/target/release/systemiragian --ladder
