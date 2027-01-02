@@ -3,6 +3,7 @@
 //! It writes nothing (INK-R103).
 
 use std::collections::{BTreeSet, HashSet};
+use std::path::Path;
 
 use serde_json::{Map, Value};
 
@@ -17,6 +18,7 @@ use crate::adapters::{self, unavailable, Availability};
 use crate::core::DeskAdapter;
 use crate::core::{assert_safe_file, stamp_verify, ClientFs};
 use crate::errors::{Error, Refusal, RefusalCode};
+use crate::memnet;
 use crate::stamp::{parse_stamp, DeskStamp, STAMP_PATH};
 
 #[derive(Debug, Clone)]
@@ -38,7 +40,9 @@ pub trait ViewDeps {
         tool: &str,
         args: Map<String, Value>,
     ) -> Result<Value, Error>;
-    /// The adapter of one linked desk, its graph confirmed as the user's own, for MemNet reads.
+    /// The directory whose settings name the user's own graph.
+    fn config_dir(&self) -> &Path;
+    /// The adapter of one linked desk, for MemNet reads.
     async fn memnet(&self, desk: &str) -> Result<Box<dyn DeskAdapter>, Error>;
     /// Credentials this install holds; none may appear in an output.
     fn secrets(&self) -> Result<Vec<String>, Error>;
@@ -391,6 +395,7 @@ async fn from_memnet<D: ViewDeps>(
         .ok_or_else(|| missing("no MemNet session given; name the one that holds the desk graph (--memnet-session), or view from the desk (--source desk)".into()))?;
     let desk = pick_desk(&deps.desks()?, input.desk.as_deref(), &stamp.project_id)?;
     let g = deps.memnet(&desk).await?;
+    memnet::own_graph(g.as_ref(), deps.config_dir()).await?;
     let (project, rev) = read_memnet_record(g.as_ref(), session).await?.ok_or_else(|| {
         refused(
             RefusalCode::GraphRevUnknown,

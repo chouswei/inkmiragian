@@ -3,9 +3,17 @@
 
 mod common;
 
+#[path = "common/desk.rs"]
+mod mock_desk;
+
+use mock_desk::{MockDesk, GRAPH_ID};
 use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use systemiragian::app::RepoFs;
+use systemiragian::core::{ClientFs, DeskAdapter};
+use systemiragian::errors::{Error, RefusalCode};
+use systemiragian::graph_view::{build_graph_view, GraphViewInput, LinkedDesk, ViewDeps};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use common::{ok, Mock};
@@ -397,4 +405,68 @@ async fn ink_r104_an_oversized_tool_response_is_paged_over_mcp_without_running_t
     assert!(pages >= 3, "{pages}");
     assert_eq!(serde_json::from_str::<Value>(&all).unwrap(), big);
     assert_eq!(mock.tool_calls().len(), 1);
+}
+
+/// The view's dependencies over a mock SysMLEdge desk, which no real face models yet.
+struct MockView(std::path::PathBuf, std::path::PathBuf, MockDesk);
+
+impl ViewDeps for MockView {
+    fn fs_for(&self, _root: &str) -> Box<dyn ClientFs> {
+        Box::new(RepoFs {
+            root: self.0.clone(),
+        })
+    }
+    fn desks(&self) -> Result<Vec<LinkedDesk>, Error> {
+        Ok(vec![LinkedDesk {
+            desk: "sysmledge".to_owned(),
+            adapter: "sysmledge".to_owned(),
+            project_id: Some("p1".to_owned()),
+        }])
+    }
+    async fn desk_call(
+        &self,
+        _: &str,
+        _: &str,
+        _: serde_json::Map<String, Value>,
+    ) -> Result<Value, Error> {
+        unreachable!("a MemNet view calls no desk tool")
+    }
+    fn config_dir(&self) -> &Path {
+        &self.1
+    }
+    async fn memnet(&self, _: &str) -> Result<Box<dyn DeskAdapter>, Error> {
+        Ok(Box::new(self.2.clone()))
+    }
+    fn secrets(&self) -> Result<Vec<String>, Error> {
+        Ok(Vec::new())
+    }
+}
+
+#[tokio::test]
+async fn ink_r108_a_memnet_view_reads_only_the_users_own_graph() {
+    let repo = stamped("http://127.0.0.1:1/");
+    let config = tempfile::tempdir().unwrap();
+    std::fs::write(
+        config.path().join("config.json"),
+        json!({ "memnetGraphId": GRAPH_ID }).to_string(),
+    )
+    .unwrap();
+    let view = MockView(
+        repo.path().to_owned(),
+        config.path().to_owned(),
+        MockDesk::new("sysmledge"),
+    );
+    let input = GraphViewInput {
+        source: Some("memnet".to_owned()),
+        memnet_session: Some("desk-session".to_owned()),
+        ..Default::default()
+    };
+    view.2.serve_graph("someone-elses-graph");
+    let refused = build_graph_view(&input, &view).await.unwrap_err();
+    assert_eq!(refused.refusal_code(), Some(RefusalCode::MemnetUnavailable));
+    assert!(view.2.take().is_empty());
+
+    view.2.serve_graph(GRAPH_ID);
+    build_graph_view(&input, &view).await.unwrap_err();
+    assert!(!view.2.take().is_empty(), "the user's own graph is read");
 }

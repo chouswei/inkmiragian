@@ -1,7 +1,6 @@
 //! The lesson bridge (INK-R139, INK-R140): lessons move between the user's SysMLEdge graph and a product desk only as
-//! proposals that a human saves, each side reached through its own desk's adapter. SysMLEdge owns the lesson graph and
-//! confirms it is the user's own before anything is read or staged; an unavailable desk refuses with its own code and
-//! nothing is written.
+//! proposals that a human saves, each side reached through its own desk's adapter. Both desks confirm the user's own
+//! graph before anything is read or staged, so an unavailable desk refuses with its own code and nothing is written.
 
 use std::path::Path;
 
@@ -36,6 +35,13 @@ fn kind() -> Kind {
     }
 }
 
+impl LocalGraph<'_> {
+    async fn check(&self, desk: &dyn DeskAdapter) -> Result<(), Error> {
+        memnet::own_graph(self.sysmledge, self.dir).await?;
+        memnet::own_graph(desk, self.dir).await
+    }
+}
+
 /// Stages one local lesson on the desk and returns the desk's reply. A desk with no proposal interface, or a read-only
 /// one, refuses and neither graph changes.
 pub async fn to_desk(
@@ -43,7 +49,7 @@ pub async fn to_desk(
     desk: &dyn DeskAdapter,
     key: &str,
 ) -> Result<serde_json::Value, Error> {
-    memnet::own_graph(graph.sysmledge, graph.dir).await?;
+    graph.check(desk).await?;
     let query = format!(
         "MATCH {} RETURN n.text AS text",
         memnet::pattern("n", LABEL, key)
@@ -63,7 +69,7 @@ pub async fn to_desk(
 /// Reads the user's lessons from the desk and stages each, unchanged, as a proposal on SysMLEdge for a human to Save.
 /// Returns how many.
 pub async fn from_desk(graph: &LocalGraph<'_>, desk: &dyn DeskAdapter) -> Result<usize, Error> {
-    memnet::own_graph(graph.sysmledge, graph.dir).await?;
+    graph.check(desk).await?;
     let lessons = desk.read_lessons().await?;
     // MemNet drops some characters; a lesson it would change is not staged at all.
     if lessons

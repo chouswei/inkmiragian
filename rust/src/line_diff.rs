@@ -59,8 +59,9 @@ const ANY_OWNER: u32 = u32::MAX;
 
 /// The matched (line of `a`, line of `b`) pairs, increasing on both sides.
 fn anchors(a: &[&str], b: &[&str]) -> Vec<(usize, usize)> {
-    let mut ids = HashMap::new();
-    let (a_owners, b_owners) = (owners(a, &mut ids), owners(b, &mut ids));
+    let (mut names, mut ids) = (HashMap::new(), HashMap::new());
+    let a_owners = owners(a, &mut names, &mut ids);
+    let b_owners = owners(b, &mut names, &mut ids);
     let first = longest_increasing(&unique(a, b));
     let mut out = Vec::new();
     let (mut i, mut j) = (0, 0);
@@ -133,12 +134,17 @@ fn keyed<'a>(
 
 /// The owner of each line: a number for the path of stable ids of the blocks around it, shared by both files through
 /// `ids`; 0 is the file itself.
-fn owners<'a>(lines: &[&'a str], ids: &mut HashMap<(u32, &'a str), u32>) -> Vec<u32> {
+fn owners<'a>(
+    lines: &[&'a str],
+    names: &mut HashMap<&'a str, u32>,
+    ids: &mut HashMap<(u32, u32), u32>,
+) -> Vec<u32> {
     let mut open = Vec::new();
     let mut in_comment = false;
     let mut out = Vec::with_capacity(lines.len());
     for &line in lines {
         out.push(open.last().copied().unwrap_or(0));
+        let mut label = None;
         // Braces in comments and quoted names open and close nothing.
         let mut chars = line.chars().peekable();
         let mut quote = None;
@@ -158,8 +164,13 @@ fn owners<'a>(lines: &[&'a str], ids: &mut HashMap<(u32, &'a str), u32>) -> Vec<
                     '/' if chars.peek() == Some(&'/') => break,
                     '{' => {
                         let parent = open.last().copied().unwrap_or(0);
+                        // One long line may open many blocks; its text is read and hashed only once.
+                        let name = *label.get_or_insert_with(|| {
+                            let next = names.len() as u32;
+                            *names.entry(stable_id(line)).or_insert(next)
+                        });
                         let next = ids.len() as u32 + 1;
-                        open.push(*ids.entry((parent, stable_id(line))).or_insert(next));
+                        open.push(*ids.entry((parent, name)).or_insert(next));
                     }
                     '}' => {
                         open.pop();

@@ -25,25 +25,26 @@ pub struct Sent {
 }
 
 /// A desk with a MemNet face, which no real face models yet.
+#[derive(Clone)]
 pub struct MockDesk {
     id: &'static str,
-    graph_id: Mutex<String>,
-    log: Mutex<Vec<Sent>>,
-    replies: Mutex<VecDeque<Value>>,
-    pub staged: Mutex<Vec<Value>>,
+    graph_id: Arc<Mutex<String>>,
+    log: Arc<Mutex<Vec<Sent>>>,
+    replies: Arc<Mutex<VecDeque<Value>>>,
+    pub staged: Arc<Mutex<Vec<Value>>>,
     /// The refusal of a stage, when the desk refuses it.
-    pub refuse_stage: Mutex<Option<RefusalCode>>,
+    pub refuse_stage: Arc<Mutex<Option<RefusalCode>>>,
 }
 
 impl MockDesk {
     pub fn new(id: &'static str) -> MockDesk {
         MockDesk {
             id,
-            graph_id: Mutex::new(GRAPH_ID.to_owned()),
-            log: Mutex::default(),
-            replies: Mutex::default(),
-            staged: Mutex::default(),
-            refuse_stage: Mutex::default(),
+            graph_id: Arc::new(Mutex::new(GRAPH_ID.to_owned())),
+            log: Arc::default(),
+            replies: Arc::default(),
+            staged: Arc::default(),
+            refuse_stage: Arc::default(),
         }
     }
 

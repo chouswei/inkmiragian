@@ -8,7 +8,7 @@ use serde_json::{json, Map, Value};
 use systemiragian::adapters::DeskId;
 use systemiragian::bridge::{AppOp, AppRequest, RemoteAppPort, ENDS, PATHS, PURPOSE};
 use systemiragian::circuit::Forwards;
-use systemiragian::core::{DeskAdapter, Fut, RemoteStatus};
+use systemiragian::core::{DeskAdapter, Fut, MemnetReply, RemoteStatus};
 use systemiragian::errors::RefusalCode;
 use systemiragian::lesson::{self, Lesson, LocalGraph};
 
@@ -112,13 +112,24 @@ async fn ver_133_a_refused_operation_leaves_the_working_copy_as_it_was() {
 
 /// A desk with a lesson interface, which no real face models yet.
 struct LessonDesk {
+    graph: &'static str,
     lessons: Vec<Lesson>,
     staged: std::sync::Mutex<Vec<Value>>,
 }
 
 impl DeskAdapter for LessonDesk {
     fn id(&self) -> &'static str {
-        "sysmledge"
+        "solidleaf"
+    }
+    fn graph_id(&self) -> Fut<'_, MemnetReply> {
+        let stdout = format!("@GRAPH: {}|\n", self.graph);
+        Box::pin(async move {
+            Ok(MemnetReply {
+                exit_code: 0,
+                stdout,
+                stderr: String::new(),
+            })
+        })
     }
     fn applied_path(&self, file: &str) -> String {
         file.to_owned()
@@ -165,7 +176,8 @@ async fn ink_r140_lessons_move_unchanged_as_proposals_through_the_users_own_grap
         dir: &d.account.dir,
         session: "lessons-session",
     };
-    let desk = LessonDesk {
+    let mut desk = LessonDesk {
+        graph: GRAPH_ID,
         lessons: vec![Lesson {
             key: "k1".to_owned(),
             text: "check the footprint first".to_owned(),
@@ -191,21 +203,32 @@ async fn ink_r140_lessons_move_unchanged_as_proposals_through_the_users_own_grap
     );
     sysmledge.take();
 
-    // A graph that is not the user's own: nothing is read or staged.
-    sysmledge.serve_graph("someone-elses-graph");
-    for e in [
-        lesson::to_desk(&graph, &desk, "k1").await.unwrap_err(),
-        lesson::from_desk(&graph, &desk).await.unwrap_err(),
+    // Either desk holding a graph that is not the user's own: nothing is read or staged.
+    for (sysmledge_graph, desk_graph) in [
+        ("someone-elses-graph", GRAPH_ID),
+        (GRAPH_ID, "someone-elses-graph"),
     ] {
-        assert_eq!(
-            e.refusal_code(),
-            Some(RefusalCode::MemnetUnavailable),
-            "{e}"
-        );
+        sysmledge.serve_graph(sysmledge_graph);
+        desk.graph = desk_graph;
+        let graph = LocalGraph {
+            sysmledge: &sysmledge,
+            dir: &d.account.dir,
+            session: "lessons-session",
+        };
+        for e in [
+            lesson::to_desk(&graph, &desk, "k1").await.unwrap_err(),
+            lesson::from_desk(&graph, &desk).await.unwrap_err(),
+        ] {
+            assert_eq!(
+                e.refusal_code(),
+                Some(RefusalCode::MemnetUnavailable),
+                "{e}"
+            );
+        }
+        assert_eq!(desk.staged.lock().unwrap().len(), 1);
+        assert_eq!(sysmledge.staged.lock().unwrap().len(), 1);
+        assert!(sysmledge.take().is_empty());
     }
-    assert_eq!(desk.staged.lock().unwrap().len(), 1);
-    assert_eq!(sysmledge.staged.lock().unwrap().len(), 1);
-    assert!(sysmledge.take().is_empty());
 }
 
 #[tokio::test]

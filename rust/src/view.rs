@@ -2,6 +2,7 @@
 //! read-only page server and the browser opener.
 
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use std::task::Poll;
 use std::time::Duration;
@@ -19,7 +20,6 @@ use crate::errors::Error;
 use crate::graph_view::{
     build_graph_view, desk_error, GraphViewInput, GraphViewResult, LinkedDesk, ViewDeps,
 };
-use crate::memnet;
 
 struct AppView<'a>(&'a Deps);
 
@@ -54,14 +54,16 @@ impl ViewDeps for AppView<'_> {
         app::desk_op(self.0, desk, op).await
     }
 
+    fn config_dir(&self) -> &Path {
+        &self.0.account.dir
+    }
+
     async fn memnet(&self, desk: &str) -> Result<Box<dyn DeskAdapter>, Error> {
         let account = &self.0.account;
         let resolved = resolve_desk(account, desk, false).await?;
-        let adapter = adapters::connect(&resolved, account.store.as_ref())
+        adapters::connect(&resolved, account.store.as_ref())
             .await
-            .map_err(desk_error)?;
-        memnet::own_graph(adapter.as_ref(), &account.dir).await?;
-        Ok(adapter)
+            .map_err(desk_error)
     }
 
     fn secrets(&self) -> Result<Vec<String>, Error> {
