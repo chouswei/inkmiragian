@@ -42,12 +42,6 @@ package InkmiragianDeploy {
     attribute viaHttps : Boolean = false;
   }
 
-  part def SharedMemNetGateway :> Node {
-    doc /* The one MemNet gateway shared by all SysteMirage products. systemiragian reaches the user's own MemNet only through it, on loopback or on the user's own tailnet host, after the host allowlist and graph id checks (INK-R32, INK-R83). Derived from inkmirage-platform@95fcc9ec58315c44e7fe9a9bef8b89039c1e1d63 SM-R-22. */
-  }
-  part def ToSharedMemNetGateway :> Link {
-    doc /* MemNet reads and writes of the digests, graph_view and lesson storage, only to the shared MemNet gateway (INK-R83, INK-R91, INK-R139, INK-R140). */
-  }
 
   part def GitHostNode :> Node {
     doc /* Customer's own git remote. inkmiragian never holds its credentials (INK-R20). */
@@ -64,7 +58,7 @@ package InkmiragianDeploy {
   part def LoopbackStdio :> Link { doc /* agent to inkmiragian, process pipe; no network */ attribute viaHttps : Boolean = false; }
   part def LoopbackHttp :> Link { doc /* LATER, not v1: 127.0.0.1, local token (INK-R03) */ attribute viaHttps : Boolean = false; }
   part def ToAccount :> Link { doc /* device flow, refresh, revoke, introspect */ }
-  part def ToDesk :> Link { doc /* Bearer per request; no repo data (INK-R21) */ }
+  part def ToDesk :> Link { doc /* Bearer per request; no repo data (INK-R21). The only path of systemiragian to MemNet: each read and write goes through the owning desk's adapter to that desk's public face (INK-R83). */ }
   part def ToGit :> Link { doc /* by the customer's git and gh, not by inkmiragian code */ }
 
   part inkmiragianDeployment {
@@ -82,8 +76,6 @@ package InkmiragianDeploy {
     part atelierViewLink : LoopbackViewHttp;
     part schematicDigestPackage : SchematicDigestPackage { :>> name = "schematic-digest package"; }
     part schematicDigestLink : ToSchematicDigest;
-    part memnetGateway : SharedMemNetGateway { :>> name = "shared MemNet gateway"; }
-    part memnetGatewayLink : ToSharedMemNetGateway;
     part gitHost : GitHostNode { :>> name = "git remote"; }
     part ci : CiRunner { :>> name = "CI"; }
     part agentLink : LoopbackStdio;

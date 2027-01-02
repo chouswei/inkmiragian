@@ -43,12 +43,12 @@ package InkmiragianSystem {
   }
 
   part def SchematicDigester :> Component {
-    doc /* Reads schematics with the Rust schematic reader and returns the same result as the schematic-digest reference; until that reader passes parity, refuses with notYetPorted. Calls no Node package and reaches the user's MemNet only through the shared MemNet gateway (INK-R48, INK-R58, INK-R83). */
+    doc /* Reads schematics with the Rust schematic reader and returns the same result as the schematic-digest reference; until that reader passes parity, refuses with notYetPorted. Calls no Node package and reaches the user's MemNet only through the Copperleaf desk adapter (INK-R48, INK-R58, INK-R83). */
   }
 
   part inkmiragian {
     doc /* systemiragian is the bridge between the human, the AI agents, the online desks, and the applications in the user's PC. */
-    part productBridge : SystemiragianDeskAdapters::ProductBridge { :>> satisfies = ("INK-R143","INK-R144","INK-R145","INK-R146","INK-R147","INK-R148","INK-R149","INK-R150","INK-R151","INK-R152","INK-R153","INK-R154","INK-R155","INK-R156","INK-R157","INK-R158","INK-R159","INK-R160","INK-R161","INK-R162","INK-R163","INK-R164","INK-R165"); }
+    part productBridge : SystemiragianDeskAdapters::ProductBridge { :>> satisfies = ("INK-R143","INK-R144","INK-R145","INK-R146","INK-R147","INK-R148","INK-R149","INK-R150","INK-R151","INK-R152","INK-R153","INK-R154","INK-R155","INK-R156","INK-R157","INK-R158","INK-R159","INK-R160","INK-R161","INK-R162","INK-R163","INK-R164","INK-R165","INK-R166"); }
 
     /* The four ends of the bridge (INK-R01, INK-R164). */
     part humanEnd : SystemiragianDeskAdapters::HumanEnd { :>> satisfies = ("INK-R01","INK-R164"); }
@@ -106,8 +106,8 @@ package InkmiragianSystem {
   requirement <'INK-R143'> SystemiragianLocalBridge : InkReq {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     attribute requirementId : String = "INK-R143";
-    doc /* systemiragian is the bridge between the human, the AI agents, the online desks, and the applications in the user's PC. It SHALL be the single local bridge on the user's PC, reaching the user's own MemNet graph only through the shared MemNet gateway, and its exchanges with a desk SHALL carry graphs, with SysML and other formats produced only at the boundary (INK-R01). */
-    doc /* Reason: Extends INK-R01; the shared gateway rules are INK-R83 and INK-R115. */
+    doc /* systemiragian is the bridge between the human, the AI agents, the online desks, and the applications in the user's PC. It SHALL be the single local bridge on the user's PC, reaching the user's own MemNet graph only through the owning desk's adapter, and its exchanges with a desk SHALL carry graphs, with SysML and other formats produced only at the boundary (INK-R01). */
+    doc /* Reason: Extends INK-R01; the desk-only MemNet rules are INK-R83 and INK-R148. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-119"); :>> group = "shape";
   }
 
@@ -124,11 +124,12 @@ package InkmiragianSystem {
   requirement <'INK-R145'> BidirectionalBridge : InkReq {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     attribute requirementId : String = "INK-R145";
-    doc /* systemiragian SHALL carry each local digest to its matching desk through that desk's adapter as a proposal that only a human can save, and SHALL bring desk state back through desk_status, desk_diff and desk_pull (INK-R06 to INK-R09). */
-    doc /* Reason: Adds the schematic digest proposal to the allowed proposal writes of INK-R12 for the Rust build. Sending a digest to a desk remains opt-in, and dry runs remain local. */
+    doc /* In the Rust build, systemiragian SHALL send each non-dry digest write to its owning desk, which writes it straight into its working graph without a proposal or a Save (INK-R148); when the user also requests a change to the desk record from a local digest, systemiragian SHALL stage that change only through that desk's adapter as a proposal that only a human can save, and SHALL bring desk state back through desk_status, desk_diff and desk_pull (INK-R06 to INK-R09). */
+    doc /* Reason: Adds the schematic digest proposal to the allowed proposal writes of INK-R12 for the Rust build. Staging a desk-record proposal from a digest remains opt-in, and dry runs remain local. */
     requirement schematicMapping { doc /* schematic_digest (INK-R48) SHALL map to Copperleaf, preserving the separate schematic reader. */ }
     requirement circuitMapping { doc /* circuit_digest (INK-R86) SHALL map to Copperleaf as INK-R92 to INK-R94 require. */ }
     requirement mechanismMapping { doc /* mechanism_digest (INK-R78) SHALL map to Solidleaf as INK-R84, INK-R98 and INK-R100 require. */ }
+    requirement unavailableDigestStaging { doc /* Digest staging goes only through the desk's adapter. While the Solidleaf adapter refuses with solidleafFaceUnavailable, mechanism_digest proposal staging SHALL refuse with solidleafFaceUnavailable; while the Copperleaf adapter refuses with copperleafFaceUnavailable, circuit_digest proposal staging SHALL refuse with copperleafFaceUnavailable. In both cases nothing SHALL be written to the desk or to MemNet, and the Rust build SHALL NOT stage the proposal through any other path or use another desk as a fallback. */ }
     requirement documentsGap { doc /* documentsDigestMissing is a named gap: systemiragian has no documents digest tool. Endleaf, the document desk, is its suggested target; that target is not confirmed. No documents tool SHALL be exposed until this gap is modelled and implemented. */ }
     requirement localDesignTools { doc /* SolidCraft and PCBCraft SHALL be the PC applications of the bridge, remote-controlled through the one generic remote-app port SystemiragianDeskAdapters::RemoteAppPort (INK-R165). */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-119"); :>> group = "shape";
@@ -146,6 +147,7 @@ package SystemiragianDeskAdapters {
     doc /* Additional refusal codes of the Rust build, returned as RefusalCode values under INK-R27. */
     enum deskAdapterMissing;
     enum atelierExportUnavailable;
+    enum sysmledgeFaceUnavailable;
     enum solidleafFaceUnavailable;
     enum copperleafFaceUnavailable;
     enum datumleafExportUnavailable;
@@ -154,18 +156,18 @@ package SystemiragianDeskAdapters {
   }
 
   abstract part def ProductDeskAdapter :> Component {
-    doc /* The one adapter contract of the Rust build for desk_status, desk_pull, desk_diff and desk_call, plus graph reads of the saved desk state (readGraph) and proposal-only staging (stageProposal); no save, commit or merge. */
+    doc /* The one adapter contract of the Rust build for desk_status, desk_pull, desk_diff and desk_call, plus graph reads of the saved desk state (readGraph), proposal staging for desk-record changes and lessons (stageProposal), and, for Solidleaf and Copperleaf, digest writes into the desk working graph (INK-R148); no save, commit or merge. */
     port readPort : DeskAdapterPort;
     attribute product : String;
   }
 
-  part def SysmledgeProductAdapter :> ProductDeskAdapter { doc /* SysMLEdge adapter. */ :>> product = "SysMLEdge"; }
+  part def SysmledgeProductAdapter :> ProductDeskAdapter { doc /* SysMLEdge adapter. MemNet reads and writes refuse with sysmledgeFaceUnavailable while the SysMLEdge face is unavailable. */ :>> product = "SysMLEdge"; }
   part def AtelierProductAdapter :> ProductDeskAdapter { doc /* Atelier adapter. Unavailable operations refuse with atelierExportUnavailable. */ :>> product = "Atelier"; }
   part def SolidleafProductAdapter :> ProductDeskAdapter { doc /* Solidleaf adapter. Unavailable operations refuse with solidleafFaceUnavailable. */ :>> product = "Solidleaf"; }
   part def CopperleafProductAdapter :> ProductDeskAdapter { doc /* Copperleaf adapter. Unavailable operations refuse with copperleafFaceUnavailable. */ :>> product = "Copperleaf"; }
   part def DatumleafProductAdapter :> ProductDeskAdapter { doc /* Datumleaf adapter. Unavailable operations refuse with datumleafExportUnavailable. */ :>> product = "Datumleaf"; }
   part def EndleafProductAdapter :> ProductDeskAdapter { doc /* Endleaf adapter. Unavailable operations refuse with endleafExportUnavailable. */ :>> product = "Endleaf"; }
-  part def SyngraphProductAdapter :> ProductDeskAdapter { doc /* Syngraph adapter. Unavailable operations refuse with syngraphFaceUnavailable. Syngraph is the project memory desk: one project desk per project, holding the project map, goals, milestones, risks, decisions and baselines as a graph, changed only by a staged proposal and the owner's own Save, and reaching MemNet only through the shared gateway. */ :>> product = "Syngraph"; }
+  part def SyngraphProductAdapter :> ProductDeskAdapter { doc /* Syngraph adapter. Unavailable operations refuse with syngraphFaceUnavailable. Syngraph is the project memory desk: one project desk per project, holding the project map, goals, milestones, risks, decisions and baselines as a graph, changed only by a staged proposal and the owner's own Save, and the Syngraph desk itself reaches MemNet only through the shared gateway. */ :>> product = "Syngraph"; }
 
   part def ProductDeskRegistry {
     doc /* The SysteMirage product desks that the bridge must cover; VER-120 compares this list with the adapter set. */
@@ -196,7 +198,7 @@ package SystemiragianDeskAdapters {
   }
 
   part def OnlineDesksEnd :> InkmiragianSystem::Component {
-    doc /* The online desks: all seven product desks (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph), each through its own adapter. MemNet is reached only through the shared MemNet gateway. Copperleaf is the source of record for the whole PCB design graph, and Solidleaf for the SolidCraft design. */
+    doc /* The online desks: all seven product desks (SysMLEdge, Atelier, Solidleaf, Copperleaf, Datumleaf, Endleaf and Syngraph), each through its own adapter. systemiragian reaches MemNet only through their adapters and public faces; only the desks use the shared MemNet gateway. Copperleaf is the source of record for the whole PCB design graph, and Solidleaf for the SolidCraft design. */
     attribute desks : String[7] = ("SysMLEdge", "Atelier", "Solidleaf", "Copperleaf", "Datumleaf", "Endleaf", "Syngraph");
     port fromApp : BridgePathPort;
     port toApp : BridgePathPort;
@@ -268,23 +270,23 @@ package SystemiragianDeskAdapters {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     attribute requirementId : String = "INK-R147";
     doc /* Each adapter SHALL use only the user's own credential for its desk: that desk's key (INK-R30) or the user's account token scoped to that desk (INK-R14, INK-R29), under INK-R16 and INK-R17. */
-    requirement credentialIsolation { doc /* No adapter SHALL send another desk's key or the shared MemNet gateway credential to a desk. A missing credential SHALL refuse with notLoggedIn; a rejected credential SHALL fail closed under INK-R31. */ }
+    requirement credentialIsolation { doc /* No adapter SHALL send another desk's key to a desk. A missing credential SHALL refuse with notLoggedIn; a rejected credential SHALL fail closed under INK-R31. */ }
     requirement datumleafPublicReads { doc /* Datumleaf SHALL remain the exception, with public reads sending no credential as INK-R40 requires. */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-121", "VER-122", "VER-123", "VER-124", "VER-125", "VER-126", "VER-127"); :>> group = "adapters";
   }
 
-  requirement <'INK-R148'> DeskAdapterMemNetGateway : InkReq {
+  requirement <'INK-R148'> DeskAdapterMemNetAccess : InkReq {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     attribute requirementId : String = "INK-R148";
-    doc /* Every MemNet read or write from any desk adapter SHALL go only through the shared MemNet gateway configured by the user's configuration or SYSTEMIRAGIAN_GATEWAY_URL and SYSTEMIRAGIAN_GATEWAY_TOKEN, under INK-R32, INK-R83 and INK-R115. */
-    doc /* Reason: No desk adapter has a separate MemNet path. */
+    doc /* In the Rust build, every MemNet read or write of systemiragian SHALL go only through the owning desk's adapter to that desk's public face, using that desk's credential rules (INK-R32, INK-R83, INK-R147). Only the desk itself uses the shared MemNet gateway. While the owning desk's face is unavailable, the call SHALL refuse with that desk's code and write nothing. The unavailable codes are sysmledgeFaceUnavailable for SysMLEdge, atelierExportUnavailable for Atelier, solidleafFaceUnavailable for Solidleaf, copperleafFaceUnavailable for Copperleaf, datumleafExportUnavailable for Datumleaf, endleafExportUnavailable for Endleaf and syngraphFaceUnavailable for Syngraph. A non-dry mechanism_digest SHALL send its digest to Solidleaf, and a non-dry circuit_digest (including PCB) or schematic_digest SHALL send its digest to Copperleaf; the owning desk SHALL write that digest straight into its working graph. This digest write is a desk working-graph write, not a proposal, and needs no Save; it SHALL NOT change the desk record. Dry runs SHALL write nothing. If the owning desk is unavailable, the digest write SHALL refuse with that desk's code and write nothing. Validated results and lessons SHALL remain proposals to SysMLEdge (INK-R139, INK-R140). Changes to the desk record SHALL remain human-gated: adapters stage them as proposals, and the PCBCraft Update PCB still requires a human Save (INK-R95, INK-R149). The Rust build SHALL check the owning desk's availability and the own graph before any write. The Node release keeps its direct MemNet behaviour under the desk-only MemNet exception of INK-R142. */
+    doc /* Reason: The shared MemNet gateway exists only inside the operator's private network and is never public, so a user's PC cannot reach it. Only the desks use that gateway; systemiragian uses the desks' public faces. No desk adapter has a separate MemNet path. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-121", "VER-122", "VER-123", "VER-124", "VER-125", "VER-126", "VER-127"); :>> group = "adapters";
   }
 
   requirement <'INK-R149'> DeskAdapterProposalWrites : InkReq {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     attribute requirementId : String = "INK-R149";
-    doc /* Every adapter write to an online desk SHALL be a proposal allowed by INK-R12, INK-R84, INK-R94, INK-R140 or INK-R145, checked against the desk base revision, and every desk Save SHALL remain human-gated under INK-R85. */
+    doc /* Every adapter write that changes a desk record, and every lesson write, SHALL be a proposal allowed by INK-R12, INK-R84, INK-R94, INK-R139, INK-R140 or INK-R145, checked against the desk base revision, and every desk Save SHALL remain human-gated under INK-R85. The Rust Solidleaf and Copperleaf adapters SHALL also carry digest writes straight into their desk's working graph under INK-R148; these are not proposals and need no Save. */
     requirement relayGuard { doc /* desk_call SHALL refuse save, commit, merge, direct edit, delete and unknown tools with notReadOnly before connecting (INK-R11, INK-R38). */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-121", "VER-122", "VER-123", "VER-124", "VER-125", "VER-126", "VER-127"); :>> group = "adapters";
   }
@@ -302,7 +304,7 @@ package SystemiragianDeskAdapters {
     attribute requirementId : String = "INK-R151";
     doc /* Every new SysteMirage product desk SHALL receive exactly one Rust adapter under INK-R146 to INK-R150 when that desk is created, before the desk is made available to users. */
     requirement newDeskWithoutFace { doc /* The new desk SHALL be added to ProductDeskRegistry at creation; if its public face does not yet exist, its adapter SHALL still be registered and SHALL refuse with a desk-specific named code until the face exists. */ }
-    requirement newDeskVerification { doc /* Each new adapter SHALL have a verification case covering the four desk operations, credentials, the shared gateway and proposal-only writes. */ }
+    requirement newDeskVerification { doc /* Each new adapter SHALL have a verification case covering the four desk operations, credentials, MemNet access through the desk, proposal-only changes to the desk record, and any digest writes into the desk working graph. */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-128"); :>> group = "adapters";
   }
 
@@ -330,7 +332,7 @@ package SystemiragianDeskAdapters {
     attribute requirementId : String = "INK-R154";
     doc /* The Solidleaf adapter SHALL use only the Solidleaf public face and SHALL refuse desk_status, desk_pull, desk_diff, desk_call and proposal staging with solidleafFaceUnavailable until that face is deployed and provides the operation. */
     doc /* Reason: Solidleaf currently provides only a local loopback skeleton with development credentials and documents no export; it needs a deployed HTTPS face and a revisioned export. */
-    requirement existingIntake { doc /* The Rust Solidleaf adapter SHALL incorporate the proposal staging of INK-R84, INK-R98 and INK-R100. */ }
+    requirement existingIntake { doc /* The Rust Solidleaf adapter SHALL incorporate the proposal staging of INK-R84, INK-R98 and INK-R100 and the mechanism digest writes into Solidleaf's working graph under INK-R148. In the Rust build, mechanism_digest SHALL stage proposals only through this adapter; while it refuses with solidleafFaceUnavailable, the call refuses with solidleafFaceUnavailable and nothing is written to the desk or to MemNet (INK-R142). */ }
     requirement relayAllowlist { doc /* Solidleaf desk_call SHALL allow only rev_status, history, diff, query_slice, query_traverse, query_path and query_bom. */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-123"); :>> group = "adapters";
   }
@@ -340,7 +342,7 @@ package SystemiragianDeskAdapters {
     attribute requirementId : String = "INK-R155";
     doc /* The Copperleaf adapter SHALL use only the Copperleaf public face and SHALL refuse desk_status, desk_pull, desk_diff, desk_call and proposal staging with copperleafFaceUnavailable until that face is deployed and provides the operation. */
     doc /* Reason: Copperleaf currently has no server; it needs its deployed public HTTPS face (INK-R127) with revision, export, read and proposal operations. */
-    requirement existingIntake { doc /* The Rust Copperleaf adapter SHALL incorporate the circuit proposal staging of INK-R94 and INK-R95. */ }
+    requirement existingIntake { doc /* The Rust Copperleaf adapter SHALL incorporate the circuit proposal staging of INK-R94 and INK-R95 and the circuit, PCB and schematic digest writes into Copperleaf's working graph under INK-R148. In the Rust build, circuit_digest SHALL stage proposals only through this adapter; while it refuses with copperleafFaceUnavailable, the call refuses with copperleafFaceUnavailable and nothing is written to the desk or to MemNet (INK-R142). */ }
     requirement relayAllowlist { doc /* Copperleaf desk_call SHALL allow only an explicit allowlist of documented read operations, empty until the Copperleaf face exists. */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-124"); :>> group = "adapters";
   }
@@ -369,7 +371,7 @@ package SystemiragianDeskAdapters {
     subject adapter : SyngraphProductAdapter;
     attribute requirementId : String = "INK-R158";
     doc /* The Syngraph adapter SHALL use only the Syngraph public face and SHALL refuse desk_status, desk_pull, desk_diff, desk_call and proposal staging with syngraphFaceUnavailable until that face is deployed and provides the operation. */
-    doc /* Reason: Syngraph is the project memory desk, one project desk per project, holding the project map, goals, milestones, risks, decisions and baselines as a graph, changed only by a staged proposal and the owner's own Save, and reaching MemNet only through the shared gateway. Its model describes an MCP face with listProjects, readProject, readElement, readHistory, proposeChange, previewProposal, withdrawProposal, exportMarkdown and saveProject. It currently provides only a local stdio MCP server; it needs a deployed HTTPS face that accepts the user's own Syngraph credential and provides revision, graph read and proposal operations. Markdown export is a boundary format, not the record. */
+    doc /* Reason: Syngraph is the project memory desk, one project desk per project, holding the project map, goals, milestones, risks, decisions and baselines as a graph, changed only by a staged proposal and the owner's own Save, and the Syngraph desk itself reaches MemNet only through the shared gateway. Its model describes an MCP face with listProjects, readProject, readElement, readHistory, proposeChange, previewProposal, withdrawProposal, exportMarkdown and saveProject. It currently provides only a local stdio MCP server; it needs a deployed HTTPS face that accepts the user's own Syngraph credential and provides revision, graph read and proposal operations. Markdown export is a boundary format, not the record. */
     requirement relayAllowlist { doc /* Syngraph desk_call SHALL allow only listProjects, readProject, readElement and readHistory. */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-127"); :>> group = "adapters";
   }
@@ -381,7 +383,7 @@ package SystemiragianDeskAdapters {
     doc /* Reason: Builds on mechanism_digest over the SolidCraft headless CLI/MCP with its tested-versions allowlist (INK-R78 to INK-R85, INK-R98 to INK-R100). */
     requirement localReads { doc /* This connection SHALL read the local .sc file and linked files with their hashes, the SolidCraft version and format, and the mechanism facts of INK-R81 through SolidCraftHeadlessPort; URDF remains only an optional cross-check (INK-R82). */ }
     requirement localWrites { doc /* Digest, status, diff and pull SHALL write nothing to SolidCraft documents or linked files. Remote-control operations follow INK-R165: operations that do not change the desk record MAY run without a human, and an edit SHALL return to Solidleaf only as a staged proposal. The working copy SHALL be refreshed only from saved Solidleaf state. desk_pull MAY write returned Solidleaf exchange files and their stamp only to the user's repository. */ }
-    requirement deskWrites { doc /* This connection SHALL send mechanism results to Solidleaf only as proposals requiring a human Save, and SHALL write the user's MemNet graph only through the shared MemNet gateway. */ }
+    requirement deskWrites { doc /* This connection SHALL send changes to the Solidleaf desk record from mechanism results only through the Solidleaf adapter, as proposals requiring a human Save, and SHALL write mechanism digests only through the Solidleaf desk adapter, straight into Solidleaf's working graph without a proposal or a Save (INK-R148). */ }
     requirement partsData { doc /* Parts data SHALL be read only through the Datumleaf read-only allowlist (INK-R40), writing to neither SolidCraft nor Datumleaf. */ }
     requirement openItems { doc /* OPEN: systemiragian does not parse the native .sc format; only solidcraft/107 with SolidCraft CLI 0.77.0 is tested. OPEN: no API for writing Solidleaf state or Datumleaf parts data back into a SolidCraft document, and no mapping from SolidCraft parts to Datumleaf part identifiers, has been proven. */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-129"); :>> group = "mechanism-digest";
@@ -395,7 +397,7 @@ package SystemiragianDeskAdapters {
     requirement localReads { doc /* This connection SHALL read the native project folder, project.json or packed .pc archive and, through PcbCraftHeadlessPort, the netlists, BOM and requested renders of INK-R89 and INK-R90; digest, read-back, status, diff and pull are read-only on the PCBCraft project. */ }
     requirement localWrites { doc /* Remote-control operations follow INK-R165. An edit command run in PCBCraft SHALL result in a staged Copperleaf proposal and SHALL NOT change the working copy on disk. The working copy SHALL be refreshed only from saved Copperleaf state, which includes the desk-gated Update PCB of INK-R95 after a human Save. Separately requested fabrication output remains under INK-R96, and desk_pull to the user's repository under INK-R08. */ }
     requirement boardOnly { doc /* This connection SHALL flag board-only edits under INK-R93 and SHALL NOT apply them automatically. */ }
-    requirement deskWrites { doc /* This connection SHALL send circuit results to Copperleaf only as proposals requiring a human Save, and SHALL write the user's MemNet graph only through the shared MemNet gateway. */ }
+    requirement deskWrites { doc /* This connection SHALL send changes to the Copperleaf desk record from circuit results only through the Copperleaf adapter, as proposals requiring a human Save, and SHALL write circuit and PCB digests only through the Copperleaf desk adapter, straight into Copperleaf's working graph without a proposal or a Save (INK-R148). */ }
     requirement partsData { doc /* Parts data SHALL be read only through the Datumleaf read-only allowlist (INK-R40), writing to neither PCBCraft nor Datumleaf. */ }
     requirement openItems { doc /* OPEN: only the CLI, project and netlist formats in PcbCraftTestedVersions are tested. OPEN: the desk-gated update against a deployed public Copperleaf face is unproven because that face does not exist. OPEN: no mapping from PCBCraft parts or BOM entries to Datumleaf part identifiers, and no API for writing Datumleaf parts data into a PCBCraft project, has been proven. */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-130"); :>> group = "circuit-digest";
@@ -403,44 +405,44 @@ package SystemiragianDeskAdapters {
 
   verification def <'VER-121'> VerifySysmledgeProductAdapter {
     subject adapter : SysmledgeProductAdapter;
-    objective { verify SysmledgeProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetGateway; verify DeskAdapterProposalWrites; verify RustOnlyDeskAdapters; }
-    doc /* Against a mock SysMLEdge public face, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's SysMLEdge credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only to the shared MemNet gateway. */
+    objective { verify SysmledgeProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetAccess; verify DeskAdapterProposalWrites; verify RustOnlyDeskAdapters; }
+    doc /* Against a mock SysMLEdge public face, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's SysMLEdge credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only through that desk's adapter to that desk's public face. */
   }
 
   verification def <'VER-122'> VerifyAtelierProductAdapter {
     subject adapter : AtelierProductAdapter;
-    objective { verify AtelierProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetGateway; verify DeskAdapterProposalWrites; }
-    doc /* Without a usable Atelier export, confirm an allowed desk_call read works and desk_status, desk_pull and desk_diff refuse with atelierExportUnavailable and write nothing. Then, against a mock Atelier public face providing an export, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's Atelier credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only to the shared MemNet gateway. */
+    objective { verify AtelierProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetAccess; verify DeskAdapterProposalWrites; }
+    doc /* Without a usable Atelier export, confirm an allowed desk_call read works and desk_status, desk_pull and desk_diff refuse with atelierExportUnavailable and write nothing. Then, against a mock Atelier public face providing an export, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's Atelier credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only through that desk's adapter to that desk's public face. */
   }
 
   verification def <'VER-123'> VerifySolidleafProductAdapter {
     subject adapter : SolidleafProductAdapter;
-    objective { verify SolidleafProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetGateway; verify DeskAdapterProposalWrites; }
-    doc /* With the Solidleaf public face absent, run all four desk operations and proposal staging: confirm solidleafFaceUnavailable, no fallback request and no write. Then, against a mock public face providing all needed operations, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's Solidleaf credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only to the shared MemNet gateway. */
+    objective { verify SolidleafProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetAccess; verify DeskAdapterProposalWrites; }
+    doc /* With the Solidleaf public face absent, run all four desk operations and proposal staging: confirm solidleafFaceUnavailable, no fallback request and no write. In the Rust build, with no Solidleaf public face but with another linked Solidleaf face available, run a non-dry mechanism_digest requesting staging: confirm staging refuses with solidleafFaceUnavailable, no other face receives a proposal, and nothing is written to the desk or to MemNet. Run the same as a dry run: confirm nothing is written. Then, against a mock public face providing all needed operations, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Run a non-dry mechanism_digest without requesting staging: confirm the digest is written straight into Solidleaf's working graph, no proposal is created, no Save is needed and the desk record is unchanged. Run mechanism_digest as a dry run: confirm no write. Confirm only the user's Solidleaf credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only through that desk's adapter to that desk's public face. */
   }
 
   verification def <'VER-124'> VerifyCopperleafProductAdapter {
     subject adapter : CopperleafProductAdapter;
-    objective { verify CopperleafProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetGateway; verify DeskAdapterProposalWrites; }
-    doc /* With the Copperleaf public face absent, run all four desk operations and proposal staging: confirm copperleafFaceUnavailable, no fallback request and no write. Then, against a mock public face providing all needed operations, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's Copperleaf credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only to the shared MemNet gateway. */
+    objective { verify CopperleafProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetAccess; verify DeskAdapterProposalWrites; }
+    doc /* With the Copperleaf public face absent, run all four desk operations and proposal staging: confirm copperleafFaceUnavailable, no fallback request and no write. In the Rust build, with no Copperleaf public face but with another linked Copperleaf face available, run a non-dry circuit_digest requesting staging: confirm staging refuses with copperleafFaceUnavailable, no other face receives a proposal, and nothing is written to the desk or to MemNet. Run the same as a dry run: confirm nothing is written. Then, against a mock public face providing all needed operations, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Run a non-dry circuit_digest without requesting staging: confirm the digest is written straight into Copperleaf's working graph, no proposal is created, no Save is needed and the desk record is unchanged. Run circuit_digest as a dry run: confirm no write. Confirm only the user's Copperleaf credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only through that desk's adapter to that desk's public face. */
   }
 
   verification def <'VER-125'> VerifyDatumleafProductAdapter {
     subject adapter : DatumleafProductAdapter;
-    objective { verify DatumleafProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetGateway; verify DeskAdapterProposalWrites; }
-    doc /* Without a usable Datumleaf export, confirm an allowed desk_call read works and desk_status, desk_pull and desk_diff refuse with datumleafExportUnavailable and write nothing. Then, against a mock Datumleaf public face providing an export, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm no credential is sent to Datumleaf and prepare_write and submit_write refuse with notReadOnly. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm all MemNet traffic goes only to the shared MemNet gateway. */
+    objective { verify DatumleafProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetAccess; verify DeskAdapterProposalWrites; }
+    doc /* Without a usable Datumleaf export, confirm an allowed desk_call read works and desk_status, desk_pull and desk_diff refuse with datumleafExportUnavailable and write nothing. Then, against a mock Datumleaf public face providing an export, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm no credential is sent to Datumleaf and prepare_write and submit_write refuse with notReadOnly. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm all MemNet traffic goes only through that desk's adapter to that desk's public face. */
   }
 
   verification def <'VER-126'> VerifyEndleafProductAdapter {
     subject adapter : EndleafProductAdapter;
-    objective { verify EndleafProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetGateway; verify DeskAdapterProposalWrites; }
-    doc /* Without a usable Endleaf export, confirm an allowed desk_call read works and desk_status, desk_pull and desk_diff refuse with endleafExportUnavailable and write nothing. Then, against a mock Endleaf public face providing an export, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's Endleaf credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only to the shared MemNet gateway. */
+    objective { verify EndleafProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetAccess; verify DeskAdapterProposalWrites; }
+    doc /* Without a usable Endleaf export, confirm an allowed desk_call read works and desk_status, desk_pull and desk_diff refuse with endleafExportUnavailable and write nothing. Then, against a mock Endleaf public face providing an export, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's Endleaf credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only through that desk's adapter to that desk's public face. */
   }
 
   verification def <'VER-127'> VerifySyngraphProductAdapter {
     subject adapter : SyngraphProductAdapter;
-    objective { verify SyngraphProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetGateway; verify DeskAdapterProposalWrites; }
-    doc /* With the Syngraph public face absent, run all four desk operations and proposal staging: confirm syngraphFaceUnavailable, no fallback request and no write. Then, against a mock public face providing all needed operations, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's Syngraph credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only to the shared MemNet gateway. */
+    objective { verify SyngraphProductDeskAdapter; verify SevenDeskAdapters; verify DeskAdapterCredentials; verify DeskAdapterMemNetAccess; verify DeskAdapterProposalWrites; }
+    doc /* With the Syngraph public face absent, run all four desk operations and proposal staging: confirm syngraphFaceUnavailable, no fallback request and no write. Then, against a mock public face providing all needed operations, confirm desk_status reports the saved revision, desk_pull writes that revision and its stamp on a desk-pull branch, repeating the pull is a no-op, desk_diff writes nothing, and desk_call returns an allowed read. Confirm only the user's Syngraph credential is sent; remove that credential and confirm notLoggedIn, then reject it and confirm a fail-closed refusal with no credential in output. Attempt to relay save and unknown tools: confirm notReadOnly. Confirm an allowed proposal leaves the saved desk revision unchanged. Confirm all MemNet traffic goes only through that desk's adapter to that desk's public face. */
   }
 
 
@@ -463,7 +465,7 @@ package SystemiragianDeskAdapters {
   requirement <'INK-R163'> DeskGraphReadsAndProposalStaging : InkReq {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     attribute requirementId : String = "INK-R163";
-    doc /* Each desk adapter SHALL read the saved desk state as a graph (nodes and typed edges at one revision) and SHALL stage proposals, in addition to file export, pull and diff. It SHALL expose no Save, commit or merge. An adapter whose face cannot provide a graph read or proposal staging SHALL refuse that operation with the desk's named code and write nothing. */
+    doc /* Each desk adapter SHALL read the saved desk state as a graph (nodes and typed edges at one revision) and SHALL stage proposals, in addition to file export, pull and diff. The Rust Solidleaf and Copperleaf adapters SHALL also carry digest writes into their desk's working graph as INK-R148 states. It SHALL expose no Save, commit or merge. An adapter whose face cannot provide a graph read or proposal staging SHALL refuse that operation with the desk's named code and write nothing. */
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-131"); :>> group = "adapters";
   }
 
@@ -471,7 +473,7 @@ package SystemiragianDeskAdapters {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     attribute requirementId : String = "INK-R164";
     doc /* The root part shall hold the four ends HumanEnd, AgentEnd, OnlineDesksEnd and PcApplicationsEnd, and the paths appToDesk, deskToApp, agentToDesk, agentToApp, humanToApp, deskToHuman, humanToSave and appToDatumleafParts. */
-    requirement ends { doc /* HumanEnd: the human reviews and Saves and gets flagged differences and feedback, and is the only one who can Save. AgentEnd: the AI agents use the MCP face within the same gates. OnlineDesksEnd: all seven desks through their adapters, with MemNet only through the shared gateway. PcApplicationsEnd: SolidCraft and PCBCraft, and any other PC application through RemoteAppPort. */ }
+    requirement ends { doc /* HumanEnd: the human reviews and Saves and gets flagged differences and feedback, and is the only one who can Save. AgentEnd: the AI agents use the MCP face within the same gates. OnlineDesksEnd: all seven desks through their adapters; systemiragian reaches MemNet only through those adapters, and only the desks use the shared MemNet gateway. PcApplicationsEnd: SolidCraft and PCBCraft, and any other PC application through RemoteAppPort. */ }
     requirement paths { doc /* appToDesk carries application results and edits to the host desk as staged proposals. deskToApp loads saved desk state into the application and returns desk state toward it. agentToDesk carries agent desk reads and proposals. agentToApp carries digests and agent remote-control requests. humanToApp carries human remote-control requests. deskToHuman carries flagged differences and feedback. humanToSave carries the human Save. appToDatumleafParts resolves application parts read-only against Datumleaf. */ }
     :>> method = InkmiragianInterfaces::VerificationMethod::inspection; :>> verifiedBy = ("VER-132"); :>> group = "shape";
   }
@@ -488,10 +490,18 @@ package SystemiragianDeskAdapters {
     :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-132", "VER-133"); :>> group = "adapters";
   }
 
+  requirement <'INK-R166'> NoGatewayOrPrivateNetworkDependency : InkReq {
+    subject bridge : SystemiragianDeskAdapters::ProductBridge;
+    attribute requirementId : String = "INK-R166";
+    doc /* The Rust build of systemiragian SHALL carry no MemNet gateway address and no MemNet gateway credential in its binary, configuration, environment variables, default URLs, tool inputs or stored files, and SHALL NOT accept or read either one. It SHALL NOT depend on a private network or a VPN of the operator or of the user. Every network target used for a MemNet read or write SHALL be the public face of the owning desk, reached through that desk's adapter. The only other outbound targets SHALL be those separately allowed by INK-R32: the public account service, the public GitHub Releases and download hosts for the npm wrapper, and the feedback server the user configures. Local loopback-only pages that systemiragian serves on the user's PC are not MemNet targets. */
+    doc /* Reason: The shared MemNet gateway exists only inside the operator's private network and is never public, so a user's PC cannot reach it. Only the desks use that gateway; systemiragian uses the desks' public faces. */
+    :>> method = InkmiragianInterfaces::VerificationMethod::test; :>> verifiedBy = ("VER-134"); :>> group = "security";
+  }
+
   verification def <'VER-119'> VerifyBidirectionalLocalBridge {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     objective { verify InkmiragianSystem::SystemiragianLocalBridge; verify InkmiragianSystem::BidirectionalBridge; }
-    doc /* With mock desk faces and gateway, request proposals from all three existing digests: confirm schematic_digest and circuit_digest go only to Copperleaf and mechanism_digest only to Solidleaf, each as an unsaved proposal, and that dry runs send nothing. Run desk_status, desk_diff and desk_pull for each desk: confirm available desks return their state and unavailable desks return their named refusal. Confirm no documents tool exists and documentsDigestMissing names Endleaf as the suggested target. Confirm all MemNet traffic uses only the shared gateway. */
+    doc /* With mock desk faces, request proposals from all three existing digests: confirm schematic_digest and circuit_digest go only through the Copperleaf adapter and mechanism_digest only through the Solidleaf adapter, each as an unsaved proposal, and that dry runs send nothing. In the Rust build, with no Solidleaf public face but with another linked Solidleaf face available, run a non-dry mechanism_digest requesting staging: confirm staging refuses with solidleafFaceUnavailable, no other face receives a proposal, and nothing is written to the desk or to MemNet. Run the same as a dry run: confirm nothing is written. In the Rust build, with no Copperleaf public face but with another linked Copperleaf face available, run a non-dry circuit_digest requesting staging: confirm staging refuses with copperleafFaceUnavailable, no other face receives a proposal, and nothing is written to the desk or to MemNet. Run the same as a dry run: confirm nothing is written. Run desk_status, desk_diff and desk_pull for each desk: confirm available desks return their state and unavailable desks return their named refusal. Confirm no documents tool exists and documentsDigestMissing names Endleaf as the suggested target. Confirm all MemNet traffic uses only the owning desks' adapters. In the Rust build, run non-dry writes of all three digests without requesting staging (schematic_digest after Rust schematic parity): confirm that mechanism goes straight into Solidleaf's working graph and circuit and schematic go straight into Copperleaf's working graph, with no proposal, no Save and no change to the desk record. Make each owning desk unavailable: confirm refusal with its code and no write. */
   }
 
   verification def <'VER-120'> VerifyEveryDeskReachable {
@@ -503,32 +513,38 @@ package SystemiragianDeskAdapters {
   verification def <'VER-128'> VerifyAdapterForEveryNewDesk {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     objective { verify AdapterForEveryNewDesk; }
-    doc /* Create a test product desk in the registry: confirm the release check fails while it has no adapter. Register one Rust adapter before making the desk available, with no face yet: confirm four operations refuse with its named code. Enable a mock face and run its adapter verification for the four operations, its own credential, the shared gateway and proposal-only writes. Inspect the change and confirm no Node adapter was added. */
+    doc /* Create a test product desk in the registry: confirm the release check fails while it has no adapter. Register one Rust adapter before making the desk available, with no face yet: confirm four operations refuse with its named code. Enable a mock face and run its adapter verification for the four operations, its own credential, MemNet access through the desk, proposal-only changes to the desk record, and any digest writes into the desk working graph. Inspect the change and confirm no Node adapter was added. */
   }
 
   verification def <'VER-129'> VerifySolidCraftBridgeInterface {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     objective { verify SolidCraftLocalBridge; }
-    doc /* Run mechanism_digest on a tested SolidCraft fixture with mock Solidleaf and Datumleaf faces: confirm parts and joints are read, proposals go only to the Solidleaf adapter, and parts data uses only Datumleaf read-only operations. Confirm the .sc and linked files remain unchanged after digest, status, diff and pull. Confirm an untested version refuses with unpinnedSolidcraft, MemNet uses only the shared gateway, and no desk is saved. */
+    doc /* Run mechanism_digest on a tested SolidCraft fixture with mock Solidleaf and Datumleaf faces: confirm parts and joints are read, proposals go only to the Solidleaf adapter, and parts data uses only Datumleaf read-only operations. Make the Solidleaf adapter refuse with solidleafFaceUnavailable and run a non-dry mechanism_digest requesting staging: confirm solidleafFaceUnavailable and that nothing is written to Solidleaf or to MemNet. Confirm the .sc and linked files remain unchanged after digest, status, diff and pull. Confirm an untested version refuses with unpinnedSolidcraft, MemNet uses only the Solidleaf adapter, the mechanism digest is written straight into Solidleaf's working graph without a proposal or a Save, and no desk record is saved. */
   }
 
   verification def <'VER-130'> VerifyPcbCraftBridgeInterface {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
     objective { verify PcbCraftLocalBridge; }
-    doc /* Run circuit_digest and read-back on a tested PCBCraft fixture with mock Copperleaf and Datumleaf faces: confirm circuits, boards and BOM are read, netlist differences and board-only edits reach the Copperleaf adapter, parts data uses only Datumleaf read-only operations, and the local project is unchanged. Request Update PCB before human Save and confirm forwardUpdateNotSaved; repeat after human Save and confirm one update. Confirm MemNet uses only the shared gateway and no desk is saved. */
+    doc /* Run circuit_digest and read-back on a tested PCBCraft fixture with mock Copperleaf and Datumleaf faces: confirm circuits, boards and BOM are read, netlist differences and board-only edits reach the Copperleaf adapter, parts data uses only Datumleaf read-only operations, and the local project is unchanged. Make the Copperleaf adapter refuse with copperleafFaceUnavailable and run a non-dry circuit_digest readBack: confirm copperleafFaceUnavailable and that nothing is written to Copperleaf or to MemNet. Request Update PCB before human Save and confirm forwardUpdateNotSaved; repeat after human Save and confirm one update. Confirm MemNet uses only the Copperleaf adapter, the circuit digest is written straight into Copperleaf's working graph without a proposal or a Save, and no desk record is saved. */
   }
 
 
   verification def <'VER-131'> VerifyEveryDeskId {
     subject bridge : SystemiragianDeskAdapters::ProductBridge;
-    objective { verify SevenDeskAdapters; verify InkmiragianSystem::EveryDeskReachable; verify DeskGraphReadsAndProposalStaging; verify DeskAdapterProposalWrites; verify DeskAdapterMemNetGateway; verify DatumleafPartsPath; }
-    doc /* For every DeskId entry (sysmledge, atelier, solidleaf, copperleaf, datumleaf, endleaf, syngraph), confirm desks_list lists it with its adapter status, its saved state is read back as a graph, every write is a proposal that only a human can save, and any MemNet access goes only through the shared MemNet gateway. Include SolidCraft with Solidleaf, PCBCraft with Copperleaf, and Datumleaf parts. Fail if any DeskId entry is missing, unlisted, not read back as a graph, allows a write other than a human-gated proposal, or reaches MemNet other than through the shared gateway. */
+    objective { verify SevenDeskAdapters; verify InkmiragianSystem::EveryDeskReachable; verify DeskGraphReadsAndProposalStaging; verify DeskAdapterProposalWrites; verify DeskAdapterMemNetAccess; verify DatumleafPartsPath; }
+    doc /* For every DeskId entry (sysmledge, atelier, solidleaf, copperleaf, datumleaf, endleaf, syngraph), confirm desks_list lists it with its adapter status, its saved state is read back as a graph, every change to a desk record and every lesson write is a proposal that only a human can save, each non-dry digest write goes straight into the owning desk's working graph without a proposal or a Save, and any MemNet access goes only through the owning desk's adapter. Include SolidCraft with Solidleaf, PCBCraft with Copperleaf, and Datumleaf parts. Fail if any DeskId entry is missing, unlisted, not read back as a graph, allows a write other than a human-gated proposal, or reaches MemNet other than through the owning desk's adapter. */
   }
 
   verification def <'VER-132'> VerifyFourEndsAndPaths {
     subject root : InkmiragianSystem::inkmiragian;
     objective { verify FourEndsAndPaths; verify InkmiragianRequirements::LocalDesk; }
     doc /* Inspect the root part: confirm the four ends humanEnd, agentEnd, onlineDesksEnd and pcApplicationsEnd are present and reachable, and that the paths appToDesk, deskToApp, agentToDesk, agentToApp, humanToApp, deskToHuman, humanToSave and appToDatumleafParts each exist, including the remote-control paths deskToApp, agentToApp, humanToApp and appToDesk. Fail if any end or any path is missing. Confirm the root purpose text is exactly: systemiragian is the bridge between the human, the AI agents, the online desks, and the applications in the user's PC. */
+  }
+
+  verification def <'VER-134'> VerifyNoGatewayOrPrivateNetworkDependency {
+    subject bridge : SystemiragianDeskAdapters::ProductBridge;
+    objective { verify NoGatewayOrPrivateNetworkDependency; }
+    doc /* On each release target, scan the Rust binary and its strings, the default and example configuration, every environment variable name the build reads, and every default URL: confirm there is no MemNet gateway address, no MemNet gateway credential, no gateway configuration or environment variable, and no private-network or VPN setting. Inspect the dependencies and packaging: confirm no VPN or private-network client is required. On a clean environment with no private network and no VPN, run all three digests, graph_view, lesson storage and retrieval, and lesson transfer against mock public desk faces, recording every outbound connection: confirm that every network target of these operations is the owning desk's public face and that redirects and fallbacks reach no other target. In a separate run, confirm that the only other outbound connections are the account, release-download and configured feedback targets allowed by INK-R32. */
   }
 
   verification def <'VER-133'> VerifyRemoteControlOfPcApplications {

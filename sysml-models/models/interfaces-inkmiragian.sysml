@@ -20,14 +20,12 @@ package InkmiragianInterfaces {
     enum notXml;  /* schematic file is not Eagle XML, or is older than Eagle 6 (INK-R48) */
     enum sessionRequired;  /* schematic_digest write without a target MemNet session (INK-R48) */
     enum schemaMissing;  /* target MemNet session lacks a circuit node label (INK-R48) */
-    enum memnetUnavailable;  /* shared MemNet gateway not reachable or refused the write (INK-R49, INK-R83) */
-    enum nonLoopbackHost;  /* legacy code of the Node release: a former MemNet host was not loopback (INK-R49); the Rust build checks the shared gateway against the user's host allowlist (INK-R83) */
+    enum memnetUnavailable;  /* the owning desk reported that MemNet was not reachable or refused the write (INK-R49, INK-R83) */
+    enum nonLoopbackHost;  /* legacy code of the Node release: a former MemNet host was not loopback (INK-R49); the Rust build uses only the owning desk's public face (INK-R83) */
     enum graphExceedsCap;  /* circuit graph has more rows than the target session's actual row cap; nothing written (INK-R55) */
     enum memnetNotFound;  /* legacy code of the Node release, passed through from the schematic-digest package when its memnet installation was not found (INK-R58) */
-    enum memnetNotRunning;  /* legacy code of the Node release for a schematic_digest write when MemNet was not running; the Rust build reports an unreachable shared MemNet gateway as memnetUnavailable (INK-R58, INK-R83) */
+    enum memnetNotRunning;  /* legacy code of the Node release for a schematic_digest write when MemNet was not running; the Rust build refuses with the owning desk's code when that desk's face is unavailable (INK-R58, INK-R83) */
     enum notYetPorted;  /* the Rust build refuses schematic_digest until its Rust schematic reader passes parity; use the Node release (INK-R58, INK-R142) */
-    enum gatewayUrlUnset;  /* an operation needs MemNet and gatewayUrl is unset or empty in the configuration and the environment (INK-R83) */
-    enum gatewayCredentialUnset;  /* an operation needs MemNet and the gateway credential is unset or empty in the configuration and the environment (INK-R83) */
   }
 
   attribute def StampFile {
@@ -120,7 +118,7 @@ package InkmiragianInterfaces {
       systemiragian view [desk] [--view overview|neighbourhood|traversal|outline] [--from NODE] [--depth N]   (read-only working-graph view; INK-R101)
       systemiragian feedback ["<sentence>"]   (one sentence of feedback, at most 280 characters; INK-R128)
       inkmiragian atelier view [--session S] [--port N] [--no-open]   (local loopback-only read-only graph UI, with a score mode; INK-R43, INK-R59)
-      inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune]   (Fusion/Eagle .sch to the MemNet circuit graph through the shared MemNet gateway configured by gatewayUrl and its credential from configuration or environment; INK-R48, INK-R49, INK-R83)
+      inkmiragian schematic digest <file> --doc D [--session S] [--dry-run | --write] [--prune]   (Fusion/Eagle .sch to the MemNet circuit graph through the Copperleaf desk adapter; INK-R48, INK-R49, INK-R83)
       inkmiragian mechanism digest <file>   (SolidCraft .sc to the MemNet mechanism graph and optional Solidleaf proposal; INK-R78 to INK-R85)
       inkmiragian circuit digest <file>   (PCBCraft project folder, project.json or .pc to the user MemNet circuit graph, renders and Copperleaf proposals; INK-R86 to INK-R96)
       inkmiragian --help | -h | help ; inkmiragian <command> [<subcommand>] --help | -h   (print usage, exit 0; INK-R41)
@@ -137,7 +135,7 @@ package InkmiragianInterfaces {
     doc /*
       id, stampPath(), appliedPath(file), status(file) -> {projectId, rev, fileSha256},
       exportFile(file) -> bytes, optional diff(file), readOnlyCalls() -> allowlist for desk_call.
-      The generic adapter port also reads the desk's saved state as a graph (readGraph: nodes and typed edges at one revision) and stages proposals (stageProposal), and has no save, commit or merge operation (INK-R12, INK-R146). In the Rust build, mechanism_digest stages proposals through the Solidleaf adapter (INK-R84, INK-R85), circuit_digest and schematic_digest through the Copperleaf adapter (INK-R94, INK-R145), and lesson transfer through the chosen product desk's adapter (INK-R140).
+      The generic adapter port also reads the desk's saved state as a graph (readGraph: nodes and typed edges at one revision) and stages proposals (stageProposal), and has no save, commit or merge operation (INK-R12, INK-R146). In the Rust build, the Solidleaf and Copperleaf adapters also carry digest writes straight into their desk's working graph; these writes are not proposals and need no Save (INK-R148). In the Rust build, mechanism_digest stages proposals through the Solidleaf adapter (INK-R84, INK-R85), circuit_digest and schematic_digest through the Copperleaf adapter (INK-R94, INK-R145), and lesson transfer through the chosen product desk's adapter (INK-R140).
     */
     attribute id : DeskId;
     in item statusRequest : String;
@@ -288,13 +286,12 @@ package InkmiragianInterfaces {
   }
 
   attribute def SchematicDigestInput {
-    doc /* Input of schematic_digest and of inkmiragian schematic digest (INK-R48). No credential field. gatewayUrl is resolved by systemiragian from the user's configuration or environment and is not an MCP tool argument. */
+    doc /* Input of schematic_digest and of inkmiragian schematic digest (INK-R48). No credential field. MemNet reads and writes go through the Copperleaf desk adapter; there is no MemNet address or credential input. */
     attribute file : String;            /* local path of an Autodesk Fusion / Eagle .sch XML file */
     attribute docKey : String;          /* document key: the key prefix of every node of this schematic */
     attribute session : String[0..1];   /* optional explicit MemNet session id, overrides the stored session of this doc; when missing, the Rust schematic reader reuses the doc's stored session or opens one with raised rows (INK-R58) */
     attribute dryRun : Boolean = true;  /* true: parse and report only, no connection to MemNet */
     attribute prune : Boolean = false;  /* true: delete stale imported items of this doc (INK-R51) */
-    attribute gatewayUrl : String[0..1];  /* shared MemNet gateway URL resolved from the user's configuration or SYSTEMIRAGIAN_GATEWAY_URL, with the gateway credential from the same sources; no default; missing settings refuse with gatewayUrlUnset or gatewayCredentialUnset (INK-R83, INK-R142) */
   }
 
   attribute def SchematicDigestResult {
@@ -310,7 +307,7 @@ package InkmiragianInterfaces {
     attribute unchanged : Integer;
     attribute stale : Integer;
     attribute pruned : Integer;
-    attribute rowCap : Integer[0..1];  /* actual row cap of the target session, read before writing by the schematic reader through the shared MemNet gateway; absent on dryRun (INK-R58) */
+    attribute rowCap : Integer[0..1];  /* actual row cap of the target session, read before writing by the schematic reader through the Copperleaf desk adapter; absent on dryRun (INK-R58) */
   }
 
   action def SchematicDigest {

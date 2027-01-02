@@ -1,7 +1,7 @@
 /*
   inkmiragian -- local, read-only view of a SysMLEdge desk's working graph
   (the MemNet-based graph that is the desk's working truth), built from data
-  inkmiragian already reads from the desk or, through the shared MemNet gateway, from the user's MemNet.
+  inkmiragian already reads from the desk's public face.
   Supersedes the earlier saved content of this file, which specified a viewer
   of SysML v2 text driven by an external renderer binary.
   Spec42 (https://github.com/elan8/spec42, MIT, Copyright (c) 2026 Elan8) is a
@@ -20,7 +20,7 @@ package InkmiragianModelViewInterfaces {
     enum html; enum text; enum json;
   }
   enum def GraphViewSource {
-    doc /* desk: read-only desk graph reads (gql, pin_map) through the linked desk. memnet: the user's own MemNet session holding that desk's graph at a recorded desk rev (INK-R102). */
+    doc /* desk: read-only desk graph reads (gql, pin_map) through the linked desk. memnet: the user's own MemNet session holding that desk's graph at a recorded desk rev, read in the Rust build only through that desk's adapter (INK-R102). */
     enum desk; enum memnet;
   }
   enum def GraphViewRefusalCode {
@@ -99,11 +99,11 @@ package InkmiragianModelViewRequirements {
   requirement <'INK-R102'> GraphViewSource : InkReq {
     subject viewer : GraphView;
     attribute requirementId : String = "INK-R102";
-    doc /* systemiragian shall let agents ask the user's local MemNet or a desk for only the nodes or graph slices they need, selecting nodes by identifier or kind and limiting related nodes by depth, and receive a bounded response containing only that selection. */
+    doc /* systemiragian shall let agents ask the owning desk, for its graph or its MemNet data, for only the nodes or graph slices they need, selecting nodes by identifier or kind and limiting related nodes by depth, and receive a bounded response containing only that selection. */
     requirement previousBehaviour {
-      doc /* inkmiragian view and graph_view SHALL build the view only from working-graph data that inkmiragian already reads from the desk through its read-only desk graph reads (gql and pin_map, relayed by desk_call) or from the user's own MemNet, and SHALL NOT parse or render SysML v2 text. From the desk they read nodes and edges with gql, and a neighbourhood or traversal from a chosen node with pin_map at the requested depth. From MemNet they read the session that holds that desk's graph with bounded reads (gql-read, pin_map). They read the local stamp sysml-models/.desk-rev only for the desk project and revision it records, and verify the listed files as stamp_verify does. */
+      doc /* inkmiragian view and graph_view SHALL build the view only from working-graph data that inkmiragian already reads from the desk through its read-only desk graph reads (gql and pin_map, relayed by desk_call) or from the user's own MemNet, and SHALL NOT parse or render SysML v2 text. From the desk they read nodes and edges with gql, and a neighbourhood or traversal from a chosen node with pin_map at the requested depth. From MemNet they read the session that holds that desk's graph with bounded reads (gql-read, pin_map); in the Rust build these reads go only through that same desk's adapter. They read the local stamp sysml-models/.desk-rev only for the desk project and revision it records, and verify the listed files as stamp_verify does. */
     }
-    doc /* Reason: The desk working graph, not the SysML mirror text, is what the user wants to see, and using existing reads adds no new data path. Reuses the INK-R102 slot. Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. This uses the existing read-only graph reads and filters (INK-R102, INK-R103, INK-R104) and read-only desk calls (INK-R11). Reads of the local MemNet still pass both own-graph checks (INK-R83). The maximum traversal depth SHALL be 5, the deepest neighbourhood the desk graph read requests; a deeper request SHALL be read to depth 5 and marked truncated. One desk graph read SHALL return at most 150 rows, and one MemNet graph read at most 500 rows; a read cut by its cap SHALL be marked truncated. */
+    doc /* Reason: The desk working graph, not the SysML mirror text, is what the user wants to see, and using existing reads adds no new data path. Reuses the INK-R102 slot. Derived from inkmirage-platform@d909f319 SM-R-9, a requirement of the platform under SM-R-1. This uses the existing read-only graph reads and filters (INK-R102, INK-R103, INK-R104) and read-only desk calls (INK-R11). In the Rust build, each desk owns its own graph: graph_view reads that desk's graph, including its MemNet data, only through that desk's adapter, defaulting to SysMLEdge when no desk is named, and passes the own-graph check of INK-R83 through that desk. While that desk's face is unavailable, the read refuses with that desk's code. The maximum traversal depth SHALL be 5, the deepest neighbourhood the desk graph read requests; a deeper request SHALL be read to depth 5 and marked truncated. One desk graph read SHALL return at most 150 rows, and one MemNet graph read at most 500 rows; a read cut by its cap SHALL be marked truncated. */
     requirement memnetRevision {
       doc /* A MemNet source SHALL be used only when the session records the desk project and desk revision of its graph; otherwise the view SHALL refuse with graphRevUnknown. */
     }
@@ -183,8 +183,8 @@ package InkmiragianModelViewRequirements {
   requirement <'INK-R108'> GraphViewOfflinePrivacy : InkReq {
     subject viewer : GraphView;
     attribute requirementId : String = "INK-R108";
-    doc /* inkmiragian view and graph_view SHALL render entirely on the user's PC. Offline, they SHALL render from the user's MemNet through the shared MemNet gateway on the same machine or tailnet when it holds the desk graph, and otherwise SHALL refuse with graphSourceMissing, naming the desk and MemNet sources; they SHALL NOT rebuild the graph from the pulled SysML text. They SHALL send no data anywhere except the user's own read calls to the linked desk and to the user's MemNet, SHALL pass no credential to the page or the output, and the HTML output SHALL be self-contained with no external resources. */
-    doc /* Reason: The working graph is the user's design data; viewing must not disclose it or depend on a hosted renderer. The last pull holds the SysML mirror and the stamp, not the graph, so offline viewing relies on MemNet. Reuses the INK-R108 slot. */
+    doc /* inkmiragian view and graph_view SHALL render entirely on the user's PC. They SHALL read the viewed desk's graph and its MemNet data only through that desk's adapter; when no desk is named they SHALL use SysMLEdge. While that desk's face is unavailable, including offline, they SHALL refuse with that desk's code; when the desk holds no such graph they SHALL refuse with graphSourceMissing, naming the desk and MemNet sources; they SHALL NOT rebuild the graph from the pulled SysML text. They SHALL send no data anywhere except the user's own read calls to that desk through its adapter, SHALL pass no credential to the page or the output, and the HTML output SHALL be self-contained with no external resources. */
+    doc /* Reason: The working graph is the user's design data; viewing must not disclose it or depend on a hosted renderer. The last pull holds the SysML mirror and the stamp, not the graph, so viewing reads the graph through the owning desk. The shared MemNet gateway exists only inside the operator's private network and is never public, so a user's PC cannot reach it. Only the desks use that gateway; systemiragian uses the desks' public faces. Reuses the INK-R108 slot. */
     requirement loopbackOnly {
       doc /* A local page server SHALL bind 127.0.0.1 only, answer GET only and refuse a foreign Host header, as the atelier view server does. */
     }
@@ -283,7 +283,7 @@ package InkmiragianModelViewVerification {
     objective {
       verify GraphViewOfflinePrivacy;
     }
-    doc /* Disable outside networking and monitor connections, then view from the user's MemNet through the shared MemNet gateway offline and confirm success; with no MemNet graph, confirm graphSourceMissing. With the desk online, confirm connections go only to the linked desk and the shared MemNet gateway for the user's MemNet. Confirm the page server binds 127.0.0.1, answers GET only, refuses a foreign Host header, and that no output contains a credential or an external resource. */
+    doc /* For each desk, view its graph and confirm that connections go only to that desk through its adapter; with no desk named, confirm SysMLEdge. With no graph on the desk, confirm graphSourceMissing. Disable outside networking: confirm that the view refuses with that desk's code and connects to nothing else. Confirm that the page server binds 127.0.0.1 only, answers GET only, refuses a foreign Host header, and that no output contains a credential or an external resource. */
   }
 
   verification def <'VER-74'> VerifyGraphViewJsonFormat {
@@ -307,7 +307,7 @@ package InkmiragianModelViewVerification {
     objective {
       verify GraphViewSource;
     }
-    doc /* Against both a local MemNet and a mock desk holding the same graph, request a named node, a node kind filter, and the neighbourhood of a node at a chosen depth. Confirm each response contains only the requested nodes and the relations included by the selection, and that the source is asked only for that bounded read. Request a depth above 5 and a selection above 150 rows, and confirm the response is limited or refused and is marked accordingly. Confirm no read writes to either source. */
+    doc /* Against a mock desk serving both its desk graph and its MemNet data for the same graph, through that desk's adapter, request a named node, a node kind filter, and the neighbourhood of a node at a chosen depth. Confirm each response contains only the requested nodes and the relations included by the selection, and that the source is asked only for that bounded read. Request a depth above 5 and a selection above 150 rows, and confirm the response is limited or refused and is marked accordingly. Confirm no read writes to either source. */
   }
 
   verification def <'VER-109'> VerifyBoundedPagedResponses {
